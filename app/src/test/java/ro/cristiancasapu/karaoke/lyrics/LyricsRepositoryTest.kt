@@ -1,0 +1,104 @@
+package ro.cristiancasapu.karaoke.lyrics
+
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+
+class LyricsRepositoryTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private class FakeApi(var result: ApiResult) : LyricsFetcher {
+        var calls = 0
+        override suspend fun fetch(artist: String?, title: String, durationSec: Double?): ApiResult {
+            calls++
+            return result
+        }
+    }
+
+    private fun song(name: String = "Holograf - Acasă.mp3") = File(tmp.root, name).apply { writeText("audio") }
+    private val guess = TitleGuess("Holograf", "Acasă")
+    private val synced = ApiLyrics("lrclib", true, listOf(ApiLine(1.0, 2.0, "Unu"), ApiLine(2.5, 4.0, "Doi")), "Unu\nDoi")
+    private val plain = ApiLyrics("versuri_ro", false, emptyList(), "Unu\nDoi\n\nTrei", "u", diacritics_restored = true)
+
+    @Test
+    fun localLrcWinsWithoutNetwork() = runTest {
+        val s = song()
+        Sidecar.lrc(s).writeText("[00:01.00]Local \u015fi\n")
+        Sidecar.txt(s).writeText("altceva")
+        val api = FakeApi(ApiResult.NotFound)
+        val r = LyricsRepository(api).load(s, guess, 200.0)
+        assertEquals(LyricsSource.LOCAL_LRC, r.source)
+        assertEquals("Local și", r.lyrics!!.lines.single().text)
+        assertEquals(0, api.calls)
+    }
+
+    @Test
+    fun localTxtIsUsedAsIs() = runTest {
+        val s = song()
+        Sidecar.txt(s).writeText("Unu\n\nDoi")
+        val r = LyricsRepository(FakeApi(ApiResult.NotFound)).load(s, guess, null)
+        assertEquals(LyricsSource.LOCAL_TXT, r.source)
+        assertEquals("Unu\n\nDoi", r.lyrics!!.text)
+        assertFalse(r.lyrics!!.synced)
+    }
+
+    @Test
+    fun syncedFromApiIsSavedAsLrc() = runTest {
+        val s = song()
+        val r = LyricsRepository(FakeApi(ApiResult.Found(synced))).load(s, guess, 200.0)
+        assertEquals(LyricsSource.API, r.source)
+        assertTrue(r.lyrics!!.synced)
+        val saved = Lrc.parse(Sidecar.lrc(s).readText())
+        assertEquals(listOf(1000L, 2500L), saved.lines.map { it.timeMs })
+        assertFalse(Sidecar.txt(s).exists())
+    }
+
+    @Test
+    fun plainFromApiIsSavedAsTxt() = runTest {
+        val s = song()
+        val r = LyricsRepository(FakeApi(ApiResult.Found(plain))).load(s, guess, null)
+        assertEquals("Unu\nDoi\n\nTrei", Sidecar.txt(s).readText())
+        assertTrue(r.lyrics!!.diacriticsRestored)
+        assertFalse(Sidecar.lrc(s).exists())
+    }
+
+    @Test
+    fun notFoundAndErrorsSaveNothing() = runTest {
+        for (res in listOf(ApiResult.NotFound, ApiResult.Offline, ApiResult.Unauthorized, ApiResult.Error("x"))) {
+            val s = song()
+            val r = LyricsRepository(FakeApi(res)).load(s, guess, null)
+            assertEquals(LyricsSource.NONE, r.source)
+            assertNull(r.lyrics)
+            assertEquals(res, r.problem)
+            assertFalse(Sidecar.lrc(s).exists() || Sidecar.txt(s).exists())
+        }
+    }
+
+    @Test
+    fun refreshReplacesTheOtherKind() = runTest {
+        val s = song()
+        Sidecar.lrc(s).writeText("[00:01.00]Vechi\n")
+        val r = LyricsRepository(FakeApi(ApiResult.Found(plain))).refresh(s, guess, null)
+        assertEquals(LyricsSource.API, r.source)
+        assertFalse(Sidecar.lrc(s).exists())
+        assertTrue(Sidecar.txt(s).exists())
+    }
+
+    @Test
+    fun failedWriteKeepsTheOldFileAndNoTemp() {
+        val target = File(tmp.root, "x.txt").apply { writeText("vechi") }
+        try {
+            AtomicText.write(target) { out -> out.write("nou-parțial"); throw IOException("disc plin") }
+        } catch (_: IOException) {
+        }
+        assertEquals("vechi", target.readText())
+        assertEquals(listOf("x.txt"), tmp.root.list()!!.sorted())
+    }
+}
