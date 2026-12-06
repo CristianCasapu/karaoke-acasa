@@ -19,7 +19,8 @@ class MusicScanner(private val context: Context) {
             while (c.moveToNext()) {
                 val path = c.getString(0) ?: continue
                 val artist = c.getString(2)?.takeUnless { it == MediaStore.UNKNOWN_STRING || it.isBlank() }
-                out += Track(File(path), c.getString(1), artist, c.getLong(3), c.getLong(4))
+                val (a, t) = FileName.complete(File(path), artist, c.getString(1))
+                out += Track(File(path), t, a, c.getLong(3), c.getLong(4))
             }
         }
         return out

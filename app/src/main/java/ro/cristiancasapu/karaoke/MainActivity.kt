@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
         }
         vm.checkUpdates(manual = false)
         handleShare(intent)
+        handleOpen(intent)
         if (NotificationTap.opensPlayer(intent)) vm.screen.value = Screen.Player
         fullScreen()
     }
@@ -58,6 +59,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleShare(intent)
+        handleOpen(intent)
         if (NotificationTap.opensPlayer(intent)) vm.screen.value = Screen.Player
         fullScreen()
     }
@@ -68,6 +70,11 @@ class MainActivity : ComponentActivity() {
     }
 
     /** "Distribuie" from YouTube / YouTube Music lands on "Creează negativ" with the link filled in. */
+    private fun handleOpen(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        intent.data?.let { vm.openExternal(it) }
+    }
+
     private fun handleShare(intent: Intent?) {
         if (intent?.action != Intent.ACTION_SEND) return
         val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return

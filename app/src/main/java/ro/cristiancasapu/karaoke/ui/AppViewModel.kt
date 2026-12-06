@@ -23,6 +23,8 @@ import ro.cristiancasapu.karaoke.library.FolderTree
 import ro.cristiancasapu.karaoke.library.MoveResult
 import ro.cristiancasapu.karaoke.library.MusicRoot
 import ro.cristiancasapu.karaoke.library.MusicScanner
+import ro.cristiancasapu.karaoke.library.FileName
+import ro.cristiancasapu.karaoke.player.ExternalAudio
 import ro.cristiancasapu.karaoke.library.Roots
 import ro.cristiancasapu.karaoke.library.Sort
 import ro.cristiancasapu.karaoke.library.Track
@@ -255,11 +257,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _negative.value = NegStage.Downloading(0)
             val r = NegativeClient(p.apiUrl, token, http).create(text, dest) { _negative.value = it }
             if (r is NegStage.Done) {
-                val track = Track(r.file, r.file.nameWithoutExtension, null, 0, System.currentTimeMillis() / 1000)
+                val (artist, title) = FileName.complete(r.file, null, null)
+                val track = Track(r.file, title, artist, 0, System.currentTimeMillis() / 1000)
                 replaceTracks { all -> all.filterNot { it.file == r.file } + track }
                 rescan(r.file)
             }
             _negative.value = r
+        }
+    }
+
+    /** "Deschide cu Karaoke Acasă": play the file (with its lyrics) when it can be found on disk. */
+    fun openExternal(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val tracks = (_library.value as? Library.Ready)?.tracks.orEmpty()
+            val file = withContext(Dispatchers.IO) { ExternalAudio.resolve(getApplication(), uri, tracks) }
+            if (file == null) {
+                _notice.value = str(R.string.open_not_found)
+                return@launch
+            }
+            val t = trackFor(file.path) ?: FileName.complete(file, null, null).let { (a, ti) -> Track(file, ti, a, 0, 0) }
+            player.play(listOf(t), 0)
+            screen.value = Screen.Player
         }
     }
 
