@@ -1,0 +1,123 @@
+package ro.cristiancasapu.karaoke.settings
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import ro.cristiancasapu.karaoke.library.Sort
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+private val Context.store by preferencesDataStore(name = "setari")
+
+data class Prefs(
+    val apiUrl: String = "",
+    val hasToken: Boolean = false,
+    val sort: Sort = Sort.AZ,
+    val fontSp: Int = FONT_DEFAULT,
+    val karaoke: Boolean = false,
+    val musicRoot: String? = null,
+    val editedTxt: Set<String> = emptySet(),
+    val aboutShown: Boolean = false,
+    val autoUpdate: Boolean = true,
+    val lastUpdateCheck: Long = 0,
+) {
+    companion object {
+        const val FONT_MIN = 18
+        const val FONT_MAX = 64
+        const val FONT_DEFAULT = 32
+        const val FONT_STEP = 4
+    }
+}
+
+class Settings(private val context: Context) {
+    private object K {
+        val apiUrl = stringPreferencesKey("api_url")
+        val token = stringPreferencesKey("token_enc")
+        val sort = stringPreferencesKey("sort")
+        val font = intPreferencesKey("font_sp")
+        val karaoke = booleanPreferencesKey("karaoke")
+        val root = stringPreferencesKey("music_root")
+        val edited = stringSetPreferencesKey("edited_txt")
+        val about = booleanPreferencesKey("about_shown")
+        val autoUpdate = booleanPreferencesKey("auto_update")
+        val lastCheck = longPreferencesKey("last_update_check")
+    }
+
+    val prefs: Flow<Prefs> = context.store.data.map { p -> read(p) }
+
+    private fun read(p: Preferences) = Prefs(
+        apiUrl = p[K.apiUrl].orEmpty(),
+        hasToken = p[K.token] != null,
+        sort = p[K.sort]?.let { runCatching { Sort.valueOf(it) }.getOrNull() } ?: Sort.AZ,
+        fontSp = (p[K.font] ?: Prefs.FONT_DEFAULT).coerceIn(Prefs.FONT_MIN, Prefs.FONT_MAX),
+        karaoke = p[K.karaoke] ?: false,
+        musicRoot = p[K.root],
+        editedTxt = p[K.edited].orEmpty(),
+        aboutShown = p[K.about] ?: false,
+        autoUpdate = p[K.autoUpdate] ?: true,
+        lastUpdateCheck = p[K.lastCheck] ?: 0,
+    )
+
+    suspend fun current(): Prefs = prefs.first()
+
+    suspend fun setApiUrl(v: String) = context.store.edit { it[K.apiUrl] = v.trim().trimEnd('/') }
+    suspend fun setToken(v: String) = context.store.edit { it[K.token] = TokenVault.encrypt(v.trim()) }
+    suspend fun token(): String? = context.store.data.first()[K.token]?.let { runCatching { TokenVault.decrypt(it) }.getOrNull() }
+    suspend fun setSort(v: Sort) = context.store.edit { it[K.sort] = v.name }
+    suspend fun setFont(v: Int) = context.store.edit { it[K.font] = v.coerceIn(Prefs.FONT_MIN, Prefs.FONT_MAX) }
+    suspend fun setKaraoke(v: Boolean) = context.store.edit { it[K.karaoke] = v }
+    suspend fun setMusicRoot(v: String) = context.store.edit { it[K.root] = v }
+    suspend fun markEdited(path: String, edited: Boolean) = context.store.edit {
+        val cur = it[K.edited].orEmpty()
+        it[K.edited] = if (edited) cur + path else cur - path
+    }
+    suspend fun setAboutShown() = context.store.edit { it[K.about] = true }
+    suspend fun setAutoUpdate(v: Boolean) = context.store.edit { it[K.autoUpdate] = v }
+    suspend fun setLastUpdateCheck(v: Long) = context.store.edit { it[K.lastCheck] = v }
+}
+
+/** The API token is stored encrypted with an AES-GCM key that never leaves the Android Keystore. */
+object TokenVault {
+    private const val ALIAS = "karaoke_token"
+
+    private fun key(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        gen.init(
+            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .build(),
+        )
+        return gen.generateKey()
+    }
+
+    fun encrypt(plain: String): String {
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
+        val out = c.iv + c.doFinal(plain.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(out, Base64.NO_WRAP)
+    }
+
+    fun decrypt(enc: String): String {
+        val raw = Base64.decode(enc, Base64.NO_WRAP)
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, raw, 0, 12))
+        return String(c.doFinal(raw, 12, raw.size - 12), Charsets.UTF_8)
+    }
+}

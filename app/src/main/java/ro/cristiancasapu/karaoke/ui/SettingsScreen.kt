@@ -1,0 +1,115 @@
+package ro.cristiancasapu.karaoke.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import ro.cristiancasapu.karaoke.R
+import ro.cristiancasapu.karaoke.settings.Prefs
+
+@Composable
+fun SettingsScreen(
+    prefs: Prefs,
+    onBack: () -> Unit,
+    onSaveServer: (String, String) -> Unit,
+    onCheck: suspend (String, String) -> String,
+    onFont: (Int) -> Unit,
+    onChangeRoot: () -> Unit,
+    extra: @Composable () -> Unit = {},
+) {
+    BackHandler(onBack = onBack)
+    var url by remember { mutableStateOf(prefs.apiUrl) }
+    var token by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack, modifier = Modifier.size(TOUCH)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up)) }
+                Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineMedium)
+            }
+            OutlinedTextField(
+                url, { url = it },
+                label = { Text(stringResource(R.string.api_url)) },
+                placeholder = { Text(stringResource(R.string.api_url_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                token, { token = it },
+                label = { Text(stringResource(R.string.api_token)) },
+                supportingText = { if (prefs.hasToken) Text(stringResource(R.string.api_token_set)) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = { onSaveServer(url, token); token = "" }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.save)) }
+                OutlinedButton(
+                    onClick = { checking = true; scope.launch { result = onCheck(url, token); checking = false } },
+                    enabled = url.isNotBlank() && !checking,
+                    modifier = Modifier.heightIn(min = TOUCH),
+                ) { Text(stringResource(R.string.test_connection)) }
+            }
+            result?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+            HorizontalDivider()
+            Text(stringResource(R.string.text_size, prefs.fontSp), style = MaterialTheme.typography.titleLarge)
+            Slider(
+                value = prefs.fontSp.toFloat(),
+                onValueChange = { onFont(it.toInt()) },
+                valueRange = Prefs.FONT_MIN.toFloat()..Prefs.FONT_MAX.toFloat(),
+                steps = (Prefs.FONT_MAX - Prefs.FONT_MIN) / Prefs.FONT_STEP - 1,
+            )
+            Text(stringResource(R.string.text_preview), fontSize = prefs.fontSp.sp)
+            HorizontalDivider()
+            Text(stringResource(R.string.music_folder), style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(prefs.musicRoot.orEmpty(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = onChangeRoot, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.change)) }
+            }
+            extra()
+        }
+    }
+}

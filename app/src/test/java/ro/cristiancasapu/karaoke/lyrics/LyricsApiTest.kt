@@ -55,4 +55,19 @@ class LyricsApiTest {
         val dead = LyricsApi("http://127.0.0.1:1", "tok", client)
         assertEquals(ApiResult.Offline, dead.fetch(null, "x", null))
     }
+
+    @Test
+    fun connectionCheck() = runTest {
+        server.enqueue(MockResponse().setBody("""{"status":"ok","version":"0.3.0"}"""))
+        server.enqueue(MockResponse().setResponseCode(404))
+        assertEquals(ConnCheck.Ok("0.3.0"), api.check())
+        assertEquals("/api/v1/health", server.takeRequest().path)
+        val auth = server.takeRequest()
+        assertTrue(auth.path!!.startsWith("/api/v1/jobs/"))
+        assertEquals("Bearer tok", auth.getHeader("Authorization"))
+        server.enqueue(MockResponse().setBody("""{"status":"ok","version":"0.3.0"}"""))
+        server.enqueue(MockResponse().setResponseCode(401))
+        assertEquals(ConnCheck.BadToken, api.check())
+        assertEquals(ConnCheck.Offline, LyricsApi("http://127.0.0.1:1", "tok", client).check())
+    }
 }

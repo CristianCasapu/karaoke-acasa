@@ -33,6 +33,15 @@ sealed interface ApiResult {
     data class Error(val message: String) : ApiResult
 }
 
+sealed interface ConnCheck {
+    data class Ok(val version: String) : ConnCheck
+    data object BadToken : ConnCheck
+    data object Offline : ConnCheck
+}
+
+@Serializable
+private data class Health(val version: String = "?")
+
 fun interface LyricsFetcher {
     suspend fun fetch(artist: String?, title: String, durationSec: Double?): ApiResult
 }
@@ -62,6 +71,25 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
             ApiResult.Error("răspuns invalid")
         } catch (e: IllegalArgumentException) {
             ApiResult.Error("răspuns invalid")
+        }
+    }
+
+    /** "Testează conexiunea": the public /health gives the version; a job that does not exist checks the token. */
+    suspend fun check(): ConnCheck = withContext(Dispatchers.IO) {
+        try {
+            val version = client.newCall(Request.Builder().url("$baseUrl/api/v1/health").build()).execute().use { r ->
+                if (!r.isSuccessful) return@withContext ConnCheck.Offline
+                json.decodeFromString<Health>(r.body?.string().orEmpty()).version
+            }
+            val probe = Request.Builder().url("$baseUrl/api/v1/jobs/00000000-0000-0000-0000-000000000000")
+                .header("Authorization", "Bearer $token").build()
+            client.newCall(probe).execute().use { r -> if (r.code == 401) ConnCheck.BadToken else ConnCheck.Ok(version) }
+        } catch (e: IOException) {
+            ConnCheck.Offline
+        } catch (e: SerializationException) {
+            ConnCheck.Offline
+        } catch (e: IllegalArgumentException) {
+            ConnCheck.Offline
         }
     }
 }
