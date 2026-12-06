@@ -165,6 +165,6 @@
     <string name="neg_save_in">Salvez în: %1$s</string>
     <string name="neg_change_folder">Alt dosar</string>
     <string name="neg_save_here">Salvează aici</string>
-    <string name="open_not_found">Nu găsesc fișierul pe tabletă. Deschide piesa din bibliotecă.</string>
+    <string name="open_no_lyrics">Piesa e deschisă din managerul de fișiere și nu o găsesc în bibliotecă, așa că nu pot afișa versurile. Pentru versuri, deschide-o din bibliotecă.</string>
     <string name="continue_">Continuă</string>
 </resources>

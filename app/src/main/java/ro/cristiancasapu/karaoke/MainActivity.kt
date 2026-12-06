@@ -36,8 +36,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         vm.checkUpdates(manual = false)
-        handleShare(intent)
-        handleOpen(intent)
+        // After the system recreates the activity the intent is the same one: do not play or share it again.
+        if (savedInstanceState == null) {
+            handleShare(intent)
+            handleOpen(intent)
+        }
         if (NotificationTap.opensPlayer(intent)) vm.screen.value = Screen.Player
         fullScreen()
     }

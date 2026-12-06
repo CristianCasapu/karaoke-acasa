@@ -16,6 +16,7 @@ class KindTest {
         assertEquals(Kind.NEGATIVE, Kinds.guess(t("Pop/Ploaia.mp3", title = "Ploaia NEGATIV")))
         assertEquals(Kind.NEGATIVE, Kinds.guess(t("Negative/Cargo - Ploaia.mp3")))
         assertEquals(Kind.NEGATIVE, Kinds.guess(t("negative/Vechi/Cargo.mp3")))
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Pop/Cargo_Ploaia_negativ.mp3", title = "Ploaia")))
     }
 
     @Test

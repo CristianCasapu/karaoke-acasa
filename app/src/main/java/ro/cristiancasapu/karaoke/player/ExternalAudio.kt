@@ -17,18 +17,24 @@ object ExternalAudio {
         return same.singleOrNull { it.file.length() == size }
     }
 
+    /** A song playing from a content:// link (no real file), as its media id. */
+    fun isLink(path: String) = path.startsWith("content://")
+
+    /** Only files in shared storage: a path handed over by another app must not point into private folders. */
+    fun allowed(f: File): Boolean = f.isFile && f.canonicalPath.startsWith("/storage/")
+
     /** The real file behind [uri], so the lyrics can be read and saved next to it; null when unknown. */
     fun resolve(context: Context, uri: Uri, tracks: List<Track>): File? {
-        if (uri.scheme == "file") return uri.path?.let(::File)?.takeIf { it.isFile }
+        if (uri.scheme == "file") return uri.path?.let(::File)?.takeIf(::allowed)
         val cr = context.contentResolver
         runCatching {
             cr.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0)?.let(::File)?.takeIf { it.isFile }?.let { return it }
+                if (c.moveToFirst()) c.getString(0)?.let(::File)?.takeIf(::allowed)?.let { return it }
             }
         }
         // e.g. "/document/primary:Music/Pop/a.mp3" from the system file manager
         uri.lastPathSegment?.substringAfter("primary:", "")?.takeIf { it.isNotBlank() }?.let { rel ->
-            File("/storage/emulated/0/$rel").takeIf { it.isFile }?.let { return it }
+            File("/storage/emulated/0/$rel").takeIf(::allowed)?.let { return it }
         }
         return runCatching {
             cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->

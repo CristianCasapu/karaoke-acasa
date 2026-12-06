@@ -132,6 +132,8 @@ fun LibraryScreen(
     var tick by remember { mutableStateOf(0) }
 
     LaunchedEffect(dir) { onDirChange(dir) }
+    // A selection made under another filter could include songs that are no longer shown.
+    LaunchedEffect(filter) { selected = emptySet() }
     val searching = query.isNotBlank()
     val entries = remember(dir, sort, query, refreshKey, tick, filter, marks) {
         if (searching) entriesOf(Roots.HOME, sort, query) else entriesOf(dir, sort, "")

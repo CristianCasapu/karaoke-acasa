@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import ro.cristiancasapu.karaoke.R
@@ -105,12 +107,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // The tree asks for every visible folder: the filtered tracks and each listing are computed once,
+    // until the library, the filter, the marks or the folders on disk change.
+    private var listedTracks: List<Track>? = null
+    private var listedFilter: KindFilter? = null
+    private var listedMarks: Map<String, Kind>? = null
+    private var filtered: List<Track> = emptyList()
+    private val listings = HashMap<List<Any>, List<Entry>>()
+
+    /** Folders were created on disk: listings must be read again. */
+    private fun forgetListings() { listedTracks = null }
+
     fun entries(
         dir: File, sort: Sort, query: String, roots: List<File>,
         filter: KindFilter = KindFilter.ALL, marks: Map<String, Kind> = emptyMap(),
     ): List<Entry> {
         val lib = _library.value as? Library.Ready ?: return emptyList()
-        val tracks = filter.apply(lib.tracks, marks)
+        if (lib.tracks !== listedTracks || filter != listedFilter || marks != listedMarks) {
+            listedTracks = lib.tracks
+            listedFilter = filter
+            listedMarks = marks
+            filtered = filter.apply(lib.tracks, marks)
+            listings.clear()
+        }
+        return listings.getOrPut(listOf(dir, sort, query, roots)) { listEntries(dir, sort, query, roots, filter, filtered) }
+    }
+
+    private fun listEntries(dir: File, sort: Sort, query: String, roots: List<File>, filter: KindFilter, tracks: List<Track>): List<Entry> {
         if (dir == Roots.HOME) {
             return if (query.isBlank()) Roots.home(roots, tracks) else Roots.search(roots, tracks, sort, query)
         }
@@ -137,7 +160,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setKind(tracks: List<Track>, kind: Kind) = viewModelScope.launch { settings.setKinds(tracks.map { it.file.path }, kind) }
 
     fun createFolder(parent: File, name: String): String? = when (val r = FileOps.createFolder(parent, name)) {
-        is FileOpResult.Ok -> null
+        is FileOpResult.Ok -> { forgetListings(); null }
         FileOpResult.InvalidName -> str(R.string.name_invalid)
         FileOpResult.Exists -> str(R.string.name_exists)
         is FileOpResult.Failed -> str(R.string.op_failed, r.message)
@@ -206,6 +229,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadLyrics(path: String?, force: Boolean = false, manual: TitleGuess? = null) {
         if (path == null || (path == lyricsFor && !force)) return
+        if (ExternalAudio.isLink(path)) {
+            // Opened from a file manager without a real file: there is nowhere to read or save lyrics.
+            lyricsFor = path
+            _lyrics.value = LyricsUi.Message(str(R.string.open_no_lyrics))
+            return
+        }
         val previous = _lyrics.value
         lyricsFor = path
         _lyrics.value = LyricsUi.Loading
@@ -280,13 +309,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** "Deschide cu Karaoke Acasă": play the file (with its lyrics) when it can be found on disk. */
+    /**
+     * "Deschide cu Karaoke Acasă": play the file, with its lyrics when it is found on disk.
+     * On a cold start the library is still being scanned: wait for it (at most 15 s) so the file can be matched.
+     * Without a real file the song still plays, from the file manager's link, without lyrics (plan, Task 16).
+     */
     fun openExternal(uri: android.net.Uri) {
         viewModelScope.launch {
-            val tracks = (_library.value as? Library.Ready)?.tracks.orEmpty()
-            val file = withContext(Dispatchers.IO) { ExternalAudio.resolve(getApplication(), uri, tracks) }
+            scanOnce()
+            val lib = withTimeoutOrNull(15_000) { _library.first { it is Library.Ready } } as? Library.Ready
+            val file = withContext(Dispatchers.IO) { ExternalAudio.resolve(getApplication(), uri, lib?.tracks.orEmpty()) }
             if (file == null) {
-                _notice.value = str(R.string.open_not_found)
+                val name = withContext(Dispatchers.IO) { ExternalAudio.displayName(getApplication(), uri) }
+                val (artist, title) = FileName.complete(File(name), null, null)
+                player.playUri(uri, title, artist)
+                screen.value = Screen.Player
                 return@launch
             }
             val t = trackFor(file.path) ?: FileName.complete(file, null, null).let { (a, ti) -> Track(file, ti, a, 0, 0) }

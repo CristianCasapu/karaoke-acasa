@@ -8,7 +8,7 @@ object Kinds {
 
     /** From the name, the tags or a folder named "Negative" (where the app saves the negatives it makes). */
     fun guess(t: Track): Kind {
-        val text = fold(listOfNotNull(t.file.nameWithoutExtension, t.title).joinToString(" "))
+        val text = fold(listOfNotNull(t.file.nameWithoutExtension, t.title).joinToString(" ")).replace('_', ' ')
         if (WORDS.containsMatchIn(text)) return Kind.NEGATIVE
         val inNegative = generateSequence(t.file.parentFile) { it.parentFile }.any { it.name.equals("Negative", ignoreCase = true) }
         return if (inNegative) Kind.NEGATIVE else Kind.SONG

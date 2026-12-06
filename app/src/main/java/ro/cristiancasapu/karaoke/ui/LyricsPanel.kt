@@ -180,8 +180,8 @@ fun LyricsPanel(
             onDismissRequest = { pendingManual = null },
             title = { Text(stringResource(R.string.refresh_edited_title)) },
             text = { Text(stringResource(R.string.refresh_edited_body)) },
-            confirmButton = { TextButton({ pendingManual = null; onManualSearch(g.artist, g.title) }) { Text(stringResource(R.string.replace)) } },
-            dismissButton = { TextButton({ pendingManual = null }) { Text(stringResource(R.string.keep)) } },
+            confirmButton = { TextButton({ pendingManual = null; onManualSearch(g.artist, g.title) }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.replace)) } },
+            dismissButton = { TextButton({ pendingManual = null }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.keep)) } },
         )
     }
 }

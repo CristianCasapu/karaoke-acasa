@@ -73,6 +73,17 @@ class PlayerConnection(context: Context) {
         c.play()
     }
 
+    /** A song from a file manager's link, when its real file is not known (no lyrics). */
+    fun playUri(uri: Uri, title: String, artist: String?) {
+        val c = controller ?: return
+        c.setMediaItem(
+            MediaItem.Builder().setMediaId(uri.toString()).setUri(uri)
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).build()).build(),
+        )
+        c.prepare()
+        c.play()
+    }
+
     fun toggle() = controller?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_ENDED) seekTo(0); play() } }
     fun seekTo(ms: Long) = controller?.seekTo(ms)
     fun back10() = controller?.seekBack()
