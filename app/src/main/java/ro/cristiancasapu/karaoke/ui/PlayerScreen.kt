@@ -10,9 +10,10 @@ import androidx.compose.foundation.rememberScrollState
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.ui.draw.clip
@@ -87,6 +88,7 @@ fun PlayerScreen(
     manualGuess: () -> ro.cristiancasapu.karaoke.lyrics.TitleGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "") },
     onManualSearch: (String?, String) -> Unit = { _, _ -> },
     versions: VersionActions = VersionActions(),
+    info: ro.cristiancasapu.karaoke.meta.SongInfo? = null,
 ) {
     var position by remember { mutableLongStateOf(0L) }
     LaunchedEffect(now.path) {
@@ -113,18 +115,20 @@ fun PlayerScreen(
         ) {
             val wide = maxWidth > maxHeight
             val tall = maxHeight >= 560.dp
+            // Big cover only where it still leaves a real square once the controls fit.
+            val big = wide && maxHeight >= 640.dp
             val panel: @Composable (Modifier) -> Unit = { m ->
                 LyricsPanel(lyrics, fontSp, karaoke, current, onFontChange, onKaraokeChange, onSearchAgain, onEdit, m, manualGuess, onManualSearch, versions)
             }
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
                     // A phone held sideways is too short for the cover: the controls come first.
-                    Controls(now, player, position, { position = it }, onBack, onSettings, Modifier.weight(if (tall) 0.4f else 0.46f).fillMaxHeight(), big = tall)
-                    panel(Modifier.weight(if (tall) 0.6f else 0.54f).fillMaxHeight())
+                    Controls(now, player, position, { position = it }, onBack, onSettings, Modifier.weight(if (tall) 0.4f else 0.5f).fillMaxHeight(), big = big, info = info)
+                    panel(Modifier.weight(if (tall) 0.6f else 0.5f).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    Controls(now, player, position, { position = it }, onBack, onSettings, Modifier.fillMaxWidth(), big = false)
+                    Controls(now, player, position, { position = it }, onBack, onSettings, Modifier.fillMaxWidth(), big = false, info = info)
                     panel(Modifier.weight(1f).fillMaxWidth())
                 }
             }
@@ -143,12 +147,18 @@ private fun Controls(
     onSettings: () -> Unit,
     modifier: Modifier,
     big: Boolean,
+    info: ro.cristiancasapu.karaoke.meta.SongInfo? = null,
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
-    val btn: Dp = if (big) 72.dp else 56.dp
+    BoxWithConstraints(modifier) {
+    val pad = if (big) 24.dp else 12.dp
+    // Five round buttons (play is 1.3 times bigger) must fit side by side: smaller ones on a narrow side.
+    val btn: Dp = minOf(if (big) 72.dp else 56.dp, (maxWidth - pad * 2 - 8.dp) / 5.5f).coerceAtLeast(44.dp)
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(horizontal = if (big) 24.dp else 12.dp, vertical = if (big) 16.dp else 8.dp),
+        // Big: nothing scrolls, the cover takes what is left; otherwise the column scrolls if it must.
+        (if (big) Modifier.fillMaxSize() else Modifier.fillMaxWidth().verticalScroll(rememberScrollState()))
+            .padding(horizontal = pad, vertical = if (big) 16.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -162,21 +172,38 @@ private fun Controls(
             }
         }
         if (big) {
-            // Cover: the icon's gradient with the title, until real covers arrive (Task 15).
-            Box(
-                Modifier.fillMaxWidth(0.78f).aspectRatio(1f).clip(RoundedCornerShape(28.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF9A2554), Color(0xFFFF6F4B)))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Filled.MusicNote, null, Modifier.fillMaxSize(0.4f), tint = Color.White.copy(alpha = 0.9f))
+            // The cover found for the song (Task 15), else the app's gradient.
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                CoverArt(
+                    now.path?.let { java.io.File(it) },
+                    Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true), 28.dp, 96.dp, maxPx = 720,
+                )
             }
         }
-        Text(
-            now.title,
-            style = (if (big) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall).copy(fontWeight = FontWeight.Bold),
-            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-        )
-        Text(now.artist ?: stringResource(R.string.unknown_artist), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        val albumLine = listOfNotNull(info?.album, info?.year?.toString()).joinToString(" · ").ifEmpty { null }
+        if (big) {
+            Text(
+                now.title,
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            )
+            Text(now.artist ?: stringResource(R.string.unknown_artist), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            albumLine?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+        } else {
+            // Short or narrow: a small cover beside the title keeps the room for the lyrics.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                CoverArt(now.path?.let { java.io.File(it) }, Modifier.size(64.dp), 16.dp, 32.dp, maxPx = 192)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(now.title, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        listOfNotNull(now.artist ?: stringResource(R.string.unknown_artist), albumLine).joinToString(" · "),
+                        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
         val dur = now.durationMs.coerceAtLeast(1)
         Slider(
             value = if (dragging) dragValue else (position.toFloat() / dur).coerceIn(0f, 1f),
@@ -193,7 +220,7 @@ private fun Controls(
             Tonal(Icons.Filled.Replay10, R.string.back10, btn) { player.back10() }
             FilledIconButton(
                 onClick = { player.toggle() },
-                modifier = Modifier.size(btn * 1.35f),
+                modifier = Modifier.size(btn * 1.3f),
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFFBEFEA), contentColor = Color(0xFF2A0F1E)),
             ) {
                 Icon(
@@ -205,6 +232,7 @@ private fun Controls(
             Tonal(Icons.Filled.Forward10, R.string.fwd10, btn) { player.fwd10() }
             Tonal(Icons.Filled.SkipNext, R.string.next, btn, now.hasNext) { player.next() }
         }
+    }
     }
 }
 

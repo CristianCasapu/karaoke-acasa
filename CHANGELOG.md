@@ -5,6 +5,7 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 
 ## [Nepublicat]
 ### Adăugat
+- Metadatele: la pornirea unei melodii, aplicația cere serverului albumul, anul și coperta. Caută după artist și titlu, apoi cu cele două inversate, apoi după citirea AI a numelui fișierului. Coperta apare în listă, în mini-player și în player; albumul și anul apar sub artist. Versurile se caută cu artistul și titlul găsite în metadate.
 - Setări → „La finalul piesei”: începe următoarea, repetă aceeași piesă, aleatoriu sau doar piesa curentă.
 - Rotița de setări sus în dreapta, în bibliotecă și în player.
 - Actualizarea se caută la fiecare deschidere a aplicației; când e descărcată apare „Instalează acum”.
@@ -14,6 +15,7 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 - Dacă nu e nicio variantă, serverul citește numele fișierului cu AI și caută din nou. Dacă nici așa nu se găsește nimic, aplicația propune artistul și titlul, cu „Caută versurile” și „Corectează”.
 
 ### Reparat
+- Player-ul se potrivește oricărui ecran. Pe tabletă orizontală, coperta ia doar spațiul rămas și butoanele nu mai ies din ecran. Pe un telefon mic ținut orizontal, butoanele de redare se micșorează ca să încapă toate cinci, iar butoanele de sub versuri stau pe un rând care derulează orizontal.
 - Negativele cu „(Backing Track)”, „(Acompaniament)” sau numele programului de separare (MDX, RoFormer) sunt recunoscute ca negative.
 - Biblioteca arată doar fișiere MP3 și MP4 (inclusiv cele trimise pe WhatsApp ca video); negativele noi se salvează ca MP3, iar cele vechi „(negativ).m4a” devin „.mp4” fără reencodare.
 - Ecranul principal pe telefon (varianta A aleasă de proprietar): titlul cu sortare, setări și meniu sus, căutarea pe toată lățimea, filtrul dedesubt și butonul plutitor „Creează negativ”. Pe tabletă rămâne navigatorul.

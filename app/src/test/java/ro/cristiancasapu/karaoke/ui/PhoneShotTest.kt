@@ -198,4 +198,75 @@ class PhoneShotTest {
         out.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue(out.length() > 0)
     }
+
+    // ---- variante de versuri, propunerea și coperta, pe toate formele de ecran ----
+
+    private fun versions() = listOf(
+        ro.cristiancasapu.karaoke.lyrics.ApiVersion("1", "Cargo", "Dacă ploaia s-ar opri", true,
+            "Dacă ploaia s-ar opri\nși cerul s-ar deschide\nAș rămâne lângă tine\nPână dimineața",
+            ro.cristiancasapu.karaoke.lyrics.ApiLyrics(source = "lrclib", synced = true, text = "x")),
+        ro.cristiancasapu.karaoke.lyrics.ApiVersion("2", "Formația Trei Parale și Prietenii Lor de la Nuntă", "Dacă ploaia", false,
+            "Un vers foarte lung care nu încape pe un singur rând al telefonului mic și trebuie tăiat frumos\nDoi\nTrei\nPatru\nCinci",
+            ro.cristiancasapu.karaoke.lyrics.ApiLyrics(source = "versuri_org", synced = false, text = "y")),
+        ro.cristiancasapu.karaoke.lyrics.ApiVersion("3", null, null, false, "Fără artist\nDoar versuri",
+            ro.cristiancasapu.karaoke.lyrics.ApiLyrics(source = "versmuzica", synced = false, text = "z")),
+    )
+
+    /** A song with a cover beside it (an orange-to-blue square), as MetaRepository leaves it. */
+    private fun songWithCover(): File {
+        val dir = File("build/shots/covers").apply { mkdirs() }
+        val audio = File(dir, "Ploaia.mp3").apply { writeText("AUDIO") }
+        val bmp = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        c.drawColor(android.graphics.Color.rgb(30, 60, 140))
+        c.drawCircle(150f, 150f, 110f, android.graphics.Paint().apply { color = android.graphics.Color.rgb(255, 140, 60) })
+        ro.cristiancasapu.karaoke.meta.Covers.of(audio).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        return audio
+    }
+
+    private fun player(state: LyricsUi, name: String, title: String = "Dacă ploaia s-ar opri, iar cerul s-ar deschide peste noi doi") {
+        val p = PlayerConnection(ApplicationProvider.getApplicationContext(), connect = false)
+        val audio = songWithCover()
+        rule.setContent {
+            KaraokeTheme {
+                PlayerScreen(
+                    NowPlaying(audio.path, title, "Cargo și Prietenii de la Timișoara", true, 237_000),
+                    p, state, 32, false,
+                    onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
+                    info = ro.cristiancasapu.karaoke.meta.SongInfo(album = "Spiritus Sancti", year = 1995),
+                )
+            }
+        }
+        Thread.sleep(300) // the cover is decoded off the main thread
+        shot(name)
+    }
+
+    private val shown get() = LyricsUi.Shown(ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă ploaia s-ar opri\nși cerul s-ar deschide"), false)
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun versionsOnASmallPhone() = player(LyricsUi.Versions(versions(), shown), "versions-small-phone.png")
+
+    @Test @Config(qualifiers = "w390dp-h844dp-port-xxhdpi")
+    fun versionsOnAPhoneUpright() = player(LyricsUi.Versions(versions(), shown), "versions-phone-upright.png")
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun versionsOnAPhoneSideways() = player(LyricsUi.Versions(versions(), shown), "versions-phone-land.png")
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun versionsOnATablet() = player(LyricsUi.Versions(versions(), shown), "versions-tablet.png")
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun suggestionOnASmallPhone() = player(LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Fadubibi Vepuvisi", "Sazi ca la Volorafi")), "suggest-small-phone.png")
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun suggestionOnAPhoneSideways() = player(LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Fadubibi Vepuvisi", "Sazi ca la Volorafi")), "suggest-phone-land.png")
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun coverOnATablet() = player(shown, "cover-tablet.png")
+
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-xhdpi")
+    fun coverOnATabletUpright() = player(shown, "cover-tablet-port.png")
+
+    @Test @Config(qualifiers = "w600dp-h360dp-land-xhdpi")
+    fun shownOnATinyPhoneSideways() = player(shown, "shown-tiny-land.png")
 }

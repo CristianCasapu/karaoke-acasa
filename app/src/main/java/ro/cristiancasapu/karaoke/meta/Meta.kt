@@ -136,24 +136,55 @@ class MetaStore(private val file: File) {
     private fun save() = AtomicText.write(file, json.encodeToString(ser, map))
 }
 
-/** Asks the server once per song: a sure answer (or "nothing sure") is kept, a failure is asked again next time. */
+/**
+ * Asks the server once per song: a sure answer (or "nothing sure") is kept, a failure is asked again next time.
+ *
+ * Order (owner, 2026-12-06): the artist and title from the tags or the file name, the same two swapped (names are
+ * sometimes "Titlu - Artist"), then the AI's reading of the file name ([aiGuess]). When nothing is found but the AI
+ * read the name, a song without tags still gets that artist and title: better than the raw file name.
+ */
 class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetcher, private val covers: CoverDownloader) {
-    suspend fun ensure(track: Track, guess: TitleGuess): SongInfo? {
+    fun cached(path: String): SongInfo? = store.get(path)
+
+    suspend fun ensure(track: Track, guess: TitleGuess, aiGuess: suspend () -> TitleGuess? = { null }): SongInfo? {
         store.get(track.file.path)?.let { return it }
         val duration = track.durationMs.takeIf { it > 0 }?.div(1000.0)
-        val info = when (val r = fetcher.fetch(guess.artist, guess.title, duration)) {
-            is MetaResult.Found -> {
-                r.meta.cover_url?.let { covers.download(it, Covers.of(track.file)) }
-                SongInfo(
-                    title = r.meta.title.takeUnless { track.tagged },
-                    artist = r.meta.artist.takeUnless { track.tagged },
-                    album = r.meta.album,
-                    year = r.meta.year,
-                )
-            }
-            MetaResult.NotFound -> SongInfo(checked = true)
-            else -> return null
+        val tries = buildList {
+            add(guess)
+            if (!guess.artist.isNullOrBlank()) add(TitleGuess(guess.title, guess.artist))
         }
+        var failed = false
+        for (g in tries) {
+            when (val r = fetcher.fetch(g.artist, g.title, duration)) {
+                is MetaResult.Found -> return keep(track, found(track, r.meta))
+                MetaResult.NotFound -> Unit
+                else -> failed = true
+            }
+        }
+        val ai = aiGuess()?.takeIf { it.title.isNotBlank() && it !in tries }
+        if (ai != null) {
+            when (val r = fetcher.fetch(ai.artist, ai.title, duration)) {
+                is MetaResult.Found -> return keep(track, found(track, r.meta))
+                MetaResult.NotFound -> Unit
+                else -> failed = true
+            }
+        }
+        if (failed && ai == null) return null // offline or a server error: ask again next time
+        val read = ai.takeUnless { track.tagged }
+        return keep(track, SongInfo(title = read?.title, artist = read?.artist, checked = true))
+    }
+
+    private suspend fun found(track: Track, m: ApiMeta): SongInfo {
+        m.cover_url?.let { covers.download(it, Covers.of(track.file)) }
+        return SongInfo(
+            title = m.title.takeUnless { track.tagged },
+            artist = m.artist.takeUnless { track.tagged },
+            album = m.album,
+            year = m.year,
+        )
+    }
+
+    private suspend fun keep(track: Track, info: SongInfo): SongInfo {
         withContext(Dispatchers.IO) { store.put(track.file.path, info) }
         return info
     }

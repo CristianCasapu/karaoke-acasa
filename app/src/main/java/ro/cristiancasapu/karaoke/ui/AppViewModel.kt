@@ -8,6 +8,14 @@ import android.os.storage.StorageManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import ro.cristiancasapu.karaoke.meta.with
+import ro.cristiancasapu.karaoke.meta.Covers
+import ro.cristiancasapu.karaoke.meta.SongInfo
+import ro.cristiancasapu.karaoke.meta.MetaRepository
+import ro.cristiancasapu.karaoke.meta.MetaApi
+import ro.cristiancasapu.karaoke.meta.MetaStore
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -102,6 +110,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val notice: StateFlow<String?> = _notice
     fun clearNotice() { _notice.value = null }
 
+    // ---- metadate (album, an, copertă; artist și titlu pentru piesele fără tag-uri) ----
+
+    private val metaStore by lazy { MetaStore(File(getApplication<Application>().filesDir, "meta.json")) }
+    private val _meta = MutableStateFlow<Map<String, SongInfo>>(emptyMap())
+    /** What was found per song path; the cover is [Covers.of] the song when the file exists. */
+    val meta: StateFlow<Map<String, SongInfo>> = _meta
+    private val metaJobs = HashMap<String, Deferred<SongInfo?>>()
+
+    init {
+        viewModelScope.launch {
+            _meta.value = withContext(Dispatchers.IO) { metaStore.all() }
+            // Looked up when a song starts: by the time the owner opens the player the cover is usually there.
+            player.state.map { it.path }.distinctUntilChanged().collect { p -> if (p != null) launch { metaFor(p) } }
+        }
+    }
+
+    /** The song's metadata, asked of the server once (concurrent callers share the same request). */
+    suspend fun metaFor(path: String): SongInfo? {
+        if (ExternalAudio.isLink(path)) return null
+        _meta.value[path]?.let { return it }
+        val job = metaJobs.getOrPut(path) { viewModelScope.async { fetchMeta(path) } }
+        return try { job.await() } finally { metaJobs.remove(path) }
+    }
+
+    private suspend fun fetchMeta(path: String): SongInfo? {
+        val p = settings.current()
+        val token = settings.token()
+        if (p.apiUrl.isBlank() || token.isNullOrBlank()) return null
+        val track = trackFor(path) ?: return null
+        val file = File(path)
+        val lyricsApi = LyricsApi(p.apiUrl, token, http)
+        val api = MetaApi(p.apiUrl, token, http)
+        val info = MetaRepository(metaStore, api, api).ensure(track, TitleGuess.from(track.artist, track.title, file.name)) {
+            if (track.tagged) null else lyricsApi.parse(file.nameWithoutExtension)?.let { TitleGuess(it.artist, it.title) }
+        } ?: return null
+        _meta.value = _meta.value + (path to info)
+        CoverCache.changed()
+        replaceTracks { all -> all.map { if (it.file.path == path) it.with(info) else it } }
+        return info
+    }
+
     private fun str(id: Int, vararg args: Any) = getApplication<Application>().getString(id, *args)
 
     fun volumeRoots(): Set<File> {
@@ -121,7 +170,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val migrated = migrateLegacyNegatives(scanner)
                 (scanner.scan() + migrated).distinctBy { it.file.path }.filter { it.file.isFile }
             }
-            _library.value = Library.Ready(tracks, MusicRoot.guess(tracks, volumeRoots()))
+            val known = _meta.value
+            val withMeta = tracks.map { t -> t.with(known[t.file.path]) }
+            _library.value = Library.Ready(withMeta, MusicRoot.guess(withMeta, volumeRoots()))
         }
     }
 
@@ -204,6 +255,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun remapMarks(moves: Map<File, File>) = viewModelScope.launch {
         val paths = moves.entries.associate { it.key.path to it.value.path }
+        withContext(Dispatchers.IO) { metaStore.remap(paths) }
+        _meta.value = _meta.value.entries.associate { (k, v) -> (paths[k] ?: k) to v }
         settings.remapEdited(paths)
         settings.remapKinds(paths)
     }
@@ -277,9 +330,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
             val fetcher = api()
             val repo = LyricsRepository(fetcher ?: LyricsFetcher { _, _, _ -> ApiResult.Error("") })
+            val local = if (force) null else withContext(Dispatchers.IO) { repo.readLocal(audio) }
+            // Lyrics are looked up with the artist and title the metadata found, the file name being the fallback.
+            if (local == null && fetcher != null && manual == null) withTimeoutOrNull(12_000) { metaFor(path) }
             val loaded = when {
+                local != null -> local
                 force && fetcher != null -> repo.refresh(audio, manual ?: guess(audio), duration)
-                else -> withContext(Dispatchers.IO) { repo.readLocal(audio) } ?: fetcher?.let { repo.load(audio, guess(audio), duration) }
+                else -> fetcher?.let { repo.load(audio, guess(audio), duration) }
             }
             if (path != lyricsFor) return@launch
             if (loaded?.source == LyricsSource.API && !loaded.lyrics!!.synced) settings.markEdited(path, false)

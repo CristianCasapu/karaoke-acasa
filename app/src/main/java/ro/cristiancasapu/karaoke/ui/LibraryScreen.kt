@@ -491,16 +491,11 @@ private fun SongRow(t: Track, selected: Boolean, playing: Boolean, negative: Boo
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(56.dp).clip(RoundedCornerShape(16.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF9A2554), Color(palette.accent)))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                when { selected -> Icons.Filled.CheckCircle; playing -> Icons.Filled.GraphicEq; else -> Icons.Filled.MusicNote },
-                null, Modifier.size(30.dp), tint = Color.White,
-            )
-        }
+        CoverArt(
+            t.file, Modifier.size(56.dp), 16.dp, 30.dp, maxPx = 168,
+            overlay = when { selected -> Icons.Filled.CheckCircle; playing -> Icons.Filled.GraphicEq; else -> null },
+            accent = Color(palette.accent),
+        )
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -550,10 +545,7 @@ private fun MiniPlayer(now: NowPlaying, onOpen: () -> Unit, onToggle: () -> Unit
             Modifier.fillMaxWidth().heightIn(min = 80.dp).clickable(onClick = onOpen).padding(start = 12.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Color(0xFF9A2554), Color(0xFFFF6F4B)))),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.MusicNote, null, Modifier.size(30.dp), tint = Color.White) }
+            CoverArt(now.path?.let { File(it) }, Modifier.size(56.dp), 16.dp, 30.dp, maxPx = 168)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(now.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)

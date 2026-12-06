@@ -1,6 +1,8 @@
 package ro.cristiancasapu.karaoke.ui
 
 import ro.cristiancasapu.karaoke.lyrics.ApiVersion
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -111,8 +113,11 @@ fun LyricsPanel(
     var manual by remember { mutableStateOf<TitleGuess?>(null) }
     var pendingManual by remember { mutableStateOf<TitleGuess?>(null) }
     val edited = (state as? LyricsUi.Shown)?.edited == true
-    Column(modifier.fillMaxSize()) {
-        Row(
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    val short = maxHeight < 440.dp
+    Column(Modifier.fillMaxSize()) {
+        // Text size and karaoke only matter while lyrics are shown; the versions list needs the room.
+        if (state !is LyricsUi.Versions && state !is LyricsUi.Suggest) Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -162,12 +167,9 @@ fun LyricsPanel(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        // Wrap to a second line on narrow screens instead of squeezing a button into a tall sliver.
-        FlowRow(
-            Modifier.fillMaxWidth().padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        // Wrap to a second line on narrow screens instead of squeezing a button into a tall sliver; on a short
+        // panel (phone held sideways) one line that scrolls sideways, so the lyrics keep their room.
+        val actions: @Composable () -> Unit = {
             if (state is LyricsUi.Versions) {
                 OutlinedButton(onClick = versions.close, modifier = Modifier.heightIn(min = 56.dp)) {
                     Text(stringResource(R.string.cancel))
@@ -205,6 +207,19 @@ fun LyricsPanel(
                 }
             }
         }
+        if (short) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) { actions() }
+        } else {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) { actions() }
+        }
+    }
     }
     if (confirmRefresh) {
         AlertDialog(

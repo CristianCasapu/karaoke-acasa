@@ -120,4 +120,34 @@ class MetaTest {
         assertEquals("JPEG", Covers.of(renamed).readText())
         assertFalse(Covers.of(moved).exists())
     }
+
+    @Test
+    fun aSwappedNameIsTriedThenTheAiReading() = runTest {
+        val audio = song("Ploaia - Cargo.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val asked = mutableListOf<Pair<String?, String>>()
+        val repo = MetaRepository(store, { a, t, _ ->
+            asked += a to t
+            if (a == "Cargo") MetaResult.Found(ApiMeta("Ploaia", "Cargo", "Spiritus Sancti", 1995, null, "itunes")) else MetaResult.NotFound
+        }, { _, _ -> false })
+        val info = repo.ensure(Track(audio, "Ploaia - Cargo", null, 1, 0), TitleGuess("Ploaia", "Cargo"))!!
+        assertEquals(listOf<Pair<String?, String>>("Ploaia" to "Cargo", "Cargo" to "Ploaia"), asked)
+        assertEquals("Spiritus Sancti", info.album)
+    }
+
+    @Test
+    fun whenNothingIsFoundTheAiReadingStillNamesTheSong() = runTest {
+        val audio = song("Fadubibi Vepuvisi Sazi ca la Volorafi (Backing Track).mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val asked = mutableListOf<String>()
+        val repo = MetaRepository(store, { _, t, _ -> asked += t; MetaResult.NotFound }, { _, _ -> false })
+        val track = Track(audio, "Fadubibi Vepuvisi Sazi ca la Volorafi", null, 1, 0)
+        val info = repo.ensure(track, TitleGuess(null, "Fadubibi Vepuvisi Sazi ca la Volorafi")) {
+            TitleGuess("Fadubibi Vepuvisi", "Sazi ca la Volorafi")
+        }!!
+        assertEquals(listOf("Fadubibi Vepuvisi Sazi ca la Volorafi", "Sazi ca la Volorafi"), asked)
+        assertEquals("Sazi ca la Volorafi" to "Constantin Enceanu", info.title to info.artist)
+        assertTrue(info.checked)
+        assertEquals("Sazi ca la Volorafi", track.with(info).title)
+    }
 }

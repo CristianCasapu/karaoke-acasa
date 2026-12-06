@@ -127,6 +127,7 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
     var kindFilter by remember { mutableStateOf(ro.cristiancasapu.karaoke.library.KindFilter.ALL) }
     val now by vm.player.state.collectAsState()
     val lyrics by vm.lyrics.collectAsState()
+    val meta by vm.meta.collectAsState()
     LaunchedEffect(now.path) { vm.loadLyrics(now.path) }
 
     when (screen) {
@@ -156,6 +157,7 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
                 onSettings = { vm.openSettings(Screen.Player) },
                 manualGuess = { vm.lyricsGuess(now.path) },
                 onManualSearch = { a, t -> vm.searchVersions(now.path, ro.cristiancasapu.karaoke.lyrics.TitleGuess(a, t)) },
+                info = now.path?.let { meta[it] },
                 versions = VersionActions(
                     search = { g -> vm.searchVersions(now.path, g) },
                     choose = { v -> vm.chooseVersion(now.path, v) },
