@@ -235,7 +235,7 @@ Box {
                         MoreMenu()
                     }
                     SearchField(Modifier.fillMaxWidth().padding(vertical = 8.dp))
-                } else
+                } else {
                 // ---- top bar: title, search, sort, "Creează negativ", menu ----
                 Row(
                     // On a phone the selection actions scroll sideways instead of being squeezed.
@@ -275,6 +275,7 @@ Box {
                         IconButton(onClick = onSettings, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.Settings, stringResource(R.string.settings), Modifier.size(30.dp)) }
                         MoreMenu()
                     }
+                }
                 }
 
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
