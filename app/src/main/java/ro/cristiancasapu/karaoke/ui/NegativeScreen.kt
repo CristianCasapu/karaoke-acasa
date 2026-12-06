@@ -38,7 +38,10 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.Folder
 import ro.cristiancasapu.karaoke.R
+import ro.cristiancasapu.karaoke.library.Roots
+import java.io.File
 import ro.cristiancasapu.karaoke.negative.NegError
 import ro.cristiancasapu.karaoke.negative.NegStage
 
@@ -48,12 +51,16 @@ fun NegativeScreen(
     initialLink: String,
     stage: NegStage?,
     hasServer: Boolean,
-    onStart: (String) -> Unit,
+    dest: File,
+    roots: List<File>,
+    onStart: (String, File) -> Unit,
     onPlay: () -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
     var link by remember(initialLink) { mutableStateOf(initialLink) }
+    var folder by remember(dest) { mutableStateOf(dest) }
+    var picking by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val running = stage is NegStage.Downloading || stage is NegStage.Separating || stage == NegStage.Saving
     Surface(Modifier.fillMaxSize()) {
@@ -84,8 +91,16 @@ fun NegativeScreen(
                         modifier = Modifier.heightIn(min = TOUCH),
                     ) { Text(stringResource(R.string.negative_paste), style = MaterialTheme.typography.titleMedium) }
                 }
+                // Where to save it: the folder open in the library, unless changed here.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.neg_save_in, folder.name), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f, fill = false))
+                    OutlinedButton(onClick = { picking = true }, enabled = !running, modifier = Modifier.heightIn(min = TOUCH)) {
+                        Text(stringResource(R.string.neg_change_folder), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
                 Button(
-                    onClick = { onStart(link) },
+                    onClick = { onStart(link, folder) },
                     enabled = !running && hasServer && link.isNotBlank(),
                     modifier = Modifier.heightIn(min = 64.dp),
                 ) { Text(stringResource(R.string.negative_start), style = MaterialTheme.typography.titleLarge) }
@@ -121,6 +136,13 @@ fun NegativeScreen(
                 }
             }
         }
+    }
+    if (picking) {
+        FolderPicker(
+            root = if (roots.size > 1) Roots.HOME else roots.firstOrNull() ?: folder, count = 0, roots = roots,
+            confirmText = false, pickLabel = R.string.neg_save_here,
+            onDismiss = { picking = false }, onPick = { folder = it; picking = false },
+        )
     }
 }
 

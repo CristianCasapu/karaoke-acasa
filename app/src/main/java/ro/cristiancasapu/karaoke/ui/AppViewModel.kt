@@ -243,14 +243,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun hasServer(p: Prefs) = p.apiUrl.isNotBlank() && p.hasToken
 
     /** Runs in the ViewModel: the screen can be left while the server works. */
-    fun startNegative(text: String, root: File) {
+    /** The folder open in the library: the default place for a new negativ. */
+    val libraryDir = MutableStateFlow<File?>(null)
+
+    fun startNegative(text: String, dest: File) {
         if (_negative.value.let { it is NegStage.Downloading || it is NegStage.Separating || it == NegStage.Saving }) return
         viewModelScope.launch {
             val p = settings.current()
             val token = settings.token()
             if (p.apiUrl.isBlank() || token.isNullOrBlank()) return@launch
             _negative.value = NegStage.Downloading(0)
-            val dest = File(root, str(R.string.neg_folder))
             val r = NegativeClient(p.apiUrl, token, http).create(text, dest) { _negative.value = it }
             if (r is NegStage.Done) {
                 val track = Track(r.file, r.file.nameWithoutExtension, null, 0, System.currentTimeMillis() / 1000)

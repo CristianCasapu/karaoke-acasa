@@ -23,6 +23,18 @@ class ThemeContrastTest {
     }
 
     @Test
+    fun dimmedLyricLinesOnTheDarkStageStayAbove7to1() {
+        val p = Palette.Dark
+        fun mix(fg: Long, bg: Long, a: Double): Long {
+            fun ch(c: Long, sh: Int) = (c shr sh) and 0xFF
+            fun m(sh: Int) = Math.round(ch(fg, sh) * a + ch(bg, sh) * (1 - a))
+            return 0xFF000000 or (m(16) shl 16) or (m(8) shl 8) or m(0)
+        }
+        check("dark dimmed line", mix(p.onSurface, 0xFF1A0A12, 0.72), 0xFF1A0A12, 7.0)
+        check("dark dimmed line on gradient top", mix(p.onSurface, 0xFF3A1428, 0.72), 0xFF3A1428, 7.0)
+    }
+
+    @Test
     fun formulaMatchesWcagReference() {
         assertTrue(contrast(0xFF000000, 0xFFFFFFFF) in 20.99..21.01)
         assertTrue(contrast(0xFF777777, 0xFFFFFFFF) in 4.47..4.49)

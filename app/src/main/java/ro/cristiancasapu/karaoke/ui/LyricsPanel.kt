@@ -42,6 +42,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -194,15 +198,28 @@ private fun Verses(lyrics: Lyrics, fontSp: Int, karaoke: Boolean, currentIndex: 
                 Spacer(Modifier.height((fontSp * 0.6f).dp))
             } else {
                 val current = karaoke && i == currentIndex
+                val dim = karaoke && currentIndex >= 0 && !current
+                val underline = Color(palette.karaokeLineBg)
                 OneLine(
                     text = line,
-                    fontSp = fontSp,
-                    color = if (current) Color(palette.karaokeLine) else MaterialTheme.colorScheme.onSurface,
+                    fontSp = if (current) (fontSp * 1.15f).toInt() else fontSp,
+                    // Other lines are dimmed, but stay above 7:1 on the dark stage (ThemeContrastTest).
+                    color = when {
+                        current -> Color(palette.karaokeLine)
+                        dim -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                     bold = current,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (current) Modifier.background(Color(palette.karaokeLineBg), RoundedCornerShape(8.dp)) else Modifier)
-                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                        .padding(vertical = 6.dp, horizontal = 4.dp)
+                        .then(
+                            if (current) Modifier.drawBehind {
+                                val h = 5.dp.toPx()
+                                drawRoundRect(underline, topLeft = Offset(0f, size.height - h), size = Size(size.width * 0.6f, h), cornerRadius = CornerRadius(h / 2))
+                            } else Modifier,
+                        )
+                        .padding(bottom = if (current) 10.dp else 0.dp),
                 )
             }
         }

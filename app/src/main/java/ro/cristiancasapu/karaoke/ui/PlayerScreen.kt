@@ -1,5 +1,18 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import ro.cristiancasapu.karaoke.ui.theme.KaraokeTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -77,8 +90,14 @@ fun PlayerScreen(
     }
     val synced = (lyrics as? LyricsUi.Shown)?.lyrics?.takeIf { it.synced }
     val current = if (karaoke && synced != null) CurrentLine.index(synced.lines, position) else -1
-    Surface(Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+    // The karaoke stage is always dark: plum to near-black, like the design.
+    KaraokeTheme(dark = true) {
+    Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
+        BoxWithConstraints(
+            Modifier.fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0xFF3A1428), Color(0xFF1A0A12), Color(0xFF12070D))))
+                .safeDrawingPadding(),
+        ) {
             val wide = maxWidth > maxHeight
             val panel: @Composable (Modifier) -> Unit = { m ->
                 LyricsPanel(lyrics, fontSp, karaoke, current, onFontChange, onKaraokeChange, onSearchAgain, onEdit, m)
@@ -96,6 +115,7 @@ fun PlayerScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -111,17 +131,38 @@ private fun Controls(
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
     val btn: Dp = if (big) 72.dp else 60.dp
-    Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(if (big) 16.dp else 8.dp)) {
-        IconButton(onClick = onBack, modifier = Modifier.size(TOUCH)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up), Modifier.size(32.dp))
+    Column(
+        modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(Modifier.fillMaxWidth()) {
+            IconButton(onClick = onBack, modifier = Modifier.size(TOUCH)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up), Modifier.size(32.dp))
+            }
         }
-        Text(now.title, style = if (big) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (big) {
+            // Cover: the icon's gradient with the title, until real covers arrive (Task 15).
+            Box(
+                Modifier.fillMaxWidth(0.78f).aspectRatio(1f).clip(RoundedCornerShape(28.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF9A2554), Color(0xFFFF6F4B)))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.MusicNote, null, Modifier.fillMaxSize(0.4f), tint = Color.White.copy(alpha = 0.9f))
+            }
+        }
+        Text(
+            now.title,
+            style = (if (big) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall).copy(fontWeight = FontWeight.Bold),
+            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        )
         Text(now.artist ?: stringResource(R.string.unknown_artist), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         val dur = now.durationMs.coerceAtLeast(1)
         Slider(
             value = if (dragging) dragValue else (position.toFloat() / dur).coerceIn(0f, 1f),
             onValueChange = { dragging = true; dragValue = it },
             onValueChangeFinished = { val ms = (dragValue * dur).toLong(); player.seekTo(ms); onSeek(ms); dragging = false },
+            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.25f)),
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatTime(position), style = MaterialTheme.typography.titleMedium)
@@ -130,7 +171,11 @@ private fun Controls(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             Tonal(Icons.Filled.SkipPrevious, R.string.previous, btn, now.hasPrevious) { player.previous() }
             Tonal(Icons.Filled.Replay10, R.string.back10, btn) { player.back10() }
-            FilledIconButton(onClick = { player.toggle() }, modifier = Modifier.size(btn * 1.3f)) {
+            FilledIconButton(
+                onClick = { player.toggle() },
+                modifier = Modifier.size(btn * 1.35f),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFFBEFEA), contentColor = Color(0xFF2A0F1E)),
+            ) {
                 Icon(
                     if (now.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     stringResource(if (now.playing) R.string.pause else R.string.play),

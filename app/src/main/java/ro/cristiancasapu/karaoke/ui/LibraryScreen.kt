@@ -68,6 +68,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,6 +106,7 @@ fun LibraryScreen(
     refreshKey: Int,
     onNegative: () -> Unit = {},
     onAddFolder: () -> Unit = {},
+    onDirChange: (File) -> Unit = {},
 ) {
     // Opens on the first music folder, so songs are visible right away (the tree shows the others).
     var dir by remember(root) { mutableStateOf(if (root == Roots.HOME) roots.firstOrNull() ?: root else root) }
@@ -119,6 +121,7 @@ fun LibraryScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableStateOf(0) }
 
+    LaunchedEffect(dir) { onDirChange(dir) }
     val searching = query.isNotBlank()
     val entries = remember(dir, sort, query, refreshKey, tick) {
         if (searching) entriesOf(Roots.HOME, sort, query) else entriesOf(dir, sort, "")
@@ -461,6 +464,7 @@ fun FolderPicker(
     onPick: (File) -> Unit,
     confirmText: Boolean = true,
     roots: List<File> = emptyList(),
+    pickLabel: Int = R.string.root_use,
 ) {
     var at by remember { mutableStateOf(root) }
     var confirm by remember { mutableStateOf(false) }
@@ -491,7 +495,7 @@ fun FolderPicker(
                 }
             }
         },
-        confirmButton = { TextButton(enabled = at != Roots.HOME, onClick = { if (confirmText) confirm = true else onPick(at) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(if (confirmText) R.string.move_here else R.string.root_use)) } },
+        confirmButton = { TextButton(enabled = at != Roots.HOME, onClick = { if (confirmText) confirm = true else onPick(at) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(if (confirmText) R.string.move_here else pickLabel)) } },
         dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.cancel)) } },
     )
     if (confirm) {

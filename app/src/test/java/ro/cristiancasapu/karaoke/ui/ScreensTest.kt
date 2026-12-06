@@ -87,12 +87,19 @@ class ScreensTest {
     @Test
     fun negativeScreenFollowsTheStages() {
         var started = ""
+        var savedIn: java.io.File? = null
         var stage by androidx.compose.runtime.mutableStateOf<ro.cristiancasapu.karaoke.negative.NegStage?>(null)
         rule.setContent {
-            KaraokeTheme { NegativeScreen("https://youtu.be/abc", stage, hasServer = true, onStart = { started = it }, onPlay = {}, onBack = {}) }
+            KaraokeTheme { NegativeScreen(
+                "https://youtu.be/abc", stage, hasServer = true,
+                dest = java.io.File("/s/Music/Pop românesc"), roots = listOf(java.io.File("/s/Music")),
+                onStart = { link, dir -> started = link; savedIn = dir }, onPlay = {}, onBack = {},
+            ) }
         }
+        rule.onNodeWithText("Salvez în: Pop românesc").assertIsDisplayed()
         rule.onNodeWithText("Fă negativul").performClick()
         assertEquals("https://youtu.be/abc", started)
+        assertEquals(java.io.File("/s/Music/Pop românesc"), savedIn)
         stage = ro.cristiancasapu.karaoke.negative.NegStage.Separating(40)
         rule.onNodeWithText("Scot vocea… 40%").assertIsDisplayed()
         rule.onNodeWithText("Fă negativul").assertIsNotEnabled()
@@ -102,7 +109,7 @@ class ScreensTest {
 
     @Test
     fun negativeNeedsTheServer() {
-        rule.setContent { KaraokeTheme { NegativeScreen("x", null, hasServer = false, onStart = {}, onPlay = {}, onBack = {}) } }
+        rule.setContent { KaraokeTheme { NegativeScreen("x", null, hasServer = false, dest = java.io.File("/s/Music"), roots = emptyList(), onStart = { _, _ -> }, onPlay = {}, onBack = {}) } }
         rule.onNodeWithText("Fă negativul").assertIsNotEnabled()
     }
 }

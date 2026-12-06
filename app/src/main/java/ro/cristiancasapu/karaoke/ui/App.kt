@@ -140,6 +140,7 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
             onSettings = { vm.screen.value = Screen.Settings }, onAbout = { vm.screen.value = Screen.About },
             onNegative = { vm.screen.value = Screen.Negative },
             onAddFolder = { choosingRoot = true },
+            onDirChange = { vm.libraryDir.value = it },
             refreshKey = refresh,
             )
         }
@@ -180,7 +181,9 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
             val shared by vm.sharedLink.collectAsState()
             NegativeScreen(
                 initialLink = shared, stage = stage, hasServer = vm.hasServer(prefs),
-                onStart = { vm.startNegative(it, roots.first()) }, onPlay = { vm.playNegative() },
+                dest = vm.libraryDir.collectAsState().value?.takeIf { it != Roots.HOME && it.isDirectory } ?: roots.first(),
+                roots = roots,
+                onStart = { link, dir -> vm.startNegative(link, dir) }, onPlay = { vm.playNegative() },
                 onBack = { vm.screen.value = Screen.Library },
             )
         }
