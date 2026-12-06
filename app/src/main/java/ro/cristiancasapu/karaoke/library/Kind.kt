@@ -4,7 +4,11 @@ package ro.cristiancasapu.karaoke.library
 enum class Kind { SONG, NEGATIVE }
 
 object Kinds {
-    private val WORDS = Regex("""\b(negativ|negative|instrumental|instrumentala|karaoke|minus)\b""")
+    // The owner's negatives (2026-12-06, 400 samples): 393 carry "(Backing Track)", "(Acompaniament)" or the name
+    // of the vocal-removal model ("MDX v2 Voc FT", "Mel-RoFormer by ...").
+    private val WORDS = Regex(
+        """\b(negativ|negative|instrumental|instrumentala|karaoke|minus|playback|backing track|acompaniament|mdx|roformer)\b""",
+    )
 
     /** From the name, the tags or a folder named "Negative" (where the app saves the negatives it makes). */
     fun guess(t: Track): Kind {
