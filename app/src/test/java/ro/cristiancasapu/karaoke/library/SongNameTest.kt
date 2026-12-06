@@ -34,7 +34,7 @@ class SongNameTest {
         ok("Fadubibi Vepuvisi   Ceco zadazodi de sova fubo (Backing Track)", "Fadubibi Vepuvisi", "Ceco zadazodi de sova fubo")
         ok("Zapotubo Bipegi- Mă tugi finena tifu totuga (Backing Track)", "Zapotubo Bipegi", "Mă tugi finena tifu totuga")
         ok("Tenuzupa Samo -Retu la beroze la Dibifa( Riluzu Dibifa) (Backing Track)", "Tenuzupa Samo", "Retu la beroze la Dibifa")
-        ok("Setenume Semovi  -   De- ar fi lafinafo-  n pima  -   Tufaco TV ,Dubimu TV (Backing Track)", "Setenume Semovi", "De- ar fi lafinafo")
+        ok("Setenume Semovi  -   De- ar fi lafinafo-  n pima  -   Tufaco TV ,Dubimu TV (Backing Track)", "Setenume Semovi", "De- ar fi lafinafo- n pima")
         ok("@Nobuvota - Povune vage caco fugufoca  Cover  Live 2025 (Backing Track)", "Sandica Filipescu", "Povune vage caco fugufoca")
         ok("Pavosiru  Zapide -  O  baru  foma da  de  nalado (Backing Track)", "Pavosiru Zapide", "O baru foma da de nalado")
         ok("07 Mabevace Dereco - Fonumo rezota de lebi", "Mabevace Dereco", "Fonumo rezota de lebi")

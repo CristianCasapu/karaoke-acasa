@@ -86,7 +86,7 @@ class ScreensTest {
     }
 
     @Test
-    fun manualSearchOnEditedLyricsAsksFirst() {
+    fun manualSearchOnEditedLyricsOnlyOpensTheVersions() {
         var asked = false
         rule.setContent {
             KaraokeTheme {
@@ -97,10 +97,78 @@ class ScreensTest {
         }
         rule.onNodeWithText("Caută manual").performClick()
         rule.onNodeWithText("Caută").performClick()
+        assertTrue(asked) // nothing is replaced yet: the owner still picks a version
+    }
+
+    private fun version(id: String, artist: String?, synced: Boolean, text: String) = ro.cristiancasapu.karaoke.lyrics.ApiVersion(
+        id = id, artist = artist, title = "Ploaia", same_artist = artist == "Cargo",
+        preview = text.lines().take(4).joinToString("\n"),
+        lyrics = ro.cristiancasapu.karaoke.lyrics.ApiLyrics(source = if (synced) "lrclib" else "versuri_org", synced = synced, text = text),
+    )
+
+    @Test
+    fun versionsArePreviewedAndTheChosenOneSaved() {
+        var chosen: String? = null
+        var closed = false
+        val list = listOf(version("1", "Cargo", true, "Dacă ploaia s-ar opri\nȘi cerul"), version("2", null, false, "Altă variantă\ncântată"))
+        rule.setContent {
+            KaraokeTheme {
+                LyricsPanel(
+                    LyricsUi.Versions(list, LyricsUi.Shown(plain, false)), 32, false, -1, {}, {}, {}, {},
+                    versions = VersionActions(choose = { chosen = it.id }, close = { closed = true }),
+                )
+            }
+        }
+        rule.onNodeWithText("Variante găsite: 2").assertIsDisplayed()
+        rule.onNodeWithText("Artist necunoscut").assertIsDisplayed()
+        rule.onNodeWithText("LRCLIB · cu timpi · același artist").assertIsDisplayed()
+        rule.onNodeWithText("Artist necunoscut").performClick()
+        rule.onNodeWithText("Salvează aceste versuri").performClick()
+        assertEquals("2", chosen)
+        rule.onNodeWithText("Renunță").performClick()
+        assertTrue(closed)
+    }
+
+    @Test
+    fun choosingAVersionOverEditedLyricsAsksFirst() {
+        var chosen = false
+        rule.setContent {
+            KaraokeTheme {
+                LyricsPanel(
+                    LyricsUi.Versions(listOf(version("1", "Cargo", false, "Un vers")), LyricsUi.Shown(plain, true)),
+                    32, false, -1, {}, {}, {}, {}, versions = VersionActions(choose = { chosen = true }),
+                )
+            }
+        }
+        rule.onNodeWithText("Cargo").performClick()
+        rule.onNodeWithText("Salvează aceste versuri").performClick()
         rule.onNodeWithText("Înlocuiești versurile?").assertIsDisplayed()
-        assertEquals(false, asked)
+        assertEquals(false, chosen)
         rule.onNodeWithText("Înlocuiește").performClick()
-        assertTrue(asked)
+        assertTrue(chosen)
+    }
+
+    @Test
+    fun nothingFoundSuggestsAnArtistAndATitle() {
+        var searched: ro.cristiancasapu.karaoke.lyrics.TitleGuess? = null
+        var asked: Pair<String?, String>? = null
+        val g = ro.cristiancasapu.karaoke.lyrics.TitleGuess("Fadubibi Vepuvisi", "Sazi ca la Volorafi")
+        rule.setContent {
+            KaraokeTheme {
+                LyricsPanel(
+                    LyricsUi.Suggest(g), 32, false, -1, {}, {}, {}, {},
+                    onManualSearch = { a, t -> asked = a to t },
+                    versions = VersionActions(search = { searched = it }),
+                )
+            }
+        }
+        rule.onNodeWithText("Fadubibi Vepuvisi – Sazi ca la Volorafi").assertIsDisplayed()
+        rule.onNodeWithText("Caută versurile").performClick()
+        assertEquals(g, searched)
+        rule.onNodeWithText("Corectează").performClick()
+        rule.onNodeWithText("Sazi ca la Volorafi").performTextReplacement("Hora de la Romanati")
+        rule.onNodeWithText("Caută").performClick()
+        assertEquals("Constantin Enceanu" to "Hora de la Romanati", asked)
     }
 
     @Test

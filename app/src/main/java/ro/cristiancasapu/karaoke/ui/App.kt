@@ -155,7 +155,12 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
                 onSearchAgain = { vm.loadLyrics(now.path, force = true) },
                 onSettings = { vm.openSettings(Screen.Player) },
                 manualGuess = { vm.lyricsGuess(now.path) },
-                onManualSearch = { a, t -> vm.loadLyrics(now.path, force = true, manual = ro.cristiancasapu.karaoke.lyrics.TitleGuess(a, t)) },
+                onManualSearch = { a, t -> vm.searchVersions(now.path, ro.cristiancasapu.karaoke.lyrics.TitleGuess(a, t)) },
+                versions = VersionActions(
+                    search = { g -> vm.searchVersions(now.path, g) },
+                    choose = { v -> vm.chooseVersion(now.path, v) },
+                    close = { vm.closeVersions() },
+                ),
                 onEdit = {
                     val shown = lyrics as? LyricsUi.Shown
                     val p = now.path

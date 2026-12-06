@@ -35,6 +35,17 @@ class LyricsRepository(private val api: LyricsFetcher) {
         if (r.lyrics != null) r else readLocal(audio)?.copy(problem = r.problem) ?: r
     }
 
+    /** The version the owner picked from the list: it replaces whatever lyrics the song had. */
+    suspend fun choose(audio: File, chosen: ApiLyrics): Loaded = withContext(Dispatchers.IO) {
+        val lyrics = toLyrics(chosen) ?: return@withContext Loaded(LyricsSource.NONE, null, ApiResult.NotFound)
+        try {
+            write(audio, lyrics, replaceOther = true)
+            Loaded(LyricsSource.API, lyrics)
+        } catch (e: IOException) {
+            Loaded(LyricsSource.API, lyrics, ApiResult.Error("nu am putut salva versurile lângă melodie"))
+        }
+    }
+
     /** Saves edited lyrics as the kind being edited; false when the file could not be written. */
     suspend fun save(audio: File, lyrics: Lyrics): Boolean = withContext(Dispatchers.IO) {
         try {

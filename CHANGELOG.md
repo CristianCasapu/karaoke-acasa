@@ -9,6 +9,10 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 - Rotița de setări sus în dreapta, în bibliotecă și în player.
 - Actualizarea se caută la fiecare deschidere a aplicației; când e descărcată apare „Instalează acum”.
 
+### Adăugat
+- Variantele de versuri: când versurile nu se găsesc, aplicația le caută după titlu și le arată ca listă (cine cântă, sursa, primele versuri). Atingi o variantă, o vezi întreagă și o salvezi. „Alte variante” și „Caută manual” deschid aceeași listă.
+- Dacă nu e nicio variantă, serverul citește numele fișierului cu AI și caută din nou. Dacă nici așa nu se găsește nimic, aplicația propune artistul și titlul, cu „Caută versurile” și „Corectează”.
+
 ### Reparat
 - Negativele cu „(Backing Track)”, „(Acompaniament)” sau numele programului de separare (MDX, RoFormer) sunt recunoscute ca negative.
 - Biblioteca arată doar fișiere MP3 și MP4 (inclusiv cele trimise pe WhatsApp ca video); negativele noi se salvează ca MP3, iar cele vechi „(negativ).m4a” devin „.mp4” fără reencodare.

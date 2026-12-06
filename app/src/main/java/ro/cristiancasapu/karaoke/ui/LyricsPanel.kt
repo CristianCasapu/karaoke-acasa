@@ -1,5 +1,14 @@
 package ro.cristiancasapu.karaoke.ui
 
+import ro.cristiancasapu.karaoke.lyrics.ApiVersion
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.automirrored.filled.List
+
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 
@@ -72,6 +81,10 @@ sealed interface LyricsUi {
     data object NoServer : LyricsUi
     data class Message(val text: String) : LyricsUi
     data class Shown(val lyrics: Lyrics, val edited: Boolean) : LyricsUi
+    /** Several versions were found (owner, 2026-12-06): previewed, one is saved. [back] is shown on "Renunță". */
+    data class Versions(val versions: List<ApiVersion>, val back: LyricsUi?) : LyricsUi
+    /** Nothing found, not even by the AI: the best artist and title we have, to search by hand. */
+    data class Suggest(val guess: TitleGuess) : LyricsUi
 }
 
 /** Right side of the player: all verses, one per line, scrolled by hand; karaoke mode is optional. */
@@ -89,7 +102,11 @@ fun LyricsPanel(
     modifier: Modifier = Modifier,
     manualGuess: () -> TitleGuess = { TitleGuess(null, "") },
     onManualSearch: (String?, String) -> Unit = { _, _ -> },
+    versions: VersionActions = VersionActions(),
 ) {
+    var preview by remember { mutableStateOf<ApiVersion?>(null) }
+    var pendingChoice by remember { mutableStateOf<ApiVersion?>(null) }
+    val replacesEdited = ((state as? LyricsUi.Versions)?.back as? LyricsUi.Shown)?.edited == true
     var confirmRefresh by remember { mutableStateOf(false) }
     var manual by remember { mutableStateOf<TitleGuess?>(null) }
     var pendingManual by remember { mutableStateOf<TitleGuess?>(null) }
@@ -129,6 +146,12 @@ fun LyricsPanel(
                 LyricsUi.NoServer -> Info(stringResource(R.string.lyrics_no_server))
                 is LyricsUi.Message -> Info(state.text)
                 is LyricsUi.Shown -> Verses(state.lyrics, fontSp, karaoke && state.lyrics.synced, currentIndex, onFontChange)
+                is LyricsUi.Versions -> VersionsList(state.versions) { preview = it }
+                is LyricsUi.Suggest -> Suggestion(
+                    state.guess,
+                    onSearch = { versions.search(state.guess) },
+                    onFix = { manual = state.guess },
+                )
             }
         }
         if (state is LyricsUi.Shown && state.lyrics.diacriticsRestored) {
@@ -145,7 +168,12 @@ fun LyricsPanel(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (state !is LyricsUi.Loading) {
+            if (state is LyricsUi.Versions) {
+                OutlinedButton(onClick = versions.close, modifier = Modifier.heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+            if (state !is LyricsUi.Loading && state !is LyricsUi.Versions && state !is LyricsUi.Suggest) {
                 OutlinedButton(
                     onClick = { if (edited) confirmRefresh = true else onSearchAgain() },
                     modifier = Modifier.heightIn(min = 56.dp),
@@ -154,6 +182,15 @@ fun LyricsPanel(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.lyrics_search_again))
                 }
+            }
+            if (state is LyricsUi.Shown) {
+                OutlinedButton(onClick = { versions.search(null) }, modifier = Modifier.heightIn(min = 56.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.List, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.lyrics_other_versions))
+                }
+            }
+            if (state !is LyricsUi.Loading && state !is LyricsUi.Suggest) {
                 OutlinedButton(onClick = { manual = manualGuess() }, modifier = Modifier.heightIn(min = 56.dp)) {
                     Icon(Icons.Filled.Search, null)
                     Spacer(Modifier.width(8.dp))
@@ -181,8 +218,23 @@ fun LyricsPanel(
     manual?.let { g ->
         ManualSearchDialog(g, onDismiss = { manual = null }) { found ->
             manual = null
-            if (edited) pendingManual = found else onManualSearch(found.artist, found.title)
+            onManualSearch(found.artist, found.title) // nothing is replaced until a version is chosen
         }
+    }
+    preview?.let { v ->
+        VersionDialog(v, onDismiss = { preview = null }) {
+            preview = null
+            if (replacesEdited) pendingChoice = v else versions.choose(v)
+        }
+    }
+    pendingChoice?.let { v ->
+        AlertDialog(
+            onDismissRequest = { pendingChoice = null },
+            title = { Text(stringResource(R.string.refresh_edited_title)) },
+            text = { Text(stringResource(R.string.refresh_edited_body)) },
+            confirmButton = { TextButton({ pendingChoice = null; versions.choose(v) }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.replace)) } },
+            dismissButton = { TextButton({ pendingChoice = null }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.keep)) } },
+        )
     }
     pendingManual?.let { g ->
         AlertDialog(
@@ -192,6 +244,114 @@ fun LyricsPanel(
             confirmButton = { TextButton({ pendingManual = null; onManualSearch(g.artist, g.title) }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.replace)) } },
             dismissButton = { TextButton({ pendingManual = null }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.keep)) } },
         )
+    }
+}
+
+/** What the versions list can do; the view model provides it. [search] with null uses the song's own guess. */
+data class VersionActions(
+    val search: (TitleGuess?) -> Unit = {},
+    val choose: (ApiVersion) -> Unit = {},
+    val close: () -> Unit = {},
+)
+
+private fun sourceLabel(s: String) = when (s) {
+    "lrclib" -> "LRCLIB"
+    "versuri_org" -> "versuri.org"
+    "versmuzica" -> "versmuzica.com"
+    "versuri_ro" -> "versuri.ro"
+    "ytmusic" -> "YouTube Music"
+    else -> s
+}
+
+@Composable
+private fun VersionsList(list: List<ApiVersion>, onOpen: (ApiVersion) -> Unit) {
+    LazyColumn(
+        Modifier.fillMaxSize().testTag("versions").padding(horizontal = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Column(Modifier.padding(8.dp)) {
+                Text(
+                    stringResource(R.string.versions_found, list.size),
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                )
+                Text(stringResource(R.string.versions_hint), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        items(list, key = { it.id }) { v ->
+            Surface(
+                onClick = { onOpen(v) },
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        v.artist ?: stringResource(R.string.version_unknown_artist),
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    val tags = listOfNotNull(
+                        sourceLabel(v.lyrics.source),
+                        stringResource(R.string.version_synced).takeIf { v.lyrics.synced },
+                        stringResource(R.string.version_same_artist).takeIf { v.same_artist },
+                    )
+                    Text(tags.joinToString(" · "), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(v.preview, style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VersionDialog(v: ApiVersion, onDismiss: () -> Unit, onSave: () -> Unit) {
+    val text = if (v.lyrics.synced && v.lyrics.lines.isNotEmpty()) v.lyrics.lines.joinToString("\n") { it.text } else v.lyrics.text.orEmpty()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(listOfNotNull(v.artist, v.title).joinToString(" – ").ifEmpty { sourceLabel(v.lyrics.source) })
+        },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text(text, style = MaterialTheme.typography.titleMedium)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onSave, modifier = Modifier.heightIn(min = 56.dp).testTag("save-version")) {
+                Text(stringResource(R.string.version_save))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.back)) } },
+    )
+}
+
+@Composable
+private fun Suggestion(guess: TitleGuess, onSearch: () -> Unit, onFix: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.suggest_title), style = MaterialTheme.typography.headlineSmall)
+        if (guess.title.isNotBlank()) {
+            Text(stringResource(R.string.suggest_maybe), style = MaterialTheme.typography.titleMedium)
+            Text(
+                listOfNotNull(guess.artist, guess.title).joinToString(" – "),
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+            Button(onClick = onSearch, modifier = Modifier.heightIn(min = 56.dp)) {
+                Icon(Icons.Filled.Search, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.suggest_search), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        OutlinedButton(onClick = onFix, modifier = Modifier.heightIn(min = 56.dp)) {
+            Icon(Icons.Filled.Edit, null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.suggest_fix), style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 

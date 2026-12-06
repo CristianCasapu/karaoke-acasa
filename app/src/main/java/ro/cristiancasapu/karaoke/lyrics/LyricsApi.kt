@@ -33,6 +33,34 @@ sealed interface ApiResult {
     data class Error(val message: String) : ApiResult
 }
 
+/** `GET /api/v1/lyrics/versions`: one version of the lyrics, with who sings it and its first lines. */
+@Suppress("PropertyName")
+@Serializable
+data class ApiVersion(
+    val id: String,
+    val artist: String? = null,
+    val title: String? = null,
+    val same_artist: Boolean = false,
+    val preview: String = "",
+    val lyrics: ApiLyrics,
+)
+
+sealed interface VersionsResult {
+    data class Found(val versions: List<ApiVersion>) : VersionsResult
+    data object NotFound : VersionsResult
+    data class Failed(val problem: ApiResult) : VersionsResult
+}
+
+/** `GET /api/v1/parse`: artist and title an AI read from a file name. */
+@Serializable
+data class ApiGuess(val artist: String? = null, val title: String, val provider: String = "", val model: String = "")
+
+interface LyricsVersions {
+    suspend fun versions(artist: String?, title: String, durationSec: Double?): VersionsResult
+    /** Null when no AI is available or it could not read the name. */
+    suspend fun parse(fileName: String): ApiGuess?
+}
+
 sealed interface ConnCheck {
     data class Ok(val version: String) : ConnCheck
     data object BadToken : ConnCheck
@@ -46,7 +74,7 @@ fun interface LyricsFetcher {
     suspend fun fetch(artist: String?, title: String, durationSec: Double?): ApiResult
 }
 
-class LyricsApi(private val baseUrl: String, private val token: String, private val client: OkHttpClient) : LyricsFetcher {
+class LyricsApi(private val baseUrl: String, private val token: String, private val client: OkHttpClient) : LyricsFetcher, LyricsVersions {
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun fetch(artist: String?, title: String, durationSec: Double?): ApiResult = withContext(Dispatchers.IO) {
@@ -71,6 +99,50 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
             ApiResult.Error("răspuns invalid")
         } catch (e: IllegalArgumentException) {
             ApiResult.Error("răspuns invalid")
+        }
+    }
+
+    private fun get(path: String, params: Map<String, String?>): Request? {
+        val url = "$baseUrl/api/v1/$path".toHttpUrlOrNull()?.newBuilder()?.apply {
+            for ((k, v) in params) if (!v.isNullOrBlank()) addQueryParameter(k, v)
+        }?.build() ?: return null
+        return Request.Builder().url(url).header("Authorization", "Bearer $token").build()
+    }
+
+    override suspend fun versions(artist: String?, title: String, durationSec: Double?): VersionsResult = withContext(Dispatchers.IO) {
+        val req = get("lyrics/versions", mapOf("title" to title, "artist" to artist, "duration" to durationSec?.takeIf { it > 0 }?.toString()))
+            ?: return@withContext VersionsResult.Failed(ApiResult.Error("adresă invalidă"))
+        try {
+            client.newCall(req).execute().use { r ->
+                when (r.code) {
+                    200 -> json.decodeFromString<List<ApiVersion>>(r.body?.string().orEmpty())
+                        .let { if (it.isEmpty()) VersionsResult.NotFound else VersionsResult.Found(it) }
+                    404 -> VersionsResult.NotFound
+                    401 -> VersionsResult.Failed(ApiResult.Unauthorized)
+                    else -> VersionsResult.Failed(ApiResult.Error("HTTP ${r.code}"))
+                }
+            }
+        } catch (e: IOException) {
+            VersionsResult.Failed(ApiResult.Offline)
+        } catch (e: SerializationException) {
+            VersionsResult.Failed(ApiResult.Error("răspuns invalid"))
+        } catch (e: IllegalArgumentException) {
+            VersionsResult.Failed(ApiResult.Error("răspuns invalid"))
+        }
+    }
+
+    override suspend fun parse(fileName: String): ApiGuess? = withContext(Dispatchers.IO) {
+        val req = get("parse", mapOf("name" to fileName.take(300))) ?: return@withContext null
+        try {
+            client.newCall(req).execute().use { r ->
+                if (r.code == 200) json.decodeFromString<ApiGuess>(r.body?.string().orEmpty()).takeIf { it.title.isNotBlank() } else null
+            }
+        } catch (e: IOException) {
+            null
+        } catch (e: SerializationException) {
+            null
+        } catch (e: IllegalArgumentException) {
+            null
         }
     }
 

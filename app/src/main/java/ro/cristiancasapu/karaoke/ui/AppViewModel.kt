@@ -38,6 +38,8 @@ import ro.cristiancasapu.karaoke.lyrics.ApiResult
 import ro.cristiancasapu.karaoke.lyrics.ConnCheck
 import ro.cristiancasapu.karaoke.lyrics.Edits
 import ro.cristiancasapu.karaoke.lyrics.LyricsApi
+import ro.cristiancasapu.karaoke.lyrics.VersionsResult
+import ro.cristiancasapu.karaoke.lyrics.ApiVersion
 import ro.cristiancasapu.karaoke.lyrics.LyricsFetcher
 import ro.cristiancasapu.karaoke.lyrics.LyricsRepository
 import ro.cristiancasapu.karaoke.lyrics.Lyrics
@@ -241,7 +243,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- versuri ----
 
-    private suspend fun api(): LyricsFetcher? {
+    private suspend fun api(): LyricsApi? {
         val p = settings.current()
         val token = settings.token()
         if (p.apiUrl.isBlank() || token.isNullOrBlank()) return null
@@ -281,6 +283,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (path != lyricsFor) return@launch
             if (loaded?.source == LyricsSource.API && !loaded.lyrics!!.synced) settings.markEdited(path, false)
+            val notFound = loaded != null && loaded.lyrics == null && (loaded.problem == null || loaded.problem == ApiResult.NotFound)
+            if (notFound && fetcher != null) {
+                // Not found as "artist + title": every version by title, then the AI's reading of the file name.
+                val next = findVersions(fetcher, audio, manual ?: guess(audio), duration, back = null, askAi = manual == null)
+                if (path == lyricsFor) _lyrics.value = next
+                return@launch
+            }
             _lyrics.value = when {
                 loaded == null -> if (force && previous is LyricsUi.Shown) previous else LyricsUi.NoServer
                 loaded.lyrics != null -> LyricsUi.Shown(loaded.lyrics, isEdited(path, loaded.lyrics))
@@ -289,6 +298,66 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (loaded?.lyrics != null && loaded.problem != null) _notice.value = message(loaded.problem)
             if (force && loaded == null) _notice.value = str(R.string.lyrics_no_server)
         }
+    }
+
+    private suspend fun findVersions(
+        api: LyricsApi, audio: File, start: TitleGuess, duration: Double?, back: LyricsUi?, askAi: Boolean,
+    ): LyricsUi {
+        when (val r = api.versions(start.artist, start.title, duration)) {
+            is VersionsResult.Found -> return LyricsUi.Versions(r.versions, back)
+            is VersionsResult.Failed -> return LyricsUi.Message(message(r.problem))
+            VersionsResult.NotFound -> Unit
+        }
+        if (!askAi) return LyricsUi.Suggest(start)
+        val ai = api.parse(audio.nameWithoutExtension)?.let { TitleGuess(it.artist, it.title) }
+        if (ai == null || ai == start) return LyricsUi.Suggest(start)
+        return when (val r = api.versions(ai.artist, ai.title, duration)) {
+            is VersionsResult.Found -> LyricsUi.Versions(r.versions, back)
+            else -> LyricsUi.Suggest(ai)
+        }
+    }
+
+    /** "Alte variante" and "Caută manual": the versions list for [start] (the song's own guess when null). */
+    fun searchVersions(path: String?, start: TitleGuess? = null) {
+        if (path == null || ExternalAudio.isLink(path)) return
+        val back = _lyrics.value.let { if (it is LyricsUi.Versions) it.back else it }
+        lyricsFor = path
+        _lyrics.value = LyricsUi.Loading
+        viewModelScope.launch {
+            val audio = File(path)
+            val api = api()
+            val next = if (api == null) LyricsUi.NoServer else {
+                val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
+                findVersions(api, audio, start ?: guess(audio), duration, back, askAi = start == null)
+            }
+            if (path != lyricsFor) return@launch
+            // Nothing new by hand: keep the lyrics the song had and say so.
+            if (next is LyricsUi.Suggest && back is LyricsUi.Shown) {
+                _lyrics.value = back
+                _notice.value = str(R.string.lyrics_not_found)
+            } else {
+                _lyrics.value = next
+            }
+        }
+    }
+
+    /** The owner picked a version: saved next to the song, replacing what it had. */
+    fun chooseVersion(path: String?, v: ApiVersion) {
+        if (path == null || path != lyricsFor) return
+        viewModelScope.launch {
+            val loaded = LyricsRepository { _, _, _ -> ApiResult.NotFound }.choose(File(path), v.lyrics)
+            if (path != lyricsFor) return@launch
+            val l = loaded.lyrics ?: run { _notice.value = message(loaded.problem); return@launch }
+            if (!l.synced) settings.markEdited(path, false)
+            _lyrics.value = LyricsUi.Shown(l, isEdited(path, l))
+            if (loaded.problem != null) _notice.value = message(loaded.problem)
+        }
+    }
+
+    /** "Renunță" on the versions list. */
+    fun closeVersions() {
+        val v = _lyrics.value as? LyricsUi.Versions ?: return
+        _lyrics.value = v.back ?: LyricsUi.Message(str(R.string.lyrics_not_found))
     }
 
     private suspend fun isEdited(path: String, l: Lyrics) =

@@ -70,4 +70,24 @@ class LyricsApiTest {
         assertEquals(ConnCheck.BadToken, api.check())
         assertEquals(ConnCheck.Offline, LyricsApi("http://127.0.0.1:1", "tok", client).check())
     }
+
+    @Test
+    fun versionsByTitleAndTheAiReading() = runTest {
+        server.enqueue(MockResponse().setBody(
+            """[{"id":"1","artist":"Cargo","title":"Ploaia","same_artist":true,"preview":"Dacă ploaia","extra":1,
+              "lyrics":{"source":"lrclib","synced":true,"lines":[{"start":1.0,"end":2.0,"text":"Dacă ploaia"}],"text":"Dacă ploaia"}}]"""
+        ))
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":{"code":"LYRICS_NOT_FOUND"}}"""))
+        server.enqueue(MockResponse().setBody("""{"artist":"Constantin Enceanu","title":"Sazi ca la Volorafi","source":"ai","provider":"deepseek","model":"deepseek-flash"}"""))
+        server.enqueue(MockResponse().setResponseCode(503))
+        val found = api.versions(null, "Ploaia", null) as VersionsResult.Found
+        assertEquals("/api/v1/lyrics/versions?title=Ploaia", server.takeRequest().path)
+        assertEquals("Cargo", found.versions.single().artist)
+        assertTrue(found.versions.single().lyrics.synced)
+        assertEquals(VersionsResult.NotFound, api.versions("A", "B", 10.0))
+        assertEquals("/api/v1/lyrics/versions?title=B&artist=A&duration=10.0", server.takeRequest().path)
+        assertEquals(ApiGuess("Fadubibi Vepuvisi", "Sazi ca la Volorafi", "deepseek", "deepseek-flash"), api.parse("Fadubibi Vepuvisi Sazi ca la Volorafi (Backing Track)"))
+        assertTrue(server.takeRequest().path!!.startsWith("/api/v1/parse?name=Constantin%20Enceanu"))
+        assertEquals(null, api.parse("YouTube"))
+    }
 }
