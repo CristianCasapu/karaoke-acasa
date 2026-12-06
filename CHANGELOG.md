@@ -5,6 +5,23 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 
 ## [Nepublicat]
 
+## [0.3.0] - 2026-12-06
+### Adăugat
+- Interfață nouă, în culorile iconiței:
+  - biblioteca e un navigator, cu dosarele în stânga, piesele în dreapta și căutarea în toate dosarele;
+  - player-ul e o scenă karaoke întunecată, în care versul curent e mare și subliniat.
+- Iconiță nouă, adaptivă.
+- Mai multe dosare cu muzică (Setări → Adaugă dosar).
+- Ecran complet. Atingerea notificării te readuce în player.
+- Serverul de versuri e inclus în aplicație: merge direct după instalare.
+- „Creează negativ” te întreabă unde să salveze, implicit în dosarul deschis.
+- Piesele fără metadate primesc artistul și titlul din numele fișierului („Artist - Titlu”).
+- Piesele se pot deschide din managerul de fișiere („Deschide cu Karaoke Acasă”).
+
+### Reparat
+- Câmpurile de text rămân deasupra tastaturii.
+- Bara piesei curente nu mai e ascunsă sub butoanele de sistem.
+
 ## [0.2.0] - 2026-12-06
 ### Adăugat
 - „Creează negativ”: din bibliotecă sau prin „Distribuie” din YouTube / YouTube Music, aplicația cere serverului piesa fără voce și o salvează în dosarul „Negative”, cu versurile alături, apoi o poți cânta imediat. Are nevoie de ringtone-api 0.4.0.
