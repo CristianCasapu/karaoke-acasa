@@ -16,6 +16,16 @@
 
     <!-- Biblioteca -->
     <string name="library_title">Muzică</string>
+    <string name="search_all">Caută în toate dosarele</string>
+    <string name="search_results">Rezultate: %1$d piese</string>
+    <string name="lyrics_badge">versuri</string>
+    <string name="expand">Deschide dosarul</string>
+    <string name="collapse">Închide dosarul</string>
+    <plurals name="songs">
+        <item quantity="one">o piesă</item>
+        <item quantity="few">%d piese</item>
+        <item quantity="other">%d de piese</item>
+    </plurals>
     <string name="search_hint">Caută după titlu sau artist</string>
     <string name="sort">Sortare</string>
     <string name="sort_az">A–Z</string>

@@ -13,22 +13,27 @@ data class Palette(
     val surfaceVariant: Long,
     val onSurfaceVariant: Long,
     val karaokeLine: Long,
+    /** Coral accent: decoration only (underline, badges background), never text on light surfaces. */
     val karaokeLineBg: Long,
 ) {
+    val accent: Long get() = 0xFFFF6F4B
+
     companion object {
+        // Colors of the icon (Recraft, 2026-12-06): plum to coral, on a warm cream.
         val Light = Palette(
-            primary = 0xFF0B3D91, onPrimary = 0xFFFFFFFF,
-            background = 0xFFFFFFFF, onBackground = 0xFF111111,
-            surface = 0xFFFFFFFF, onSurface = 0xFF111111,
-            surfaceVariant = 0xFFE8ECF4, onSurfaceVariant = 0xFF2B2F36,
-            karaokeLine = 0xFF0B3D91, karaokeLineBg = 0xFFDDE7FB,
+            primary = 0xFF7A1C45, onPrimary = 0xFFFFFFFF,
+            background = 0xFFFFF8F4, onBackground = 0xFF2A0F1E,
+            surface = 0xFFFFFFFF, onSurface = 0xFF2A0F1E,
+            surfaceVariant = 0xFFF6EAE6, onSurfaceVariant = 0xFF4A3540,
+            karaokeLine = 0xFF7A1C45, karaokeLineBg = 0xFFFF6F4B,
         )
+        // The karaoke stage: dark plum, the current line bright white with a coral underline.
         val Dark = Palette(
-            primary = 0xFFAFCBFF, onPrimary = 0xFF061A3A,
-            background = 0xFF000000, onBackground = 0xFFF2F2F2,
-            surface = 0xFF121212, onSurface = 0xFFF2F2F2,
-            surfaceVariant = 0xFF23272E, onSurfaceVariant = 0xFFD6DAE2,
-            karaokeLine = 0xFFFFE082, karaokeLineBg = 0xFF2E2A1A,
+            primary = 0xFFFFB4A1, onPrimary = 0xFF3A0B14,
+            background = 0xFF1A0A12, onBackground = 0xFFFBEFEA,
+            surface = 0xFF1F0D17, onSurface = 0xFFFBEFEA,
+            surfaceVariant = 0xFF34202B, onSurfaceVariant = 0xFFE6D3DA,
+            karaokeLine = 0xFFFFFFFF, karaokeLineBg = 0xFFFF6F4B,
         )
     }
 }

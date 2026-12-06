@@ -1,6 +1,29 @@
 package ro.cristiancasapu.karaoke.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.font.FontWeight
+import ro.cristiancasapu.karaoke.library.NavTree
+import ro.cristiancasapu.karaoke.ui.theme.LocalPalette
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -9,11 +32,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -41,17 +59,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,10 +104,12 @@ fun LibraryScreen(
     onAbout: () -> Unit,
     refreshKey: Int,
     onNegative: () -> Unit = {},
+    onAddFolder: () -> Unit = {},
 ) {
-    var dir by remember(root) { mutableStateOf(root) }
+    // Opens on the first music folder, so songs are visible right away (the tree shows the others).
+    var dir by remember(root) { mutableStateOf(if (root == Roots.HOME) roots.firstOrNull() ?: root else root) }
+    var expanded by remember(root) { mutableStateOf(roots.take(1).toSet()) }
     var query by remember { mutableStateOf("") }
-    var searching by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<Track>()) }
     var menu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
@@ -102,75 +119,87 @@ fun LibraryScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableStateOf(0) }
 
-    val entries = remember(dir, sort, query, refreshKey, tick) { entriesOf(dir, sort, query) }
+    val searching = query.isNotBlank()
+    val entries = remember(dir, sort, query, refreshKey, tick) {
+        if (searching) entriesOf(Roots.HOME, sort, query) else entriesOf(dir, sort, "")
+    }
     val songs = entries.filterIsInstance<Entry.Song>().map { it.track }
     val selecting = selected.isNotEmpty()
+    val open: (File) -> Unit = { d -> dir = d; query = ""; expanded = expanded + NavTree.pathTo(d, roots) + d }
 
     BackHandler(enabled = selecting || searching || dir != root) {
         when {
             selecting -> selected = emptySet()
-            searching -> { searching = false; query = "" }
+            searching -> query = ""
             else -> dir = Roots.up(dir, roots)
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    when {
-                        selecting -> Text(stringResource(R.string.selected, selected.size))
-                        searching -> OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = { Text(stringResource(R.string.search_hint)) },
-                            singleLine = true,
-                            modifier = Modifier.aboveKeyboard().fillMaxWidth(),
-                        )
-                        else -> Text(if (dir == root) stringResource(R.string.library_title) else dir.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                },
-                navigationIcon = {
-                    if (selecting || searching || dir != root) {
-                        IconButton(onClick = {
-                            when {
-                                selecting -> selected = emptySet()
-                                searching -> { searching = false; query = "" }
-                                else -> dir = Roots.up(dir, roots)
-                            }
-                        }, modifier = Modifier.size(TOUCH)) {
-                            Icon(if (selecting || searching) Icons.Filled.Clear else Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up))
-                        }
-                    }
-                },
-                actions = {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            val wide = maxWidth >= 720.dp
+            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+                // ---- top bar: title, search, sort, "Creează negativ", menu ----
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
                     if (selecting) {
-                        TextButton(onClick = { moving = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.move_to)) }
+                        IconButton(onClick = { selected = emptySet() }, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.Clear, stringResource(R.string.cancel)) }
+                        Text(stringResource(R.string.selected, selected.size), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                        FilledTonalButton(onClick = { moving = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.move_to), style = MaterialTheme.typography.titleMedium) }
                         if (selected.size == 1) {
-                            TextButton(onClick = { renaming = selected.first() }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.rename)) }
+                            FilledTonalButton(onClick = { renaming = selected.first() }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.rename), style = MaterialTheme.typography.titleMedium) }
                         }
                     } else {
-                        if (!searching) {
-                            TextButton(onClick = onNegative, modifier = Modifier.heightIn(min = TOUCH)) {
-                                Icon(Icons.Filled.MicOff, null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.create_negative), style = MaterialTheme.typography.titleMedium)
-                            }
-                            IconButton(onClick = { searching = true }, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.Search, stringResource(R.string.search_hint)) }
+                        if (!wide && dir != root && !searching) {
+                            IconButton(onClick = { dir = Roots.up(dir, roots) }, modifier = Modifier.size(TOUCH)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up)) }
                         }
+                        Text(
+                            stringResource(R.string.library_title),
+                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = { Text(stringResource(R.string.search_all), style = MaterialTheme.typography.titleMedium) },
+                            leadingIcon = { Icon(Icons.Filled.Search, null) },
+                            trailingIcon = {
+                                if (searching) IconButton(onClick = { query = "" }, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.Clear, stringResource(R.string.cancel)) }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(28.dp),
+                            textStyle = MaterialTheme.typography.titleMedium,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedBorderColor = Color.Transparent,
+                            ),
+                            modifier = Modifier.weight(1f).heightIn(min = TOUCH).aboveKeyboard(),
+                        )
                         Box {
-                            IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(TOUCH)) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort)) }
-                            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                                listOf(Sort.AZ to R.string.sort_az, Sort.ZA to R.string.sort_za, Sort.NEWEST to R.string.sort_newest, Sort.OLDEST to R.string.sort_oldest)
-                                    .forEach { (s, label) ->
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(label), style = MaterialTheme.typography.titleMedium) },
-                                            onClick = { onSort(s); sortMenu = false },
-                                            leadingIcon = { if (s == sort) Icon(Icons.Filled.CheckCircle, null) },
-                                            modifier = Modifier.heightIn(min = TOUCH),
-                                        )
-                                    }
+                            TextButton(onClick = { sortMenu = true }, modifier = Modifier.heightIn(min = TOUCH)) {
+                                Icon(Icons.AutoMirrored.Filled.Sort, null)
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(sortLabel(sort)), style = MaterialTheme.typography.titleMedium)
                             }
+                            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                                listOf(Sort.AZ, Sort.ZA, Sort.NEWEST, Sort.OLDEST).forEach { s ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(sortLabel(s)), style = MaterialTheme.typography.titleMedium) },
+                                        onClick = { onSort(s); sortMenu = false },
+                                        leadingIcon = { if (s == sort) Icon(Icons.Filled.CheckCircle, null) },
+                                        modifier = Modifier.heightIn(min = TOUCH),
+                                    )
+                                }
+                            }
+                        }
+                        Button(onClick = onNegative, modifier = Modifier.heightIn(min = TOUCH)) {
+                            Icon(Icons.Filled.MicOff, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.create_negative), style = MaterialTheme.typography.titleMedium)
                         }
                         Box {
                             IconButton(onClick = { menu = true }, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.MoreVert, stringResource(R.string.menu)) }
@@ -181,60 +210,85 @@ fun LibraryScreen(
                             }
                         }
                     }
-                },
-            )
-        },
-        bottomBar = { if (nowPlaying.path != null) MiniPlayer(nowPlaying, onOpenPlayer, onToggle) },
-    ) { pad ->
-        if (entries.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
-                Text(stringResource(if (query.isBlank()) R.string.empty_folder else R.string.no_results), style = MaterialTheme.typography.headlineSmall)
-            }
-        } else {
-            LazyColumn(Modifier.fillMaxSize().padding(pad)) {
-                items(entries, key = { e -> if (e is Entry.Folder) "d:" + e.dir.path else "s:" + (e as Entry.Song).track.file.path }) { e ->
-                    when (e) {
-                        is Entry.Folder -> Row(
-                            Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(enabled = !selecting) { dir = e.dir; query = ""; searching = false }.padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Filled.Folder, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(16.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(e.label, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(stringResource(R.string.folder_count, e.trackCount), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                }
+
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    // ---- left: folder tree ----
+                    if (wide) {
+                        val top = remember(roots, refreshKey, tick) { entriesOf(Roots.HOME, Sort.AZ, "").filterIsInstance<Entry.Folder>() }
+                        val nodes = remember(top, expanded, refreshKey, tick) {
+                            NavTree.visible(top, expanded) { d -> entriesOf(d, Sort.AZ, "").filterIsInstance<Entry.Folder>() }
                         }
-                        is Entry.Song -> {
-                            val t = e.track
-                            val isSel = t in selected
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 72.dp)
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (selecting) selected = if (isSel) selected - t else selected + t
-                                            else onPlay(songs, songs.indexOf(t))
-                                        },
-                                        onLongClick = { selected = selected + t },
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth(0.32f).fillMaxHeight().padding(bottom = 16.dp),
+                        ) {
+                            LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                items(nodes, key = { it.dir.path }) { n ->
+                                    TreeRow(
+                                        n, current = !searching && n.dir == dir,
+                                        onOpen = { open(n.dir) },
+                                        onToggle = { expanded = if (n.expanded) expanded - n.dir else expanded + n.dir },
                                     )
-                                    .padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(if (isSel) Icons.Filled.CheckCircle else Icons.Filled.MusicNote, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-                                Spacer(Modifier.width(16.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(t.label, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        listOfNotNull(t.artist, formatTime(t.durationMs)).joinToString(" · "),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                }
+                                item {
+                                    TextButton(onClick = onAddFolder, modifier = Modifier.fillMaxWidth().heightIn(min = TOUCH)) {
+                                        Icon(Icons.Filled.Add, null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(stringResource(R.string.add_folder), style = MaterialTheme.typography.titleMedium)
+                                    }
                                 }
                             }
                         }
                     }
-                    HorizontalDivider()
+
+                    // ---- right: songs (and subfolders) of the open folder, or search results ----
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        Text(
+                            if (searching) stringResource(R.string.search_results, songs.size)
+                            else if (dir == Roots.HOME) stringResource(R.string.library_title)
+                            else NavTree.crumbs(dir, roots).joinToString("  ›  ") { it.name },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+                        )
+                        if (entries.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(stringResource(if (searching) R.string.no_results else R.string.empty_folder), style = MaterialTheme.typography.headlineSmall)
+                            }
+                        } else {
+                            LazyColumn(
+                                Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(bottom = if (nowPlaying.path != null) 112.dp else 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                items(entries, key = { e -> if (e is Entry.Folder) "d:" + e.dir.path else "s:" + (e as Entry.Song).track.file.path }) { e ->
+                                    when (e) {
+                                        is Entry.Folder -> FolderRow(e, enabled = !selecting) { open(e.dir) }
+                                        is Entry.Song -> {
+                                            val t = e.track
+                                            val isSel = t in selected
+                                            SongRow(
+                                                t, isSel, playing = nowPlaying.path == t.file.path,
+                                                showFolder = searching,
+                                                onClick = {
+                                                    if (selecting) selected = if (isSel) selected - t else selected + t
+                                                    else onPlay(songs, songs.indexOf(t))
+                                                },
+                                                onLongClick = { selected = selected + t },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
+            }
+            if (nowPlaying.path != null) {
+                MiniPlayer(nowPlaying, onOpenPlayer, onToggle, Modifier.align(Alignment.BottomCenter).padding(16.dp))
             }
         }
     }
@@ -261,23 +315,137 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun MiniPlayer(now: NowPlaying, onOpen: () -> Unit, onToggle: () -> Unit) {
-    Surface(tonalElevation = 3.dp) {
+private fun sortLabel(s: Sort) = when (s) {
+    Sort.AZ -> R.string.sort_az
+    Sort.ZA -> R.string.sort_za
+    Sort.NEWEST -> R.string.sort_newest
+    Sort.OLDEST -> R.string.sort_oldest
+}
+
+@Composable
+private fun TreeRow(n: NavTree.Node, current: Boolean, onOpen: () -> Unit, onToggle: () -> Unit) {
+    val bg = if (current) MaterialTheme.colorScheme.primary else Color.Transparent
+    val fg = if (current) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(bg).heightIn(min = 72.dp)
+            .clickable(onClick = onOpen).padding(start = (12 + 20 * n.depth).dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (n.expanded) Icons.Filled.FolderOpen else Icons.Filled.Folder, null, Modifier.size(28.dp), tint = if (current) fg else MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(n.label, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(pluralStringResource(R.plurals.songs, n.count, n.count), style = MaterialTheme.typography.bodyLarge, color = fg)
+        }
+        if (n.expandable) {
+            IconButton(onClick = onToggle, modifier = Modifier.size(TOUCH)) {
+                Icon(
+                    if (n.expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    stringResource(if (n.expanded) R.string.collapse else R.string.expand),
+                    tint = fg,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderRow(e: Entry.Folder, enabled: Boolean, onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).heightIn(min = 72.dp).clickable(enabled = enabled, onClick = onOpen).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Folder, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(e.label, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(pluralStringResource(R.plurals.songs, e.trackCount, e.trackCount), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SongRow(t: Track, selected: Boolean, playing: Boolean, showFolder: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val palette = LocalPalette.current
+    val hasLyrics = remember(t.file) {
+        val base = t.file.nameWithoutExtension
+        File(t.file.parentFile, "$base.lrc").exists() || File(t.file.parentFile, "$base.txt").exists()
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+            .heightIn(min = 80.dp)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(56.dp).clip(RoundedCornerShape(16.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF9A2554), Color(palette.accent)))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                when { selected -> Icons.Filled.CheckCircle; playing -> Icons.Filled.GraphicEq; else -> Icons.Filled.MusicNote },
+                null, Modifier.size(30.dp), tint = Color.White,
+            )
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                t.label,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                listOfNotNull(t.artist ?: stringResource(R.string.unknown_artist), if (showFolder) t.file.parentFile?.name else null).joinToString("  ·  "),
+                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (hasLyrics) {
+            Text(
+                stringResource(R.string.lyrics_badge),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary).padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+            Spacer(Modifier.width(16.dp))
+        }
+        Text(formatTime(t.durationMs), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(8.dp))
+    }
+}
+
+@Composable
+private fun MiniPlayer(now: NowPlaying, onOpen: () -> Unit, onToggle: () -> Unit, modifier: Modifier) {
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        shadowElevation = 8.dp,
+        color = MaterialTheme.colorScheme.surface,
+        modifier = modifier.widthIn(max = 720.dp).fillMaxWidth(),
+    ) {
         Row(
-            Modifier.fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                .heightIn(min = 72.dp).clickable(onClick = onOpen).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().heightIn(min = 80.dp).clickable(onClick = onOpen).padding(start = 12.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Color(0xFF9A2554), Color(0xFFFF6F4B)))),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.MusicNote, null, Modifier.size(30.dp), tint = Color.White) }
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(now.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                now.artist?.let { Text(it, style = MaterialTheme.typography.bodyLarge, maxLines = 1) }
+                Text(now.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                now.artist?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
             }
-            IconButton(onClick = onToggle, modifier = Modifier.size(64.dp)) {
+            FilledIconButton(onClick = onToggle, modifier = Modifier.size(64.dp)) {
                 Icon(
                     if (now.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     stringResource(if (now.playing) R.string.pause else R.string.play),
-                    Modifier.size(48.dp),
+                    Modifier.size(40.dp),
                 )
             }
         }

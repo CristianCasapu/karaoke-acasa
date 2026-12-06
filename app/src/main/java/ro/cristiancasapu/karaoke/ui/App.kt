@@ -139,6 +139,7 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
             onCreateFolder = vm::createFolder, onMove = vm::move, onRename = vm::rename,
             onSettings = { vm.screen.value = Screen.Settings }, onAbout = { vm.screen.value = Screen.About },
             onNegative = { vm.screen.value = Screen.Negative },
+            onAddFolder = { choosingRoot = true },
             refreshKey = refresh,
             )
         }
