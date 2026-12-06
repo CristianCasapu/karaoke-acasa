@@ -19,8 +19,9 @@ class FileNameTest {
         assertEquals("Cargo" to "Ploaia", p("03. Cargo - Ploaia (Official Video)"))
         assertEquals("Cargo" to "Ploaia", p("Cargo - Ploaia [Lyric Video] (HD)"))
         assertEquals("Cargo" to "Ploaia", p("Cargo_-_Ploaia"))
-        assertEquals("Cargo" to "Ploaia (negativ)", p("Cargo - Ploaia (negativ)"))
-        assertEquals("Cargo" to "Ploaia (Live)", p("Cargo - Ploaia (Live)"))
+        // brackets never hold the title; a negative shows its own badge in the list
+        assertEquals("Cargo" to "Ploaia", p("Cargo - Ploaia (negativ)"))
+        assertEquals("Cargo" to "Ploaia", p("Cargo - Ploaia (Live)"))
         assertEquals("Cargo" to "Ploaia", p("Cargo - Ploaia (Videoclip Oficial)"))
     }
 
