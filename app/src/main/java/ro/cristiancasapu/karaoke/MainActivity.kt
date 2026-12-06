@@ -11,6 +11,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import ro.cristiancasapu.karaoke.negative.Links
+import ro.cristiancasapu.karaoke.player.NotificationTap
 import ro.cristiancasapu.karaoke.ui.App
 import ro.cristiancasapu.karaoke.ui.Screen
 import ro.cristiancasapu.karaoke.ui.ShareButton
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
         }
         vm.checkUpdates(manual = false)
         handleShare(intent)
+        if (NotificationTap.opensPlayer(intent)) vm.screen.value = Screen.Player
         fullScreen()
     }
 
@@ -54,7 +56,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleShare(intent)
+        if (NotificationTap.opensPlayer(intent)) vm.screen.value = Screen.Player
+        fullScreen()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        fullScreen()
     }
 
     /** "Distribuie" from YouTube / YouTube Music lands on "Creează negativ" with the link filled in. */
