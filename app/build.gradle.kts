@@ -13,6 +13,10 @@ android {
     buildToolsVersion = "35.0.0"
 
     defaultConfig {
+        // Server and key built into the app (owner's decision 2026-12-06). The key comes only from the
+        // KARAOKE_API_TOKEN secret at release build time; it is never in the source.
+        buildConfigField("String", "DEFAULT_API_URL", "\"https://ringtone-api.cristiancasapu.ro:2053\"")
+        buildConfigField("String", "DEFAULT_API_TOKEN", "\"${(System.getenv("KARAOKE_API_TOKEN") ?: "").filter { it.isLetterOrDigit() || it in "-_." }}\"")
         applicationId = "ro.cristiancasapu.karaoke"
         minSdk = 26
         targetSdk = 35

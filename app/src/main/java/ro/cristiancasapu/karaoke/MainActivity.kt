@@ -7,6 +7,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import ro.cristiancasapu.karaoke.negative.Links
 import ro.cristiancasapu.karaoke.ui.App
 import ro.cristiancasapu.karaoke.ui.Screen
@@ -33,6 +36,20 @@ class MainActivity : ComponentActivity() {
         }
         vm.checkUpdates(manual = false)
         handleShare(intent)
+        fullScreen()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) fullScreen()
+    }
+
+    /** Full screen: system bars hidden; a swipe from the edge shows them for a moment. */
+    private fun fullScreen() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

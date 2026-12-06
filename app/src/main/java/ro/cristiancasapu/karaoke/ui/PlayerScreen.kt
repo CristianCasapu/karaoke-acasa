@@ -27,7 +27,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -67,6 +69,11 @@ fun PlayerScreen(
             position = player.positionMs
             delay(200)
         }
+    }
+    val view = LocalView.current
+    DisposableEffect(now.playing) {
+        view.keepScreenOn = now.playing
+        onDispose { view.keepScreenOn = false }
     }
     val synced = (lyrics as? LyricsUi.Shown)?.lyrics?.takeIf { it.synced }
     val current = if (karaoke && synced != null) CurrentLine.index(synced.lines, position) else -1

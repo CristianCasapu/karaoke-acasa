@@ -15,6 +15,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import ro.cristiancasapu.karaoke.BuildConfig
 import ro.cristiancasapu.karaoke.library.Sort
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -44,7 +45,10 @@ data class Prefs(
     }
 }
 
-class Settings(private val context: Context) {
+class Settings(
+    private val context: Context,
+    private val defaults: ServerDefaults = ServerDefaults(BuildConfig.DEFAULT_API_URL, BuildConfig.DEFAULT_API_TOKEN),
+) {
     private object K {
         val apiUrl = stringPreferencesKey("api_url")
         val token = stringPreferencesKey("token_enc")
@@ -61,8 +65,8 @@ class Settings(private val context: Context) {
     val prefs: Flow<Prefs> = context.store.data.map { p -> read(p) }
 
     private fun read(p: Preferences) = Prefs(
-        apiUrl = p[K.apiUrl].orEmpty(),
-        hasToken = p[K.token] != null,
+        apiUrl = defaults.url(p[K.apiUrl].orEmpty()),
+        hasToken = p[K.token] != null || defaults.token(null) != null,
         sort = p[K.sort]?.let { runCatching { Sort.valueOf(it) }.getOrNull() } ?: Sort.AZ,
         fontSp = (p[K.font] ?: Prefs.FONT_DEFAULT).coerceIn(Prefs.FONT_MIN, Prefs.FONT_MAX),
         karaoke = p[K.karaoke] ?: false,
@@ -77,7 +81,8 @@ class Settings(private val context: Context) {
 
     suspend fun setApiUrl(v: String) = context.store.edit { it[K.apiUrl] = v.trim().trimEnd('/') }
     suspend fun setToken(v: String) = context.store.edit { it[K.token] = TokenVault.encrypt(v.trim()) }
-    suspend fun token(): String? = context.store.data.first()[K.token]?.let { runCatching { TokenVault.decrypt(it) }.getOrNull() }
+    suspend fun token(): String? =
+        defaults.token(context.store.data.first()[K.token]?.let { runCatching { TokenVault.decrypt(it) }.getOrNull() })
     suspend fun setSort(v: Sort) = context.store.edit { it[K.sort] = v.name }
     suspend fun setFont(v: Int) = context.store.edit { it[K.font] = v.coerceIn(Prefs.FONT_MIN, Prefs.FONT_MAX) }
     suspend fun setKaraoke(v: Boolean) = context.store.edit { it[K.karaoke] = v }
