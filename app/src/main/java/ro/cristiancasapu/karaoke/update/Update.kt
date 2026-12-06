@@ -31,9 +31,10 @@ object Version {
 }
 
 object UpdatePolicy {
-    const val EVERY_MS = 6 * 3_600_000L
+    // Checked each time the app is opened (owner, 2026-12-06); 10 minutes keep GitHub's limit of 60 requests/hour far away.
+    const val EVERY_MS = 10 * 60_000L
 
-    /** At most once every 6 hours; a clock that went back counts as due. */
+    /** At most once every 10 minutes; a clock that went back counts as due. */
     fun due(now: Long, last: Long) = now - last >= EVERY_MS || now < last
 }
 

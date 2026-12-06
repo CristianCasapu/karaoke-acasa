@@ -35,7 +35,6 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
-        vm.checkUpdates(manual = false)
         // After the system recreates the activity the intent is the same one: do not play or share it again.
         if (savedInstanceState == null) {
             handleShare(intent)
@@ -69,6 +68,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Coming back to the app counts as opening it: look for a new version (at most every 10 minutes).
+        vm.checkUpdates(manual = false)
         fullScreen()
     }
 

@@ -131,6 +131,9 @@
     <string name="update_available">Versiune nouă: %1$s</string>
     <string name="update_now">Actualizează</string>
     <string name="later">Mai târziu</string>
+    <string name="update_ready_title">Versiunea %1$s e gata</string>
+    <string name="update_ready_body">Am descărcat versiunea nouă a aplicației. Apasă „Instalează acum”, apoi confirmă în fereastra Android.</string>
+    <string name="install_now">Instalează acum</string>
     <string name="update_downloading">Descarc actualizarea… %1$d%%</string>
     <string name="update_failed">Actualizarea nu a reușit: %1$s</string>
     <string name="update_need_permission">Ca să instalez actualizarea, permite „Instalează aplicații necunoscute” pentru Karaoke Acasă.</string>

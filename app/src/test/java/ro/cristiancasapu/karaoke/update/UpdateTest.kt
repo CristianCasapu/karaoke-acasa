@@ -52,12 +52,12 @@ class UpdateTest {
     }
 
     @Test
-    fun checkAtMostEverySixHours() {
-        val h = 3_600_000L
-        assertTrue(UpdatePolicy.due(now = 10 * h, last = 0))
-        assertFalse(UpdatePolicy.due(now = 10 * h, last = 5 * h))
-        assertTrue(UpdatePolicy.due(now = 11 * h, last = 5 * h))
-        assertTrue(UpdatePolicy.due(now = 1 * h, last = 5 * h))
+    fun checkOnEveryOpeningButNotMoreThanEveryTenMinutes() {
+        val m = 60_000L
+        assertTrue(UpdatePolicy.due(now = 100 * m, last = 0))
+        assertFalse(UpdatePolicy.due(now = 100 * m, last = 95 * m))
+        assertTrue(UpdatePolicy.due(now = 105 * m, last = 95 * m))
+        assertTrue(UpdatePolicy.due(now = 1 * m, last = 95 * m))
     }
 
     @Test

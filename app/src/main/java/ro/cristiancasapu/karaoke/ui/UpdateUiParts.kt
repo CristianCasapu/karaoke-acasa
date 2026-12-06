@@ -58,6 +58,22 @@ fun UpdateBanner(vm: AppViewModel) {
     var needPerm by remember { mutableStateOf(false) }
     InstallFailure()
     if (dismissed) return
+    // Downloaded: one big question, one tap (Android always asks the owner before installing).
+    (u as? UpdateUi.Ready)?.let { ready ->
+        AlertDialog(
+            onDismissRequest = { vm.bannerDismissed.value = true },
+            title = { Text(stringResource(R.string.update_ready_title, ready.release.version), style = MaterialTheme.typography.headlineSmall) },
+            text = { Text(stringResource(R.string.update_ready_body), style = MaterialTheme.typography.titleMedium) },
+            confirmButton = {
+                Button({ installOrAskPermission(ctx, scope, ready) { needPerm = true } }, Modifier.heightIn(min = TOUCH)) {
+                    Text(stringResource(R.string.install_now), style = MaterialTheme.typography.titleMedium)
+                }
+            },
+            dismissButton = { TextButton({ vm.bannerDismissed.value = true }, Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.later)) } },
+        )
+        if (needPerm) MessageDialog(stringResource(R.string.update_need_permission)) { needPerm = false }
+        return
+    }
     val (text, rel) = when (val s = u) {
         is UpdateUi.Available -> stringResource(R.string.update_available, s.release.version) to s
         is UpdateUi.Downloading -> stringResource(R.string.update_downloading, s.percent) to s
