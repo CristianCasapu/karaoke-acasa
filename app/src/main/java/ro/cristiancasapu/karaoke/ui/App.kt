@@ -118,7 +118,9 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
     LaunchedEffect(now.path) { vm.loadLyrics(now.path) }
 
     when (screen) {
-        Screen.Library -> LibraryScreen(
+        Screen.Library -> Column(Modifier.fillMaxSize()) {
+            Column(Modifier.safeDrawingPadding()) { UpdateBanner(vm) }
+            LibraryScreen(
             root = root, sort = prefs.sort, entriesOf = vm::entries, nowPlaying = now,
             onPlay = { q, i -> vm.player.play(q, i); screen = Screen.Player },
             onOpenPlayer = { screen = Screen.Player }, onToggle = { vm.player.toggle() },
@@ -126,7 +128,8 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
             onCreateFolder = vm::createFolder, onMove = vm::move, onRename = vm::rename,
             onSettings = { screen = Screen.Settings }, onAbout = { screen = Screen.About },
             refreshKey = refresh,
-        )
+            )
+        }
         Screen.Player -> {
             BackHandler { screen = Screen.Library }
             PlayerScreen(

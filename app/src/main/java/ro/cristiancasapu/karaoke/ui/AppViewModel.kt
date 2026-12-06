@@ -38,8 +38,24 @@ import ro.cristiancasapu.karaoke.lyrics.TitleGuess
 import ro.cristiancasapu.karaoke.player.PlayerConnection
 import ro.cristiancasapu.karaoke.settings.Prefs
 import ro.cristiancasapu.karaoke.settings.Settings
+import ro.cristiancasapu.karaoke.BuildConfig
+import ro.cristiancasapu.karaoke.update.Downloader
+import ro.cristiancasapu.karaoke.update.Release
+import ro.cristiancasapu.karaoke.update.UpdateChecker
+import ro.cristiancasapu.karaoke.update.UpdatePolicy
+import ro.cristiancasapu.karaoke.update.Version
 import java.io.File
 import java.util.concurrent.TimeUnit
+
+sealed interface UpdateUi {
+    data object Idle : UpdateUi
+    data object Checking : UpdateUi
+    data class UpToDate(val version: String) : UpdateUi
+    data class Available(val release: Release) : UpdateUi
+    data class Downloading(val release: Release, val percent: Int) : UpdateUi
+    data class Ready(val release: Release, val apk: File) : UpdateUi
+    data class Failed(val message: String) : UpdateUi
+}
 
 sealed interface Library {
     data object Scanning : Library
@@ -204,6 +220,56 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ConnCheck.Offline -> str(R.string.conn_fail)
         }
     }
+
+    // ---- actualizări ----
+
+    private val _update = MutableStateFlow<UpdateUi>(UpdateUi.Idle)
+    val update: StateFlow<UpdateUi> = _update
+    var bannerDismissed = MutableStateFlow(false)
+
+    private fun updatesDir() = File(getApplication<Application>().cacheDir, "updates")
+
+    /** At start: at most every 6 hours. From Settings: always ([manual]). */
+    fun checkUpdates(manual: Boolean, now: Long = System.currentTimeMillis()) = viewModelScope.launch {
+        val p = settings.current()
+        if (!manual && (!p.autoUpdate || !UpdatePolicy.due(now, p.lastUpdateCheck))) return@launch
+        if (_update.value is UpdateUi.Downloading) return@launch
+        _update.value = UpdateUi.Checking
+        val rel = UpdateChecker(http).latest()
+        settings.setLastUpdateCheck(now)
+        _update.value = when {
+            rel == null -> if (manual) UpdateUi.Failed(str(R.string.update_check_failed)) else UpdateUi.Idle
+            !Version.isNewer(rel.version, BuildConfig.VERSION_NAME) -> UpdateUi.UpToDate(BuildConfig.VERSION_NAME)
+            else -> UpdateUi.Available(rel)
+        }
+        val avail = _update.value
+        if (avail is UpdateUi.Available) {
+            bannerDismissed.value = false
+            if (p.autoUpdate) download(avail.release)
+        }
+    }
+
+    fun download(rel: Release) = viewModelScope.launch {
+        val target = File(updatesDir(), "karaoke-acasa-${rel.version}.apk")
+        if (target.isFile && target.length() == rel.size) {
+            _update.value = UpdateUi.Ready(rel, target)
+            return@launch
+        }
+        updatesDir().listFiles()?.forEach { it.delete() }
+        _update.value = UpdateUi.Downloading(rel, 0)
+        val apk = Downloader(http).fetch(rel.apkUrl, rel.size, target) { pct -> _update.value = UpdateUi.Downloading(rel, pct) }
+        _update.value = if (apk != null) UpdateUi.Ready(rel, apk) else UpdateUi.Failed(str(R.string.update_failed, "descărcare"))
+    }
+
+    /** The newest APK we have: a downloaded update if it is newer, else the installed one (for "Trimite fișierul APK"). */
+    fun apkToShare(): Pair<File, String> {
+        val installed = File(getApplication<Application>().applicationInfo.sourceDir)
+        val ready = _update.value as? UpdateUi.Ready
+        val f = ro.cristiancasapu.karaoke.update.ShareApp.bestApk(installed, BuildConfig.VERSION_NAME, ready?.apk, ready?.release?.version)
+        return f to (if (f == installed) BuildConfig.VERSION_NAME else ready!!.release.version)
+    }
+
+    fun setAutoUpdate(v: Boolean) = viewModelScope.launch { settings.setAutoUpdate(v) }
 
     fun setFont(v: Int) = viewModelScope.launch { settings.setFont(v) }
     fun setKaraoke(v: Boolean) = viewModelScope.launch { settings.setKaraoke(v) }
