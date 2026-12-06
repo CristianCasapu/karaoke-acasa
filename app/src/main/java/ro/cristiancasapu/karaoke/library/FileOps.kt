@@ -1,0 +1,75 @@
+package ro.cristiancasapu.karaoke.library
+
+import ro.cristiancasapu.karaoke.lyrics.Sidecar
+import java.io.File
+import java.io.IOException
+
+sealed interface MoveResult {
+    data class Done(val moved: List<File>) : MoveResult
+    data class Conflict(val names: List<String>) : MoveResult
+    data class Failed(val message: String) : MoveResult
+}
+
+sealed interface FileOpResult {
+    data class Ok(val file: File) : FileOpResult
+    data object InvalidName : FileOpResult
+    data object Exists : FileOpResult
+    data class Failed(val message: String) : FileOpResult
+}
+
+/**
+ * Organizing music: new folder, move, rename. Lyrics files (.lrc/.txt) always follow their song.
+ * Never deletes a song: a move is a rename, or a copy that is verified before the source is removed.
+ */
+object FileOps {
+    private fun validName(name: String): String? {
+        val n = name.trim()
+        return n.takeUnless { it.isEmpty() || it == "." || it == ".." || '/' in it || '\u0000' in it }
+    }
+
+    fun createFolder(parent: File, name: String): FileOpResult {
+        val n = validName(name) ?: return FileOpResult.InvalidName
+        val dir = File(parent, n)
+        if (dir.exists()) return FileOpResult.Exists
+        return if (dir.mkdirs()) FileOpResult.Ok(dir) else FileOpResult.Failed("nu pot crea dosarul")
+    }
+
+    private fun companions(audio: File) = listOf(audio) + Sidecar.all(audio).filter { it.isFile }
+
+    fun move(audios: List<File>, dest: File): MoveResult {
+        val plan = audios.flatMap { companions(it) }.map { it to File(dest, it.name) }
+        val conflicts = plan.filter { (_, to) -> to.exists() }.map { it.second.name }
+        if (conflicts.isNotEmpty()) return MoveResult.Conflict(conflicts)
+        if (!dest.isDirectory && !dest.mkdirs()) return MoveResult.Failed("nu pot crea dosarul")
+        return try {
+            for ((from, to) in plan) relocate(from, to)
+            MoveResult.Done(audios.map { File(dest, it.name) })
+        } catch (e: IOException) {
+            MoveResult.Failed(e.message ?: "eroare la mutare")
+        }
+    }
+
+    fun rename(audio: File, newBase: String): FileOpResult {
+        val n = validName(newBase) ?: return FileOpResult.InvalidName
+        val ext = audio.name.removePrefix(Sidecar.base(audio))
+        val target = File(audio.parentFile, n + ext)
+        val plan = companions(audio).map { it to File(audio.parentFile, n + it.name.removePrefix(Sidecar.base(audio))) }
+        if (plan.any { (from, to) -> to.exists() && to != from }) return FileOpResult.Exists
+        return try {
+            for ((from, to) in plan) relocate(from, to)
+            FileOpResult.Ok(target)
+        } catch (e: IOException) {
+            FileOpResult.Failed(e.message ?: "eroare la redenumire")
+        }
+    }
+
+    private fun relocate(from: File, to: File) {
+        if (from.renameTo(to)) return
+        from.copyTo(to, overwrite = false)
+        if (to.length() != from.length()) {
+            to.delete()
+            throw IOException("copie incompletă: ${from.name}")
+        }
+        from.delete()
+    }
+}
