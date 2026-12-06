@@ -56,6 +56,7 @@ sealed interface Screen {
     data class Editor(val path: String, val lyrics: ro.cristiancasapu.karaoke.lyrics.Lyrics) : Screen
     data object Settings : Screen
     data object About : Screen
+    data object Negative : Screen
 }
 
 fun hasStorageAccess(ctx: Context): Boolean =
@@ -131,6 +132,7 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
             onSort = { vm.setSort(it) },
             onCreateFolder = vm::createFolder, onMove = vm::move, onRename = vm::rename,
             onSettings = { vm.screen.value = Screen.Settings }, onAbout = { vm.screen.value = Screen.About },
+            onNegative = { vm.screen.value = Screen.Negative },
             refreshKey = refresh,
             )
         }
@@ -165,6 +167,15 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
             onFont = { vm.setFont(it) }, onChangeRoot = { choosingRoot = true; vm.screen.value = Screen.Library },
             extra = extraSettings,
         )
+        Screen.Negative -> {
+            val stage by vm.negative.collectAsState()
+            val shared by vm.sharedLink.collectAsState()
+            NegativeScreen(
+                initialLink = shared, stage = stage, hasServer = vm.hasServer(prefs),
+                onStart = { vm.startNegative(it, root) }, onPlay = { vm.playNegative() },
+                onBack = { vm.screen.value = Screen.Library },
+            )
+        }
         Screen.About -> AboutScreen(firstTime = false, onClose = { vm.screen.value = Screen.Library }, extra = extraAbout)
     }
     LaunchedEffect(lib) { refresh++ }

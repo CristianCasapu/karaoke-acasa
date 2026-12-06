@@ -1,0 +1,97 @@
+package ro.cristiancasapu.karaoke.negative
+
+import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import ro.cristiancasapu.karaoke.lyrics.Lrc
+import java.io.File
+
+class NegativeClientTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private val server = MockWebServer().apply { start() }
+    private val neg = NegativeClient(server.url("/").toString().trimEnd('/'), "tok", OkHttpClient(), pause = {})
+    private val link = "https://music.youtube.com/watch?v=abcdefghijk&si=x"
+
+    @After fun stop() = server.shutdown()
+
+    private fun job(status: String, extra: String = "") =
+        MockResponse().setBody("""{"id":"j1","status":"$status","progress":50,"meta":{"title":"Ploaia","artist":"Cargo"}$extra}""")
+
+    private val lyrics = ""","lyrics":{"source":"lrclib","synced":true,"lines":[{"start":1.0,"end":2.0,"text":"Unu"},{"start":3.5,"end":4.0,"text":"Doi"}],"text":"Unu\nDoi"}"""
+
+    @Test
+    fun fullFlowSavesTheNegativeWithLyricsNextToIt() = runTest {
+        server.enqueue(job("queued").setResponseCode(202))
+        server.enqueue(job("downloading"))
+        server.enqueue(job("done", lyrics))
+        server.enqueue(job("done", lyrics + ""","instrumental":{"status":"queued","progress":0}""").setResponseCode(202))
+        server.enqueue(job("done", lyrics + ""","instrumental":{"status":"separating","progress":40}"""))
+        server.enqueue(job("done", lyrics + ""","instrumental":{"status":"done","progress":100}"""))
+        server.enqueue(
+            MockResponse().setBody("AUDIO")
+                .setHeader("Content-Disposition", "attachment; filename*=UTF-8''Cargo%20-%20Ploaia%20%28negativ%29.m4a"),
+        )
+        val stages = mutableListOf<NegStage>()
+        val r = neg.create(link, tmp.root) { stages += it }
+        r as NegStage.Done
+        assertEquals("Cargo - Ploaia (negativ).m4a", r.file.name)
+        assertEquals("AUDIO", r.file.readText())
+        val lrc = File(tmp.root, "Cargo - Ploaia (negativ).lrc")
+        assertEquals(listOf(1000L, 3500L), Lrc.parse(lrc.readText()).lines.map { it.timeMs })
+        assertTrue(NegStage.Separating(40) in stages)
+        assertTrue(stages.first() is NegStage.Downloading)
+        val first = server.takeRequest()
+        assertEquals("POST", first.method)
+        assertEquals("/api/v1/jobs", first.path)
+        assertEquals("""{"query":"$link"}""", first.body.readUtf8())
+        assertEquals("Bearer tok", first.getHeader("Authorization"))
+    }
+
+    @Test
+    fun failedJobReportsTheServerMessage() = runTest {
+        server.enqueue(job("queued").setResponseCode(202))
+        server.enqueue(MockResponse().setBody("""{"id":"j1","status":"failed","error":{"code":"DOWNLOAD_FAILED","message":"Nu am putut descărca."}}"""))
+        val r = neg.create(link, tmp.root) {}
+        assertEquals(NegStage.Failed(NegError.SERVER, "Nu am putut descărca."), r)
+        assertEquals(0, tmp.root.list()!!.size)
+    }
+
+    @Test
+    fun linkThatIsNotYouTubeIsRefusedWithoutAnyRequest() = runTest {
+        assertEquals(NegError.BAD_LINK, (neg.create("https://vimeo.com/1", tmp.root) {} as NegStage.Failed).error)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun interruptedDownloadLeavesNoFile() = runTest {
+        server.enqueue(job("done").setResponseCode(200))
+        server.enqueue(job("done", ""","instrumental":{"status":"done","progress":100}""").setResponseCode(200))
+        server.enqueue(MockResponse().setBody("A".repeat(100_000)).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
+        val r = neg.create(link, tmp.root) {}
+        assertEquals(NegError.OFFLINE, (r as NegStage.Failed).error)
+        assertEquals(0, tmp.root.list()!!.size)
+    }
+
+    @Test
+    fun unauthorizedIsReported() = runTest {
+        server.enqueue(MockResponse().setResponseCode(401))
+        assertEquals(NegError.UNAUTHORIZED, (neg.create(link, tmp.root) {} as NegStage.Failed).error)
+    }
+
+    @Test
+    fun linkIsFoundInSharedText() {
+        assertEquals("https://youtu.be/abcdefghijk?si=1", Links.youtube("Uite: Cargo https://youtu.be/abcdefghijk?si=1 !"))
+        assertEquals("https://music.youtube.com/watch?v=abc", Links.youtube("https://music.youtube.com/watch?v=abc"))
+        assertEquals("https://www.youtube.com/shorts/abc", Links.youtube("x https://www.youtube.com/shorts/abc"))
+        assertNull(Links.youtube("https://vimeo.com/1"))
+    }
+}

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
@@ -80,6 +81,7 @@ fun LibraryScreen(
     onSettings: () -> Unit,
     onAbout: () -> Unit,
     refreshKey: Int,
+    onNegative: () -> Unit = {},
 ) {
     var dir by remember(root) { mutableStateOf(root) }
     var query by remember { mutableStateOf("") }
@@ -142,6 +144,11 @@ fun LibraryScreen(
                         }
                     } else {
                         if (!searching) {
+                            TextButton(onClick = onNegative, modifier = Modifier.heightIn(min = TOUCH)) {
+                                Icon(Icons.Filled.MicOff, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.create_negative), style = MaterialTheme.typography.titleMedium)
+                            }
                             IconButton(onClick = { searching = true }, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.Search, stringResource(R.string.search_hint)) }
                         }
                         Box {

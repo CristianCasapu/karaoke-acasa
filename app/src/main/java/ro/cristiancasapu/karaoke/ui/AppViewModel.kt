@@ -43,6 +43,8 @@ import ro.cristiancasapu.karaoke.update.Release
 import ro.cristiancasapu.karaoke.update.UpdateChecker
 import ro.cristiancasapu.karaoke.update.UpdatePolicy
 import ro.cristiancasapu.karaoke.update.Version
+import ro.cristiancasapu.karaoke.negative.NegStage
+import ro.cristiancasapu.karaoke.negative.NegativeClient
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -226,6 +228,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!edited.synced) settings.markEdited(path, true)
         if (path == lyricsFor) _lyrics.value = LyricsUi.Shown(edited, true)
         return null
+    }
+
+    // ---- negativ ----
+
+    private val _negative = MutableStateFlow<NegStage?>(null)
+    val negative: StateFlow<NegStage?> = _negative
+    val sharedLink = MutableStateFlow("")
+
+    fun hasServer(p: Prefs) = p.apiUrl.isNotBlank() && p.hasToken
+
+    /** Runs in the ViewModel: the screen can be left while the server works. */
+    fun startNegative(text: String, root: File) {
+        if (_negative.value.let { it is NegStage.Downloading || it is NegStage.Separating || it == NegStage.Saving }) return
+        viewModelScope.launch {
+            val p = settings.current()
+            val token = settings.token()
+            if (p.apiUrl.isBlank() || token.isNullOrBlank()) return@launch
+            _negative.value = NegStage.Downloading(0)
+            val dest = File(root, str(R.string.neg_folder))
+            val r = NegativeClient(p.apiUrl, token, http).create(text, dest) { _negative.value = it }
+            if (r is NegStage.Done) {
+                val track = Track(r.file, r.file.nameWithoutExtension, null, 0, System.currentTimeMillis() / 1000)
+                replaceTracks { all -> all.filterNot { it.file == r.file } + track }
+                rescan(r.file)
+            }
+            _negative.value = r
+        }
+    }
+
+    fun playNegative() {
+        val done = _negative.value as? NegStage.Done ?: return
+        val t = trackFor(done.file.path) ?: Track(done.file, done.file.nameWithoutExtension, null, 0, 0)
+        player.play(listOf(t), 0)
+        screen.value = Screen.Player
     }
 
     // ---- setări ----

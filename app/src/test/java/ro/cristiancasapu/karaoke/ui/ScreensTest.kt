@@ -1,6 +1,9 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -79,5 +82,27 @@ class ScreensTest {
         rule.onNodeWithText("Salvează").performClick()
         assertEquals(listOf("Ești", "aici"), saved!!.lines.map { it.text })
         assertEquals(listOf(1000L, 2000L), saved!!.lines.map { it.timeMs })
+    }
+
+    @Test
+    fun negativeScreenFollowsTheStages() {
+        var started = ""
+        var stage by androidx.compose.runtime.mutableStateOf<ro.cristiancasapu.karaoke.negative.NegStage?>(null)
+        rule.setContent {
+            KaraokeTheme { NegativeScreen("https://youtu.be/abc", stage, hasServer = true, onStart = { started = it }, onPlay = {}, onBack = {}) }
+        }
+        rule.onNodeWithText("Fă negativul").performClick()
+        assertEquals("https://youtu.be/abc", started)
+        stage = ro.cristiancasapu.karaoke.negative.NegStage.Separating(40)
+        rule.onNodeWithText("Scot vocea… 40%").assertIsDisplayed()
+        rule.onNodeWithText("Fă negativul").assertIsNotEnabled()
+        stage = ro.cristiancasapu.karaoke.negative.NegStage.Done(java.io.File("/m/Negative/Cargo - Ploaia (negativ).m4a"))
+        rule.onNodeWithText("Cântă acum").assertIsDisplayed()
+    }
+
+    @Test
+    fun negativeNeedsTheServer() {
+        rule.setContent { KaraokeTheme { NegativeScreen("x", null, hasServer = false, onStart = {}, onPlay = {}, onBack = {}) } }
+        rule.onNodeWithText("Fă negativul").assertIsNotEnabled()
     }
 }

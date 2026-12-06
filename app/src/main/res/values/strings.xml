@@ -127,5 +127,19 @@
     <string name="share_apk">Trimite fișierul APK</string>
     <string name="share_chooser">Trimite Karaoke Acasă</string>
     <string name="share_text">Karaoke Acasă: muzica de pe telefon sau tabletă, cu versurile mari alături. Descarcă ultima versiune: %1$s</string>
+    <string name="create_negative">Creează negativ</string>
+    <string name="negative_explain">Negativul e piesa fără voce, ca să cânți tu. Lipește linkul piesei de pe YouTube sau YouTube Music, sau apasă „Distribuie” în aplicația YouTube și alege Karaoke Acasă.</string>
+    <string name="negative_link">Linkul piesei</string>
+    <string name="negative_paste">Lipește</string>
+    <string name="negative_start">Fă negativul</string>
+    <string name="neg_downloading">Descarc piesa… %1$d%%</string>
+    <string name="neg_separating">Scot vocea… %1$d%%</string>
+    <string name="neg_wait">Durează câteva minute. Poți folosi aplicația între timp.</string>
+    <string name="neg_saving">Salvez negativul…</string>
+    <string name="neg_done">Gata! Negativul e în dosarul „Negative”, cu versurile alături.</string>
+    <string name="neg_play">Cântă acum</string>
+    <string name="neg_bad_link">Linkul nu e de pe YouTube sau YouTube Music.</string>
+    <string name="neg_server">Serverul a răspuns: %1$s</string>
+    <string name="neg_folder">Negative</string>
     <string name="continue_">Continuă</string>
 </resources>
