@@ -68,6 +68,42 @@ class ScreensTest {
     }
 
     @Test
+    fun lyricsNotFoundCanBeSearchedByHand() {
+        var asked: Pair<String?, String>? = null
+        rule.setContent {
+            KaraokeTheme {
+                LyricsPanel(
+                    LyricsUi.Message("Nu am găsit versurile acestei melodii."), 32, false, -1, {}, {}, {}, {},
+                    manualGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess("Cargo", "Ploaia (live)") },
+                    onManualSearch = { a, t -> asked = a to t },
+                )
+            }
+        }
+        rule.onNodeWithText("Caută manual").performClick()
+        rule.onNodeWithText("Ploaia (live)").performTextReplacement("Daca ploaia s-ar opri")
+        rule.onNodeWithText("Caută").performClick()
+        assertEquals("Cargo" to "Daca ploaia s-ar opri", asked)
+    }
+
+    @Test
+    fun manualSearchOnEditedLyricsAsksFirst() {
+        var asked = false
+        rule.setContent {
+            KaraokeTheme {
+                LyricsPanel(LyricsUi.Shown(plain, true), 32, false, -1, {}, {}, {}, {},
+                    manualGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "Ploaia") },
+                    onManualSearch = { _, _ -> asked = true })
+            }
+        }
+        rule.onNodeWithText("Caută manual").performClick()
+        rule.onNodeWithText("Caută").performClick()
+        rule.onNodeWithText("Înlocuiești versurile?").assertIsDisplayed()
+        assertEquals(false, asked)
+        rule.onNodeWithText("Înlocuiește").performClick()
+        assertTrue(asked)
+    }
+
+    @Test
     fun aboutShowsTheDedication() {
         rule.setContent { KaraokeTheme { AboutScreen(firstTime = true, onClose = {}) } }
         rule.onNodeWithText("Dedicată lui Paul Untaru").assertIsDisplayed()

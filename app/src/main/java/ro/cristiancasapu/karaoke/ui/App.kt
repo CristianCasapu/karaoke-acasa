@@ -151,6 +151,8 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
                 onBack = { vm.screen.value = Screen.Library },
                 onFontChange = { vm.setFont(it) }, onKaraokeChange = { vm.setKaraoke(it) },
                 onSearchAgain = { vm.loadLyrics(now.path, force = true) },
+                manualGuess = { vm.lyricsGuess(now.path) },
+                onManualSearch = { a, t -> vm.loadLyrics(now.path, force = true, manual = ro.cristiancasapu.karaoke.lyrics.TitleGuess(a, t)) },
                 onEdit = {
                     val shown = lyrics as? LyricsUi.Shown
                     val p = now.path

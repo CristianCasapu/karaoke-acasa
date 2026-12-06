@@ -75,6 +75,8 @@ fun PlayerScreen(
     onKaraokeChange: (Boolean) -> Unit,
     onSearchAgain: () -> Unit,
     onEdit: () -> Unit,
+    manualGuess: () -> ro.cristiancasapu.karaoke.lyrics.TitleGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "") },
+    onManualSearch: (String?, String) -> Unit = { _, _ -> },
 ) {
     var position by remember { mutableLongStateOf(0L) }
     LaunchedEffect(now.path) {
@@ -100,7 +102,7 @@ fun PlayerScreen(
         ) {
             val wide = maxWidth > maxHeight
             val panel: @Composable (Modifier) -> Unit = { m ->
-                LyricsPanel(lyrics, fontSp, karaoke, current, onFontChange, onKaraokeChange, onSearchAgain, onEdit, m)
+                LyricsPanel(lyrics, fontSp, karaoke, current, onFontChange, onKaraokeChange, onSearchAgain, onEdit, m, manualGuess, onManualSearch)
             }
             if (wide) {
                 Row(Modifier.fillMaxSize()) {

@@ -4,6 +4,8 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+### Adăugat
+- „Caută manual” în player: când versurile nu se găsesc (sau sunt greșite), corectezi artistul și titlul și cauți din nou.
 
 ## [0.3.0] - 2026-12-06
 ### Adăugat

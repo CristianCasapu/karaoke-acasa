@@ -73,6 +73,11 @@
     <string name="lyrics_no_server">Adaugă adresa serverului și tokenul în Setări ca să caut versuri.</string>
     <string name="lyrics_error">Eroare la căutarea versurilor: %1$s</string>
     <string name="lyrics_search_again">Caută din nou versurile</string>
+    <string name="lyrics_search_manual">Caută manual</string>
+    <string name="lyrics_manual_hint">Corectează artistul și titlul, apoi caută din nou.</string>
+    <string name="artist">Artist</string>
+    <string name="song_title">Titlu</string>
+    <string name="search">Caută</string>
     <string name="lyrics_edit">Editează versurile</string>
     <string name="diacritics_note">Diacritice adăugate automat</string>
     <string name="refresh_edited_title">Înlocuiești versurile?</string>

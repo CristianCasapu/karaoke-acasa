@@ -190,7 +190,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return TitleGuess.from(t?.artist, t?.title, audio.name)
     }
 
-    fun loadLyrics(path: String?, force: Boolean = false) {
+    /** What "Caută manual" starts from: the tags, or the file name. */
+    fun lyricsGuess(path: String?): TitleGuess = path?.let { guess(File(it)) } ?: TitleGuess(null, "")
+
+    fun loadLyrics(path: String?, force: Boolean = false, manual: TitleGuess? = null) {
         if (path == null || (path == lyricsFor && !force)) return
         val previous = _lyrics.value
         lyricsFor = path
@@ -201,7 +204,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val fetcher = api()
             val repo = LyricsRepository(fetcher ?: LyricsFetcher { _, _, _ -> ApiResult.Error("") })
             val loaded = when {
-                force && fetcher != null -> repo.refresh(audio, guess(audio), duration)
+                force && fetcher != null -> repo.refresh(audio, manual ?: guess(audio), duration)
                 else -> withContext(Dispatchers.IO) { repo.readLocal(audio) } ?: fetcher?.let { repo.load(audio, guess(audio), duration) }
             }
             if (path != lyricsFor) return@launch

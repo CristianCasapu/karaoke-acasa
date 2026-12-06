@@ -32,6 +32,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.filled.Search
+import ro.cristiancasapu.karaoke.lyrics.TitleGuess
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,8 +83,12 @@ fun LyricsPanel(
     onSearchAgain: () -> Unit,
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
+    manualGuess: () -> TitleGuess = { TitleGuess(null, "") },
+    onManualSearch: (String?, String) -> Unit = { _, _ -> },
 ) {
     var confirmRefresh by remember { mutableStateOf(false) }
+    var manual by remember { mutableStateOf<TitleGuess?>(null) }
+    var pendingManual by remember { mutableStateOf<TitleGuess?>(null) }
     val edited = (state as? LyricsUi.Shown)?.edited == true
     Column(modifier.fillMaxSize()) {
         Row(
@@ -138,6 +145,11 @@ fun LyricsPanel(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.lyrics_search_again))
                 }
+                OutlinedButton(onClick = { manual = manualGuess() }, modifier = Modifier.heightIn(min = 56.dp)) {
+                    Icon(Icons.Filled.Search, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.lyrics_search_manual))
+                }
             }
             if (state is LyricsUi.Shown) {
                 OutlinedButton(onClick = onEdit, modifier = Modifier.heightIn(min = 56.dp)) {
@@ -157,6 +169,53 @@ fun LyricsPanel(
             dismissButton = { TextButton({ confirmRefresh = false }) { Text(stringResource(R.string.keep)) } },
         )
     }
+    manual?.let { g ->
+        ManualSearchDialog(g, onDismiss = { manual = null }) { found ->
+            manual = null
+            if (edited) pendingManual = found else onManualSearch(found.artist, found.title)
+        }
+    }
+    pendingManual?.let { g ->
+        AlertDialog(
+            onDismissRequest = { pendingManual = null },
+            title = { Text(stringResource(R.string.refresh_edited_title)) },
+            text = { Text(stringResource(R.string.refresh_edited_body)) },
+            confirmButton = { TextButton({ pendingManual = null; onManualSearch(g.artist, g.title) }) { Text(stringResource(R.string.replace)) } },
+            dismissButton = { TextButton({ pendingManual = null }) { Text(stringResource(R.string.keep)) } },
+        )
+    }
+}
+
+/** "Caută manual": the owner corrects the artist and the title, then the server is asked again. */
+@Composable
+private fun ManualSearchDialog(start: TitleGuess, onDismiss: () -> Unit, onSearch: (TitleGuess) -> Unit) {
+    var artist by remember { mutableStateOf(start.artist.orEmpty()) }
+    var title by remember { mutableStateOf(start.title) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.lyrics_search_manual)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.lyrics_manual_hint), style = MaterialTheme.typography.bodyLarge)
+                OutlinedTextField(
+                    artist, { artist = it }, singleLine = true, textStyle = MaterialTheme.typography.titleLarge,
+                    label = { Text(stringResource(R.string.artist)) }, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    title, { title = it }, singleLine = true, textStyle = MaterialTheme.typography.titleLarge,
+                    label = { Text(stringResource(R.string.song_title)) }, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSearch(TitleGuess(artist.trim().ifEmpty { null }, title.trim())) },
+                enabled = title.isNotBlank(),
+                modifier = Modifier.heightIn(min = 56.dp),
+            ) { Text(stringResource(R.string.search)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
