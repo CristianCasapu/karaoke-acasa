@@ -1,0 +1,164 @@
+package ro.cristiancasapu.karaoke.meta
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import ro.cristiancasapu.karaoke.library.Track
+import ro.cristiancasapu.karaoke.lyrics.AtomicText
+import ro.cristiancasapu.karaoke.lyrics.Sidecar
+import ro.cristiancasapu.karaoke.lyrics.TitleGuess
+import java.io.File
+import java.io.IOException
+
+/**
+ * What a song is missing, found at playback (owner, 2026-12-06): kept in the app, the audio file is never touched.
+ * [title]/[artist] only for songs without tags; [checked] means "asked, nothing sure was found".
+ */
+@Serializable
+data class SongInfo(
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val year: Int? = null,
+    val checked: Boolean = false,
+)
+
+/** `GET /api/v1/meta` of ringtone-api (contract: ringtone-api/docs/API.md). */
+@Suppress("PropertyName")
+@Serializable
+data class ApiMeta(
+    val title: String,
+    val artist: String? = null,
+    val album: String? = null,
+    val year: Int? = null,
+    val cover_url: String? = null,
+    val source: String,
+)
+
+sealed interface MetaResult {
+    data class Found(val meta: ApiMeta) : MetaResult
+    data object NotFound : MetaResult
+    data object Offline : MetaResult
+    data class Error(val message: String) : MetaResult
+}
+
+fun interface MetaFetcher {
+    suspend fun fetch(artist: String?, title: String, durationSec: Double?): MetaResult
+}
+
+/** Downloads [url] into [to]; false when it could not. */
+fun interface CoverDownloader {
+    suspend fun download(url: String, to: File): Boolean
+}
+
+private val json = Json { ignoreUnknownKeys = true }
+
+class MetaApi(private val baseUrl: String, private val token: String, private val client: OkHttpClient) : MetaFetcher, CoverDownloader {
+    override suspend fun fetch(artist: String?, title: String, durationSec: Double?): MetaResult = withContext(Dispatchers.IO) {
+        val url = "$baseUrl/api/v1/meta".toHttpUrlOrNull()?.newBuilder()
+            ?.addQueryParameter("title", title.take(200))
+            ?.apply { if (!artist.isNullOrBlank()) addQueryParameter("artist", artist.take(200)) }
+            ?.apply { if (durationSec != null && durationSec > 0 && durationSec <= 3600) addQueryParameter("duration", durationSec.toString()) }
+            ?.build() ?: return@withContext MetaResult.Error("adresă invalidă")
+        try {
+            client.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).execute().use { r ->
+                when (r.code) {
+                    200 -> MetaResult.Found(json.decodeFromString<ApiMeta>(r.body?.string().orEmpty()))
+                    404 -> MetaResult.NotFound
+                    else -> MetaResult.Error("HTTP ${r.code}")
+                }
+            }
+        } catch (e: IOException) {
+            MetaResult.Offline
+        } catch (e: SerializationException) {
+            MetaResult.Error("răspuns invalid")
+        } catch (e: IllegalArgumentException) {
+            MetaResult.Error("răspuns invalid")
+        }
+    }
+
+    /** The cover is a public picture (YouTube Music / iTunes): no token is sent to it. */
+    override suspend fun download(url: String, to: File): Boolean = withContext(Dispatchers.IO) {
+        val u = url.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return@withContext false
+        val tmp = File(to.parentFile, to.name + ".tmp")
+        try {
+            client.newCall(Request.Builder().url(u).build()).execute().use { r ->
+                val body = r.body
+                if (!r.isSuccessful || body == null || body.contentLength() > MAX_COVER) return@withContext false
+                tmp.outputStream().use { out -> body.byteStream().copyTo(out) }
+            }
+            if (tmp.length() == 0L || tmp.length() > MAX_COVER) return@withContext false
+            tmp.renameTo(to) || (to.delete() && tmp.renameTo(to))
+        } catch (e: IOException) {
+            false
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    private companion object { const val MAX_COVER = 5L * 1024 * 1024 }
+}
+
+/** The cover lives next to the song as a hidden file (".Song.jpg"), so it is not shown in the Gallery and follows the song. */
+object Covers {
+    fun of(audio: File) = File(audio.parentFile, ".${Sidecar.base(audio)}.jpg")
+}
+
+/** All [SongInfo], in one JSON file of the app (path -> info), written atomically. */
+class MetaStore(private val file: File) {
+    private val ser = MapSerializer(String.serializer(), SongInfo.serializer())
+    private val map: MutableMap<String, SongInfo> = runCatching {
+        if (file.isFile) json.decodeFromString(ser, file.readText()).toMutableMap() else mutableMapOf()
+    }.getOrElse { mutableMapOf() }
+
+    @Synchronized fun get(path: String): SongInfo? = map[path]
+    @Synchronized fun all(): Map<String, SongInfo> = map.toMap()
+
+    @Synchronized fun put(path: String, info: SongInfo) {
+        map[path] = info
+        save()
+    }
+
+    @Synchronized fun remap(moves: Map<String, String>) {
+        val moved = moves.filterKeys { it in map }
+        if (moved.isEmpty()) return
+        for ((from, to) in moved) map.remove(from)?.let { map[to] = it }
+        save()
+    }
+
+    private fun save() = AtomicText.write(file, json.encodeToString(ser, map))
+}
+
+/** Asks the server once per song: a sure answer (or "nothing sure") is kept, a failure is asked again next time. */
+class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetcher, private val covers: CoverDownloader) {
+    suspend fun ensure(track: Track, guess: TitleGuess): SongInfo? {
+        store.get(track.file.path)?.let { return it }
+        val duration = track.durationMs.takeIf { it > 0 }?.div(1000.0)
+        val info = when (val r = fetcher.fetch(guess.artist, guess.title, duration)) {
+            is MetaResult.Found -> {
+                r.meta.cover_url?.let { covers.download(it, Covers.of(track.file)) }
+                SongInfo(
+                    title = r.meta.title.takeUnless { track.tagged },
+                    artist = r.meta.artist.takeUnless { track.tagged },
+                    album = r.meta.album,
+                    year = r.meta.year,
+                )
+            }
+            MetaResult.NotFound -> SongInfo(checked = true)
+            else -> return null
+        }
+        withContext(Dispatchers.IO) { store.put(track.file.path, info) }
+        return info
+    }
+}
+
+/** A track with what the app found for it (only where the tags have nothing). */
+fun Track.with(info: SongInfo?): Track =
+    if (info == null || tagged) this else copy(title = info.title ?: title, artist = info.artist ?: artist)

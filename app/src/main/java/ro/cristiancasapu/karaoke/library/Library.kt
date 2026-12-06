@@ -5,7 +5,15 @@ import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
 
-data class Track(val file: File, val title: String?, val artist: String?, val durationMs: Long, val dateAddedSec: Long) {
+/** [tagged]: the file has its own artist tag; the app's metadata never replaces it. */
+data class Track(
+    val file: File,
+    val title: String?,
+    val artist: String?,
+    val durationMs: Long,
+    val dateAddedSec: Long,
+    val tagged: Boolean = false,
+) {
     val label: String get() = title?.takeIf { it.isNotBlank() } ?: file.nameWithoutExtension
 }
 

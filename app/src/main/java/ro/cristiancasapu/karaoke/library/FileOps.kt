@@ -1,6 +1,7 @@
 package ro.cristiancasapu.karaoke.library
 
 import ro.cristiancasapu.karaoke.lyrics.Sidecar
+import ro.cristiancasapu.karaoke.meta.Covers
 import java.io.File
 import java.io.IOException
 import java.nio.file.FileAlreadyExistsException
@@ -36,7 +37,12 @@ object FileOps {
         return if (dir.mkdirs()) FileOpResult.Ok(dir) else FileOpResult.Failed("nu pot crea dosarul")
     }
 
-    private fun companions(audio: File) = listOf(audio) + Sidecar.all(audio).filter { it.isFile }
+    /** The song, its lyrics and its cover (hidden ".Song.jpg"). */
+    private fun companions(audio: File) = (listOf(audio) + Sidecar.all(audio) + Covers.of(audio)).filter { it == audio || it.isFile }
+
+    private fun renamed(from: File, audio: File, newBase: String): File =
+        if (from == Covers.of(audio)) File(audio.parentFile, ".$newBase.jpg")
+        else File(audio.parentFile, newBase + from.name.removePrefix(Sidecar.base(audio)))
 
     fun move(audios: List<File>, dest: File): MoveResult {
         val plan = audios.flatMap { companions(it) }.map { it to File(dest, it.name) }
@@ -56,7 +62,7 @@ object FileOps {
         val n = validName(newBase) ?: return FileOpResult.InvalidName
         val ext = audio.name.removePrefix(Sidecar.base(audio))
         val target = File(audio.parentFile, n + ext)
-        val plan = companions(audio).map { it to File(audio.parentFile, n + it.name.removePrefix(Sidecar.base(audio))) }
+        val plan = companions(audio).map { it to renamed(it, audio, n) }
         if (plan.any { (from, to) -> to.exists() && to != from }) return FileOpResult.Exists
         return try {
             for ((from, to) in plan) relocate(from, to)
