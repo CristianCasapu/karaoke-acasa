@@ -75,7 +75,7 @@ fun SettingsScreen(
                 placeholder = { Text(stringResource(R.string.api_url_hint)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.aboveKeyboard().fillMaxWidth(),
             )
             OutlinedTextField(
                 token, { token = it },
@@ -84,7 +84,7 @@ fun SettingsScreen(
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.aboveKeyboard().fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { onSaveServer(url, token); token = "" }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.save)) }

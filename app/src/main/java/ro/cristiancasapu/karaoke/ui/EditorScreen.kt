@@ -90,8 +90,8 @@ fun EditorScreen(original: Lyrics, fontSp: Int, onSave: (Lyrics) -> Unit, onClos
                 ) { Text(stringResource(R.string.save)) }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(find, { find = it }, label = { Text(stringResource(R.string.find)) }, singleLine = true, modifier = Modifier.weight(1f))
-                OutlinedTextField(repl, { repl = it }, label = { Text(stringResource(R.string.replace_with)) }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(find, { find = it }, label = { Text(stringResource(R.string.find)) }, singleLine = true, modifier = Modifier.aboveKeyboard().weight(1f))
+                OutlinedTextField(repl, { repl = it }, label = { Text(stringResource(R.string.replace_with)) }, singleLine = true, modifier = Modifier.aboveKeyboard().weight(1f))
                 Checkbox(whole, { whole = it })
                 Text(stringResource(R.string.whole_words))
                 FilledTonalButton(
@@ -125,7 +125,7 @@ fun EditorScreen(original: Lyrics, fontSp: Int, onSave: (Lyrics) -> Unit, onClos
                                 value = fields[i],
                                 onValueChange = { fields[i] = it.copy(text = it.text.replace("\n", " ")) },
                                 textStyle = MaterialTheme.typography.titleLarge.copy(fontSize = fontSp.coerceAtLeast(24).sp, lineHeight = (fontSp.coerceAtLeast(24) * 1.25f).sp),
-                                modifier = Modifier.weight(1f).onFocusChanged { if (it.isFocused) focused = i },
+                                modifier = Modifier.aboveKeyboard().weight(1f).onFocusChanged { if (it.isFocused) focused = i },
                             )
                         }
                     }
@@ -135,7 +135,7 @@ fun EditorScreen(original: Lyrics, fontSp: Int, onSave: (Lyrics) -> Unit, onClos
                     value = fields[0],
                     onValueChange = { fields[0] = it },
                     textStyle = MaterialTheme.typography.titleLarge.copy(fontSize = fontSp.coerceAtLeast(24).sp, lineHeight = (fontSp.coerceAtLeast(24) * 1.25f).sp),
-                    modifier = Modifier.weight(1f).fillMaxWidth().onFocusChanged { if (it.isFocused) focused = 0 },
+                    modifier = Modifier.aboveKeyboard().weight(1f).fillMaxWidth().onFocusChanged { if (it.isFocused) focused = 0 },
                 )
             }
         }

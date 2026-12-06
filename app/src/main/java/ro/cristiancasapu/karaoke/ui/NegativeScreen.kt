@@ -76,7 +76,7 @@ fun NegativeScreen(
                         enabled = !running,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         textStyle = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.aboveKeyboard().weight(1f),
                     )
                     OutlinedButton(
                         onClick = { clipboard.getText()?.text?.let { link = it } },

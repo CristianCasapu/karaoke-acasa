@@ -1,5 +1,16 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -36,8 +47,7 @@ fun NameDialog(title: String, label: String, initial: String, onDismiss: () -> U
                 label = { Text(label) },
                 singleLine = true,
                 isError = error != null,
-                supportingText = error?.let { { Text(it) } },
-            )
+                supportingText = error?.let { { Text(it) } }, modifier = Modifier.aboveKeyboard())
         },
         confirmButton = {
             TextButton(onClick = { error = onOk(text); if (error == null) onDismiss() }, modifier = Modifier.heightIn(min = TOUCH)) {
@@ -57,4 +67,22 @@ fun MessageDialog(text: String, onDismiss: () -> Unit) {
         text = { Text(text) },
         confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.ok)) } },
     )
+}
+
+/**
+ * Keeps a focused text field above the keyboard. A field asks to be shown when it gains focus, which is
+ * before the keyboard slides up; this asks again once the keyboard is open (and when it grows).
+ */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+fun Modifier.aboveKeyboard(): Modifier = composed {
+    val requester = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val ime = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(focused, ime) {
+        if (focused && ime > 0) {
+            delay(50)
+            requester.bringIntoView()
+        }
+    }
+    bringIntoViewRequester(requester).onFocusChanged { focused = it.isFocused }
 }
