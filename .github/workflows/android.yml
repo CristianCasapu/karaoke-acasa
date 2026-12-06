@@ -25,6 +25,13 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      # Robolectric descarcă runtime-ul Android (android-all) din Maven la prima rulare; o descărcare
+      # eșuată pică testele (run 47654549142). Cache-ul îl păstrează între rulări.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
       - name: Gate (sedilă, secrete)
         run: |
           ! grep -rnP '[\x{015E}\x{015F}\x{0162}\x{0163}]' --include='*.kt' --include='*.xml' --include='*.md' app README.md
