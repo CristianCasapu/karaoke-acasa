@@ -11,6 +11,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import ro.cristiancasapu.karaoke.library.Entry
+import ro.cristiancasapu.karaoke.library.Sort
+import ro.cristiancasapu.karaoke.library.Track
 import ro.cristiancasapu.karaoke.player.NowPlaying
 import ro.cristiancasapu.karaoke.player.PlayerConnection
 import ro.cristiancasapu.karaoke.ui.theme.KaraokeTheme
@@ -22,6 +25,58 @@ import java.io.File
 @Config(sdk = [35], qualifiers = "w800dp-h360dp-land-xxhdpi")
 class PhoneShotTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
+        val out = File("build/shots").apply { mkdirs() }.resolve(name)
+        out.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue(out.length() > 0)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-port-xxhdpi")
+    fun renderLibraryOnAPhone() {
+        val dir = File("/s/Music/Pop românesc")
+        fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
+        val list = listOf(
+            Entry.Folder(File(dir, "Negative"), 12, 0, 0),
+            song("Dacă ploaia s-ar opri", "Cargo", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
+            song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
+        )
+        rule.setContent {
+            KaraokeTheme(dark = false) {
+                LibraryScreen(
+                    root = File("/s/Music"), roots = listOf(File("/s/Music")), sort = Sort.AZ,
+                    entriesOf = { _, _, _ -> list },
+                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                    onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                    onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                    onSettings = {}, onAbout = {}, refreshKey = 0,
+                )
+            }
+        }
+        shot("library-phone.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-port-xxhdpi")
+    fun renderPlayerOnAPhoneHeldUpright() {
+        val player = PlayerConnection(ApplicationProvider.getApplicationContext(), connect = false)
+        val lyrics = ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă ploaia s-ar opri\nși cerul s-ar deschide\n\nAș rămâne lângă tine")
+        rule.setContent {
+            KaraokeTheme {
+                PlayerScreen(
+                    NowPlaying("/s/a.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                    player, LyricsUi.Shown(lyrics, false), 32, false,
+                    onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
+                )
+            }
+        }
+        shot("player-phone-upright.png")
+    }
 
     @Test
     fun renderPlayerOnAPhoneHeldSideways() {

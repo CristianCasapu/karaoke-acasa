@@ -1,5 +1,14 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.foundation.rememberScrollState
+
+import androidx.compose.foundation.horizontalScroll
+
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+
+
+import androidx.compose.material3.ExtendedFloatingActionButton
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -92,7 +101,7 @@ import ro.cristiancasapu.karaoke.library.Track
 import ro.cristiancasapu.karaoke.player.NowPlaying
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun LibraryScreen(
     root: File,
@@ -150,19 +159,94 @@ fun LibraryScreen(
         }
     }
 
+
+    // Pieces shared by the wide (tablet) and the compact (phone) top bar.
+    val SearchField: @Composable (Modifier) -> Unit = { m ->
+OutlinedTextField(
+    value = query,
+    onValueChange = { query = it },
+    placeholder = { Text(stringResource(R.string.search_all), style = MaterialTheme.typography.titleMedium) },
+    leadingIcon = { Icon(Icons.Filled.Search, null) },
+    trailingIcon = {
+        if (searching) IconButton(onClick = { query = "" }, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.Clear, stringResource(R.string.cancel)) }
+    },
+    singleLine = true,
+    shape = RoundedCornerShape(28.dp),
+    textStyle = MaterialTheme.typography.titleMedium,
+    colors = OutlinedTextFieldDefaults.colors(
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedBorderColor = Color.Transparent,
+    ),
+    modifier = m.heightIn(min = TOUCH).aboveKeyboard(),
+)
+    }
+    val SortButton: @Composable (Boolean) -> Unit = { iconOnly ->
+Box {
+    if (iconOnly) {
+        IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(TOUCH)) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(sortLabel(sort)), Modifier.size(28.dp)) }
+    } else {
+        TextButton(onClick = { sortMenu = true }, modifier = Modifier.heightIn(min = TOUCH)) {
+            Icon(Icons.AutoMirrored.Filled.Sort, null)
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(sortLabel(sort)), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+        listOf(Sort.AZ, Sort.ZA, Sort.NEWEST, Sort.OLDEST).forEach { s ->
+            DropdownMenuItem(
+                text = { Text(stringResource(sortLabel(s)), style = MaterialTheme.typography.titleMedium) },
+                onClick = { onSort(s); sortMenu = false },
+                leadingIcon = { if (s == sort) Icon(Icons.Filled.CheckCircle, null) },
+                modifier = Modifier.heightIn(min = TOUCH),
+            )
+        }
+    }
+}
+    }
+    val MoreMenu: @Composable () -> Unit = {
+Box {
+    IconButton(onClick = { menu = true }, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.MoreVert, stringResource(R.string.menu)) }
+    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        if (dir != Roots.HOME) DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { menu = false; newFolder = true }, leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) }, modifier = Modifier.heightIn(min = TOUCH))
+        DropdownMenuItem({ Text(stringResource(R.string.about)) }, { menu = false; onAbout() }, leadingIcon = { Icon(Icons.Filled.Info, null) }, modifier = Modifier.heightIn(min = TOUCH))
+    }
+}
+    }
+
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val wide = maxWidth >= 720.dp
-            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+            Column(Modifier.fillMaxSize().padding(horizontal = if (wide) 24.dp else 16.dp)) {
+                // ---- phone: title with icons, then the search on its own line (design A, owner 2026-12-06) ----
+                if (!wide && !selecting) {
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (dir != root && !searching) {
+                            IconButton(onClick = { dir = Roots.up(dir, roots) }, modifier = Modifier.size(TOUCH)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up)) }
+                        }
+                        Text(
+                            stringResource(R.string.library_title),
+                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        SortButton(true)
+                        IconButton(onClick = onSettings, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.Settings, stringResource(R.string.settings), Modifier.size(30.dp)) }
+                        MoreMenu()
+                    }
+                    SearchField(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                } else
                 // ---- top bar: title, search, sort, "Creează negativ", menu ----
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp),
+                    // On a phone the selection actions scroll sideways instead of being squeezed.
+                    Modifier.fillMaxWidth().then(if (!wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                        .padding(top = 16.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 8.dp),
                 ) {
                     if (selecting) {
                         IconButton(onClick = { selected = emptySet() }, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.Clear, stringResource(R.string.cancel)) }
-                        Text(stringResource(R.string.selected, selected.size), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.selected, selected.size), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(end = 8.dp))
                         FilledTonalButton(onClick = { moving = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.move_to), style = MaterialTheme.typography.titleMedium) }
                         val allNeg = selected.all { Kinds.of(it, marks) == Kind.NEGATIVE }
                         FilledTonalButton(
@@ -181,54 +265,15 @@ fun LibraryScreen(
                             style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = { Text(stringResource(R.string.search_all), style = MaterialTheme.typography.titleMedium) },
-                            leadingIcon = { Icon(Icons.Filled.Search, null) },
-                            trailingIcon = {
-                                if (searching) IconButton(onClick = { query = "" }, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.Clear, stringResource(R.string.cancel)) }
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(28.dp),
-                            textStyle = MaterialTheme.typography.titleMedium,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                unfocusedBorderColor = Color.Transparent,
-                            ),
-                            modifier = Modifier.weight(1f).heightIn(min = TOUCH).aboveKeyboard(),
-                        )
-                        Box {
-                            TextButton(onClick = { sortMenu = true }, modifier = Modifier.heightIn(min = TOUCH)) {
-                                Icon(Icons.AutoMirrored.Filled.Sort, null)
-                                Spacer(Modifier.width(6.dp))
-                                Text(stringResource(sortLabel(sort)), style = MaterialTheme.typography.titleMedium)
-                            }
-                            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                                listOf(Sort.AZ, Sort.ZA, Sort.NEWEST, Sort.OLDEST).forEach { s ->
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(sortLabel(s)), style = MaterialTheme.typography.titleMedium) },
-                                        onClick = { onSort(s); sortMenu = false },
-                                        leadingIcon = { if (s == sort) Icon(Icons.Filled.CheckCircle, null) },
-                                        modifier = Modifier.heightIn(min = TOUCH),
-                                    )
-                                }
-                            }
-                        }
+                        SearchField(Modifier.weight(1f))
+                        SortButton(false)
                         Button(onClick = onNegative, modifier = Modifier.heightIn(min = TOUCH)) {
                             Icon(Icons.Filled.MicOff, null)
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.create_negative), style = MaterialTheme.typography.titleMedium)
                         }
                         IconButton(onClick = onSettings, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.Settings, stringResource(R.string.settings), Modifier.size(30.dp)) }
-                        Box {
-                            IconButton(onClick = { menu = true }, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.MoreVert, stringResource(R.string.menu)) }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                if (dir != Roots.HOME) DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { menu = false; newFolder = true }, leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) }, modifier = Modifier.heightIn(min = TOUCH))
-                                DropdownMenuItem({ Text(stringResource(R.string.about)) }, { menu = false; onAbout() }, leadingIcon = { Icon(Icons.Filled.Info, null) }, modifier = Modifier.heightIn(min = TOUCH))
-                            }
-                        }
+                        MoreMenu()
                     }
                 }
 
@@ -301,7 +346,7 @@ fun LibraryScreen(
                         } else {
                             LazyColumn(
                                 Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = if (nowPlaying.path != null) 112.dp else 16.dp),
+                                contentPadding = PaddingValues(bottom = (if (nowPlaying.path != null) 112.dp else 16.dp) + (if (wide) 0.dp else 76.dp)),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 items(entries, key = { e -> if (e is Entry.Folder) "d:" + e.dir.path else "s:" + (e as Entry.Song).track.file.path }) { e ->
@@ -327,6 +372,17 @@ fun LibraryScreen(
                         }
                     }
                 }
+            }
+            if (!wide && !selecting) {
+                ExtendedFloatingActionButton(
+                    onClick = onNegative,
+                    icon = { Icon(Icons.Filled.MicOff, null) },
+                    text = { Text(stringResource(R.string.create_negative), style = MaterialTheme.typography.titleMedium) },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = if (nowPlaying.path != null) 112.dp else 16.dp).heightIn(min = 60.dp),
+                )
             }
             if (nowPlaying.path != null) {
                 MiniPlayer(nowPlaying, onOpenPlayer, onToggle, Modifier.align(Alignment.BottomCenter).padding(16.dp))

@@ -10,6 +10,7 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 - Actualizarea se caută la fiecare deschidere a aplicației; când e descărcată apare „Instalează acum”.
 
 ### Reparat
+- Ecranul principal pe telefon (varianta A aleasă de proprietar): titlul cu sortare, setări și meniu sus, căutarea pe toată lățimea, filtrul dedesubt și butonul plutitor „Creează negativ”. Pe tabletă rămâne navigatorul.
 - Player-ul pe telefon ținut orizontal: textul se vede (nu mai e negru pe fundal închis), butoanele de versuri nu se mai strâng, controalele încap.
 
 ## [0.4.0] - 2026-12-06
