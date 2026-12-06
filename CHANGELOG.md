@@ -11,7 +11,7 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 
 ### Reparat
 - Negativele cu „(Backing Track)”, „(Acompaniament)” sau numele programului de separare (MDX, RoFormer) sunt recunoscute ca negative.
-- Biblioteca arată doar fișiere MP3 și MP4 (inclusiv cele trimise pe WhatsApp ca video); negativele noi se salvează ca MP3.
+- Biblioteca arată doar fișiere MP3 și MP4 (inclusiv cele trimise pe WhatsApp ca video); negativele noi se salvează ca MP3, iar cele vechi „(negativ).m4a” devin „.mp4” fără reencodare.
 - Ecranul principal pe telefon (varianta A aleasă de proprietar): titlul cu sortare, setări și meniu sus, căutarea pe toată lățimea, filtrul dedesubt și butonul plutitor „Creează negativ”. Pe tabletă rămâne navigatorul.
 - Player-ul pe telefon ținut orizontal: textul se vede (nu mai e negru pe fundal închis), butoanele de versuri nu se mai strâng, controalele încap.
 

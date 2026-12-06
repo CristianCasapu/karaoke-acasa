@@ -114,7 +114,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun scan() {
         _library.value = Library.Scanning
         viewModelScope.launch {
-            val tracks = withContext(Dispatchers.IO) { MusicScanner(getApplication()).scan().filter { it.file.isFile } }
+            val tracks = withContext(Dispatchers.IO) {
+                val scanner = MusicScanner(getApplication())
+                val migrated = migrateLegacyNegatives(scanner)
+                (scanner.scan() + migrated).distinctBy { it.file.path }.filter { it.file.isFile }
+            }
             _library.value = Library.Ready(tracks, MusicRoot.guess(tracks, volumeRoots()))
         }
     }
@@ -156,6 +160,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val empty = dir.listFiles { f -> f.isDirectory && !f.isHidden && f !in known }.orEmpty()
             .map { Entry.Folder(it, 0, 0, 0) }.sortedBy { it.label.lowercase() }
         return listed.filterIsInstance<Entry.Folder>() + empty + listed.filterIsInstance<Entry.Song>()
+    }
+
+    /** Once per old negative: "(negativ).m4a" → ".mp4" (MediaStore learns of it later, so the tracks are returned). */
+    private suspend fun migrateLegacyNegatives(scanner: MusicScanner): List<Track> {
+        val moved = mutableMapOf<File, File>()
+        val tracks = scanner.legacyNegatives().mapNotNull { t ->
+            if (!t.file.isFile) return@mapNotNull null
+            (FileOps.toMp4(t.file) as? FileOpResult.Ok)?.let { r -> moved[t.file] = r.file; t.copy(file = r.file) }
+        }
+        if (moved.isNotEmpty()) {
+            val paths = moved.entries.associate { it.key.path to it.value.path }
+            settings.remapEdited(paths)
+            settings.remapKinds(paths)
+            rescan(*(moved.keys + moved.values).toTypedArray())
+        }
+        return tracks
     }
 
     // ---- organizare ----

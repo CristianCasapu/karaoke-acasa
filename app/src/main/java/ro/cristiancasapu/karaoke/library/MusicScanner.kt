@@ -23,6 +23,12 @@ class MusicScanner(private val context: Context) {
         return (audio + video).distinctBy { it.file.path }.filter { AudioFiles.allowed(it.file) }
     }
 
+    /** Negatives saved as M4A by older versions of the app (see FileOps.legacyNegativeTarget). */
+    fun legacyNegatives(): List<Track> = read(
+        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, MediaStore.Audio.Media.ARTIST,
+        "${MediaStore.MediaColumns.DATA} LIKE '%(negativ).m4a'",
+    ).filter { FileOps.legacyNegativeTarget(it.file) != null }
+
     @Suppress("DEPRECATION") // DATA is the real path; readable with "all files" access
     private fun read(uri: Uri, artistCol: String, where: String): List<Track> {
         val cols = arrayOf(

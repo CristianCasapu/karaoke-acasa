@@ -85,4 +85,22 @@ class FileOpsTest {
         assertTrue(a.exists() && b.exists())
         assertEquals(0, dest.list()!!.size)
     }
+
+    @Test
+    fun oldNegativesBecomeMp4AndKeepTheirLyricsAndCover() {
+        val d = tmp.newFolder("Negative")
+        val old = File(d, "Cargo - Ploaia (negativ).m4a").apply { writeText("audio") }
+        val lyrics = File(d, "Cargo - Ploaia (negativ).lrc").apply { writeText("[00:01]a") }
+        val cover = File(d, ".Cargo - Ploaia (negativ).jpg").apply { writeText("img") }
+        val r = FileOps.toMp4(old)
+        assertEquals(FileOpResult.Ok(File(d, "Cargo - Ploaia (negativ).mp4")), r)
+        assertFalse(old.exists())
+        assertEquals("audio", File(d, "Cargo - Ploaia (negativ).mp4").readText())
+        assertTrue(lyrics.isFile && cover.isFile)
+        // only the app's own negatives are touched, and nothing is overwritten
+        assertEquals(null, FileOps.legacyNegativeTarget(File(d, "Cargo - Ploaia.m4a")))
+        val again = File(d, "Cargo - Ploaia (negativ).m4a").apply { writeText("x") }
+        assertEquals(FileOpResult.Exists, FileOps.toMp4(again))
+        assertTrue(again.exists())
+    }
 }

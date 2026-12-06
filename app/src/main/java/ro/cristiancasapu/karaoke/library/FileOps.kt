@@ -72,6 +72,25 @@ object FileOps {
         }
     }
 
+    /**
+     * Negatives the app saved as "… (negativ).m4a" before 2026-12-06 become ".mp4": the same MP4 container,
+     * so nothing is re-encoded. Lyrics and cover keep their names (the base name does not change).
+     */
+    fun legacyNegativeTarget(f: File): File? =
+        if (f.name.lowercase().endsWith("(negativ).m4a")) File(f.parentFile, f.name.dropLast(4) + ".mp4") else null
+
+    fun toMp4(audio: File): FileOpResult {
+        val target = legacyNegativeTarget(audio) ?: return FileOpResult.InvalidName
+        if (target.exists()) return FileOpResult.Exists
+        return try {
+            relocate(audio, target)
+            if (audio.exists() && target.length() == audio.length()) audio.delete()
+            FileOpResult.Ok(target)
+        } catch (e: IOException) {
+            FileOpResult.Failed(e.message ?: "eroare la redenumire")
+        }
+    }
+
     /** Never replaces an existing file: Files.move without REPLACE_EXISTING fails instead of overwriting. */
     private fun relocate(from: File, to: File) {
         if (from == to) return
