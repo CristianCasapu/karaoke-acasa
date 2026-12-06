@@ -4,9 +4,15 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+
+## [0.4.0] - 2026-12-06
 ### Adăugat
 - Negative și melodii, separate: în navigator alegi „Toate”, „Melodii” sau „Negative” (și la căutare). Negativele au insigna „negativ”; tipul se ghicește din nume („negativ”, „instrumental”, „karaoke”, „minus”) sau din dosarul „Negative” și se poate schimba: ține apăsat pe piesă → „Marchează ca negativ / melodie”.
 - „Caută manual” în player: când versurile nu se găsesc (sau sunt greșite), corectezi artistul și titlul și cauți din nou.
+
+### Reparat
+- „Deschide cu” din managerul de fișiere merge și când aplicația era închisă; dacă fișierul nu e găsit în bibliotecă, piesa se redă oricum, fără versuri.
+- Biblioteca răspunde mai repede la deschiderea dosarelor și la schimbarea filtrului.
 
 ## [0.3.0] - 2026-12-06
 ### Adăugat
