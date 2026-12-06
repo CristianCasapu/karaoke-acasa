@@ -50,7 +50,8 @@ fun SettingsScreen(
     onSaveServer: (String, String) -> Unit,
     onCheck: suspend (String, String) -> String,
     onFont: (Int) -> Unit,
-    onChangeRoot: () -> Unit,
+    onAddRoot: () -> Unit,
+    onRemoveRoot: (String) -> Unit,
     extra: @Composable () -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
@@ -104,11 +105,16 @@ fun SettingsScreen(
             )
             Text(stringResource(R.string.text_preview), fontSize = prefs.fontSp.sp)
             HorizontalDivider()
-            Text(stringResource(R.string.music_folder), style = MaterialTheme.typography.titleLarge)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(prefs.musicRoot.orEmpty(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = onChangeRoot, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.change)) }
+            Text(stringResource(R.string.music_folders), style = MaterialTheme.typography.titleLarge)
+            prefs.musicRoots.forEach { r ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(r, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    if (prefs.musicRoots.size > 1) {
+                        OutlinedButton(onClick = { onRemoveRoot(r) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.remove_folder)) }
+                    }
+                }
             }
+            OutlinedButton(onClick = onAddRoot, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.add_folder)) }
             extra()
         }
     }

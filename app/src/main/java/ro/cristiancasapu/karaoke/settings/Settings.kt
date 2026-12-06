@@ -32,6 +32,8 @@ data class Prefs(
     val fontSp: Int = FONT_DEFAULT,
     val karaoke: Boolean = false,
     val musicRoot: String? = null,
+    /** All music folders, in the order the owner added them; the first one holds "Negative". */
+    val musicRoots: List<String> = emptyList(),
     val editedTxt: Set<String> = emptySet(),
     val aboutShown: Boolean = false,
     val autoUpdate: Boolean = true,
@@ -56,6 +58,7 @@ class Settings(
         val font = intPreferencesKey("font_sp")
         val karaoke = booleanPreferencesKey("karaoke")
         val root = stringPreferencesKey("music_root")
+        val roots = stringPreferencesKey("music_roots")
         val edited = stringSetPreferencesKey("edited_txt")
         val about = booleanPreferencesKey("about_shown")
         val autoUpdate = booleanPreferencesKey("auto_update")
@@ -71,6 +74,7 @@ class Settings(
         fontSp = (p[K.font] ?: Prefs.FONT_DEFAULT).coerceIn(Prefs.FONT_MIN, Prefs.FONT_MAX),
         karaoke = p[K.karaoke] ?: false,
         musicRoot = p[K.root],
+        musicRoots = p[K.roots]?.split("\n")?.filter { it.isNotBlank() } ?: listOfNotNull(p[K.root]),
         editedTxt = p[K.edited].orEmpty(),
         aboutShown = p[K.about] ?: false,
         autoUpdate = p[K.autoUpdate] ?: true,
@@ -86,7 +90,16 @@ class Settings(
     suspend fun setSort(v: Sort) = context.store.edit { it[K.sort] = v.name }
     suspend fun setFont(v: Int) = context.store.edit { it[K.font] = v.coerceIn(Prefs.FONT_MIN, Prefs.FONT_MAX) }
     suspend fun setKaraoke(v: Boolean) = context.store.edit { it[K.karaoke] = v }
-    suspend fun setMusicRoot(v: String) = context.store.edit { it[K.root] = v }
+    suspend fun setMusicRoot(v: String) = addMusicRoot(v)
+    suspend fun addMusicRoot(v: String) = context.store.edit {
+        val cur = it[K.roots]?.split("\n")?.filter { r -> r.isNotBlank() } ?: listOfNotNull(it[K.root])
+        it[K.roots] = (cur + v).distinct().joinToString("\n")
+    }
+    suspend fun removeMusicRoot(v: String) = context.store.edit {
+        val cur = it[K.roots]?.split("\n")?.filter { r -> r.isNotBlank() } ?: listOfNotNull(it[K.root])
+        it[K.roots] = (cur - v).joinToString("\n")
+        if (it[K.root] == v) it.remove(K.root)
+    }
     suspend fun markEdited(path: String, edited: Boolean) = context.store.edit {
         val cur = it[K.edited].orEmpty()
         it[K.edited] = if (edited) cur + path else cur - path

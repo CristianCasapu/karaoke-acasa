@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ro.cristiancasapu.karaoke.R
 import ro.cristiancasapu.karaoke.library.Entry
+import ro.cristiancasapu.karaoke.library.Roots
 import ro.cristiancasapu.karaoke.library.Sort
 import ro.cristiancasapu.karaoke.library.Track
 import ro.cristiancasapu.karaoke.player.NowPlaying
@@ -68,6 +69,7 @@ import java.io.File
 @Composable
 fun LibraryScreen(
     root: File,
+    roots: List<File>,
     sort: Sort,
     entriesOf: (File, Sort, String) -> List<Entry>,
     nowPlaying: NowPlaying,
@@ -103,7 +105,7 @@ fun LibraryScreen(
         when {
             selecting -> selected = emptySet()
             searching -> { searching = false; query = "" }
-            else -> dir = dir.parentFile ?: root
+            else -> dir = Roots.up(dir, roots)
         }
     }
 
@@ -129,7 +131,7 @@ fun LibraryScreen(
                             when {
                                 selecting -> selected = emptySet()
                                 searching -> { searching = false; query = "" }
-                                else -> dir = dir.parentFile ?: root
+                                else -> dir = Roots.up(dir, roots)
                             }
                         }, modifier = Modifier.size(TOUCH)) {
                             Icon(if (selecting || searching) Icons.Filled.Clear else Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up))
@@ -168,7 +170,7 @@ fun LibraryScreen(
                         Box {
                             IconButton(onClick = { menu = true }, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.MoreVert, stringResource(R.string.menu)) }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { menu = false; newFolder = true }, leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) }, modifier = Modifier.heightIn(min = TOUCH))
+                                if (dir != Roots.HOME) DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { menu = false; newFolder = true }, leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) }, modifier = Modifier.heightIn(min = TOUCH))
                                 DropdownMenuItem({ Text(stringResource(R.string.settings)) }, { menu = false; onSettings() }, leadingIcon = { Icon(Icons.Filled.Settings, null) }, modifier = Modifier.heightIn(min = TOUCH))
                                 DropdownMenuItem({ Text(stringResource(R.string.about)) }, { menu = false; onAbout() }, leadingIcon = { Icon(Icons.Filled.Info, null) }, modifier = Modifier.heightIn(min = TOUCH))
                             }
@@ -243,7 +245,7 @@ fun LibraryScreen(
         }
     }
     if (moving) {
-        FolderPicker(root, selected.size, onDismiss = { moving = false }, onPick = { dest ->
+        FolderPicker(root, selected.size, roots = roots, onDismiss = { moving = false }, onPick = { dest ->
             moving = false
             message = onMove(selected.toList(), dest)
             selected = emptySet()
@@ -277,10 +279,19 @@ private fun MiniPlayer(now: NowPlaying, onOpen: () -> Unit, onToggle: () -> Unit
 
 /** Choose where to move: browse the folders under the music root, then "Mută aici" (with confirmation). */
 @Composable
-fun FolderPicker(root: File, count: Int, onDismiss: () -> Unit, onPick: (File) -> Unit, confirmText: Boolean = true) {
+fun FolderPicker(
+    root: File,
+    count: Int,
+    onDismiss: () -> Unit,
+    onPick: (File) -> Unit,
+    confirmText: Boolean = true,
+    roots: List<File> = emptyList(),
+) {
     var at by remember { mutableStateOf(root) }
     var confirm by remember { mutableStateOf(false) }
-    val subdirs = remember(at) { at.listFiles { f -> f.isDirectory && !f.isHidden }.orEmpty().sortedBy { it.name.lowercase() } }
+    val subdirs = remember(at) {
+        if (at == Roots.HOME) roots else at.listFiles { f -> f.isDirectory && !f.isHidden }.orEmpty().sortedBy { it.name.lowercase() }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (at == root) stringResource(R.string.library_title) else at.name) },
@@ -288,7 +299,7 @@ fun FolderPicker(root: File, count: Int, onDismiss: () -> Unit, onPick: (File) -
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (at != root) {
                     item {
-                        OutlinedButton(onClick = { at = at.parentFile ?: root }, modifier = Modifier.fillMaxWidth().heightIn(min = TOUCH)) {
+                        OutlinedButton(onClick = { at = if (roots.isNotEmpty()) Roots.up(at, roots) else at.parentFile ?: root }, modifier = Modifier.fillMaxWidth().heightIn(min = TOUCH)) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.up))
                         }
                     }
@@ -305,7 +316,7 @@ fun FolderPicker(root: File, count: Int, onDismiss: () -> Unit, onPick: (File) -
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { if (confirmText) confirm = true else onPick(at) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(if (confirmText) R.string.move_here else R.string.root_use)) } },
+        confirmButton = { TextButton(enabled = at != Roots.HOME, onClick = { if (confirmText) confirm = true else onPick(at) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(if (confirmText) R.string.move_here else R.string.root_use)) } },
         dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.cancel)) } },
     )
     if (confirm) {

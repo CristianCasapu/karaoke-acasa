@@ -23,6 +23,7 @@ import ro.cristiancasapu.karaoke.library.FolderTree
 import ro.cristiancasapu.karaoke.library.MoveResult
 import ro.cristiancasapu.karaoke.library.MusicRoot
 import ro.cristiancasapu.karaoke.library.MusicScanner
+import ro.cristiancasapu.karaoke.library.Roots
 import ro.cristiancasapu.karaoke.library.Sort
 import ro.cristiancasapu.karaoke.library.Track
 import ro.cristiancasapu.karaoke.lyrics.ApiResult
@@ -100,8 +101,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun entries(dir: File, sort: Sort, query: String): List<Entry> {
+    fun entries(dir: File, sort: Sort, query: String, roots: List<File>): List<Entry> {
         val lib = _library.value as? Library.Ready ?: return emptyList()
+        if (dir == Roots.HOME) {
+            return if (query.isBlank()) Roots.home(roots, lib.tracks) else Roots.search(roots, lib.tracks, sort, query)
+        }
         val listed = FolderTree(lib.tracks).list(dir, sort, query)
         if (query.isNotBlank()) return listed
         val known = listed.filterIsInstance<Entry.Folder>().map { it.dir }.toSet()
@@ -334,7 +338,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setFont(v: Int) = viewModelScope.launch { settings.setFont(v) }
     fun setKaraoke(v: Boolean) = viewModelScope.launch { settings.setKaraoke(v) }
     fun setSort(v: Sort) = viewModelScope.launch { settings.setSort(v) }
-    fun setRoot(v: File) = viewModelScope.launch { settings.setMusicRoot(v.path) }
+    fun setRoot(v: File) = viewModelScope.launch { settings.addMusicRoot(v.path) }
+    fun removeRoot(v: String) = viewModelScope.launch { settings.removeMusicRoot(v) }
     fun setAboutShown() = viewModelScope.launch { settings.setAboutShown() }
 
     override fun onCleared() {

@@ -47,6 +47,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import ro.cristiancasapu.karaoke.R
+import ro.cristiancasapu.karaoke.library.Roots
 import java.io.File
 
 sealed interface Screen {
@@ -109,11 +110,16 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
         return
     }
     lib as Library.Ready
-    val root = prefs.musicRoot?.let(::File)?.takeIf { it.isDirectory }
-    if (root == null || choosingRoot) {
-        RootChooser(lib, vm.volumeRoots(), onPick = { vm.setRoot(it); choosingRoot = false }, onRescan = { vm.scan() })
+    val roots = Roots.normalize(prefs.musicRoots).filter { it.isDirectory }
+    if (roots.isEmpty() || choosingRoot) {
+        RootChooser(
+            lib, vm.volumeRoots(), adding = roots.isNotEmpty(),
+            onPick = { vm.setRoot(it); choosingRoot = false }, onRescan = { vm.scan() },
+            onCancel = { choosingRoot = false },
+        )
         return
     }
+    val root = if (roots.size > 1) Roots.HOME else roots.first()
 
     val screen by vm.screen.collectAsState()
     val notice by vm.notice.collectAsState()
@@ -126,7 +132,7 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
         Screen.Library -> Column(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) { UpdateBanner(vm) }
             LibraryScreen(
-            root = root, sort = prefs.sort, entriesOf = vm::entries, nowPlaying = now,
+            root = root, roots = roots, sort = prefs.sort, entriesOf = { d, so, q -> vm.entries(d, so, q, roots) }, nowPlaying = now,
             onPlay = { q, i -> vm.player.play(q, i); vm.screen.value = Screen.Player },
             onOpenPlayer = { vm.screen.value = Screen.Player }, onToggle = { vm.player.toggle() },
             onSort = { vm.setSort(it) },
@@ -164,7 +170,8 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
         Screen.Settings -> SettingsScreen(
             prefs, onBack = { vm.screen.value = Screen.Library },
             onSaveServer = { u, t -> vm.saveServer(u, t) }, onCheck = vm::checkConnection,
-            onFont = { vm.setFont(it) }, onChangeRoot = { choosingRoot = true; vm.screen.value = Screen.Library },
+            onFont = { vm.setFont(it) }, onAddRoot = { choosingRoot = true; vm.screen.value = Screen.Library },
+            onRemoveRoot = { vm.removeRoot(it) },
             extra = extraSettings,
         )
         Screen.Negative -> {
@@ -172,7 +179,7 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
             val shared by vm.sharedLink.collectAsState()
             NegativeScreen(
                 initialLink = shared, stage = stage, hasServer = vm.hasServer(prefs),
-                onStart = { vm.startNegative(it, root) }, onPlay = { vm.playNegative() },
+                onStart = { vm.startNegative(it, roots.first()) }, onPlay = { vm.playNegative() },
                 onBack = { vm.screen.value = Screen.Library },
             )
         }
@@ -195,8 +202,15 @@ private fun Centered(content: @Composable () -> Unit) {
 
 /** First start (or "Schimbă"): confirm the guessed music folder or pick a folder that holds music. */
 @Composable
-private fun RootChooser(lib: Library.Ready, volumes: Set<File>, onPick: (File) -> Unit, onRescan: () -> Unit) {
-    var other by remember { mutableStateOf(false) }
+private fun RootChooser(
+    lib: Library.Ready,
+    volumes: Set<File>,
+    adding: Boolean,
+    onPick: (File) -> Unit,
+    onRescan: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    var other by remember { mutableStateOf(adding) }
     val suggested = lib.suggestedRoot
     if (lib.tracks.isEmpty()) {
         Centered {
@@ -208,7 +222,7 @@ private fun RootChooser(lib: Library.Ready, volumes: Set<File>, onPick: (File) -
     if (other || suggested == null) {
         val start = volumes.firstOrNull { v -> lib.tracks.any { it.file.path.startsWith(v.path + "/") } } ?: volumes.first()
         Surface(Modifier.fillMaxSize()) {
-            FolderPicker(start, 0, onDismiss = { other = false }, onPick = onPick, confirmText = false)
+            FolderPicker(start, 0, onDismiss = { if (adding) onCancel() else other = false }, onPick = onPick, confirmText = false)
         }
         return
     }

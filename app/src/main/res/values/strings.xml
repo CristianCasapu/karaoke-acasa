@@ -100,8 +100,9 @@
     <string name="conn_fail">Nu am putut ajunge la server.</string>
     <string name="text_size">Mărimea textului versurilor: %1$d</string>
     <string name="text_preview">Așa arată versurile</string>
-    <string name="music_folder">Dosarul de muzică</string>
-    <string name="change">Schimbă</string>
+    <string name="music_folders">Dosare cu muzică</string>
+    <string name="add_folder">Adaugă dosar</string>
+    <string name="remove_folder">Scoate</string>
     <string name="updates">Actualizări</string>
     <string name="auto_update">Actualizări automate</string>
     <string name="check_updates">Caută actualizări</string>
