@@ -62,7 +62,7 @@ private class Stop(val stage: NegStage.Failed) : Exception()
 
 /**
  * "Creează negativ": a YouTube / YouTube Music link → job on ringtone-api → negativ (vocals removed)
- * → `<dest>/<Artist> - <Titlu> (negativ).m4a`, with the job's lyrics saved next to it.
+ * → `<dest>/<Artist> - <Titlu> (negativ).mp3`, with the job's lyrics saved next to it.
  */
 class NegativeClient(
     private val baseUrl: String,
@@ -157,7 +157,7 @@ class NegativeClient(
     private fun fallbackName(job: Job): String {
         val m = job.meta
         val base = listOfNotNull(m?.artist, m?.title).joinToString(" - ").ifBlank { "negativ" }
-        return safe("$base (negativ).m4a")
+        return safe("$base (negativ).mp3")
     }
 
     private fun safe(s: String) = s.replace(Regex("""[\\/:*?"<>|\u0000-\u001f]+"""), " ").trim().take(150)
