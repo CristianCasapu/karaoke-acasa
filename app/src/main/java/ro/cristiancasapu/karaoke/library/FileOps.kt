@@ -3,6 +3,8 @@ package ro.cristiancasapu.karaoke.library
 import ro.cristiancasapu.karaoke.lyrics.Sidecar
 import java.io.File
 import java.io.IOException
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.Files
 
 sealed interface MoveResult {
     data class Done(val moved: List<File>) : MoveResult
@@ -38,7 +40,8 @@ object FileOps {
 
     fun move(audios: List<File>, dest: File): MoveResult {
         val plan = audios.flatMap { companions(it) }.map { it to File(dest, it.name) }
-        val conflicts = plan.filter { (_, to) -> to.exists() }.map { it.second.name }
+        val duplicates = plan.groupBy { it.second }.filter { it.value.size > 1 }.keys
+        val conflicts = plan.filter { (_, to) -> to.exists() || to in duplicates }.map { it.second.name }.distinct()
         if (conflicts.isNotEmpty()) return MoveResult.Conflict(conflicts)
         if (!dest.isDirectory && !dest.mkdirs()) return MoveResult.Failed("nu pot crea dosarul")
         return try {
@@ -63,8 +66,17 @@ object FileOps {
         }
     }
 
+    /** Never replaces an existing file: Files.move without REPLACE_EXISTING fails instead of overwriting. */
     private fun relocate(from: File, to: File) {
-        if (from.renameTo(to)) return
+        if (from == to) return
+        try {
+            Files.move(from.toPath(), to.toPath())
+            return
+        } catch (e: FileAlreadyExistsException) {
+            throw IOException("există deja: ${to.name}")
+        } catch (e: IOException) {
+            // another volume: copy, verify, then remove the source
+        }
         from.copyTo(to, overwrite = false)
         if (to.length() != from.length()) {
             to.delete()

@@ -82,6 +82,10 @@
     <string name="replace_with">Înlocuiește cu</string>
     <string name="whole_words">Doar cuvinte întregi</string>
     <string name="replaced_n">Am înlocuit de %1$d ori.</string>
+    <string name="save_failed">Nu am putut salva versurile. Verifică spațiul liber de pe tabletă.</string>
+    <string name="busy_playing">Piesa se redă acum. Oprește-o sau pornește alta, apoi încearcă din nou.</string>
+    <string name="update_installing">Se instalează actualizarea…</string>
+    <string name="install_failed">Instalarea nu a reușit. Dacă aplicația a fost instalată dintr-un APK de test, dezinstaleaz-o și instaleaz-o din pagina de versiuni.</string>
     <string name="saved">Versurile au fost salvate.</string>
     <string name="editor_lrc_hint">Fiecare rând e un vers. Timpii pentru modul karaoke rămân neschimbați.</string>
 

@@ -3,6 +3,7 @@ package ro.cristiancasapu.karaoke.lyrics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import kotlin.math.roundToLong
 
 enum class LyricsSource { LOCAL_LRC, LOCAL_TXT, API, NONE }
@@ -16,43 +17,72 @@ data class Lyrics(
     val diacriticsRestored: Boolean = false,
 )
 
+/** [problem] can come with lyrics: e.g. a failed "Caută din nou" keeps the local ones, or they could not be saved. */
 data class Loaded(val source: LyricsSource, val lyrics: Lyrics?, val problem: ApiResult? = null)
 
-/** Order: .lrc next to the song, .txt next to the song, then the API (whose answer is saved next to the song). */
+/**
+ * Order: .lrc next to the song, .txt next to the song, then the API (whose answer is saved next to the song).
+ * The user's own files are replaced only on an explicit "Caută din nou" that found something.
+ */
 class LyricsRepository(private val api: LyricsFetcher) {
 
     suspend fun load(audio: File, guess: TitleGuess, durationSec: Double?): Loaded = withContext(Dispatchers.IO) {
-        readLocal(audio) ?: fetchAndSave(audio, guess, durationSec)
+        readLocal(audio) ?: fetchAndSave(audio, guess, durationSec, replaceOther = false)
     }
 
     suspend fun refresh(audio: File, guess: TitleGuess, durationSec: Double?): Loaded = withContext(Dispatchers.IO) {
-        fetchAndSave(audio, guess, durationSec)
+        val r = fetchAndSave(audio, guess, durationSec, replaceOther = true)
+        if (r.lyrics != null) r else readLocal(audio)?.copy(problem = r.problem) ?: r
     }
 
-    suspend fun save(audio: File, lyrics: Lyrics) = withContext(Dispatchers.IO) { write(audio, lyrics) }
+    /** Saves edited lyrics as the kind being edited; false when the file could not be written. */
+    suspend fun save(audio: File, lyrics: Lyrics): Boolean = withContext(Dispatchers.IO) {
+        try {
+            write(audio, lyrics, replaceOther = false)
+            true
+        } catch (e: IOException) {
+            false
+        }
+    }
 
-    fun readLocal(audio: File): Loaded? {
+    fun readLocal(audio: File): Loaded? = try {
+        readLocalOrThrow(audio)
+    } catch (e: IOException) {
+        null
+    }
+
+    private fun readLocalOrThrow(audio: File): Loaded? {
         val lrc = Sidecar.lrc(audio)
         if (lrc.isFile) {
-            val doc = Lrc.parse(Diacritics.fixLegacy(lrc.readText()))
-            if (doc.lines.isNotEmpty()) {
-                return Loaded(LyricsSource.LOCAL_LRC, Lyrics(true, doc.lines, doc.lines.joinToString("\n") { it.text }, doc.tags))
+            val raw = Diacritics.fixLegacy(lrc.readText()).removePrefix("\uFEFF")
+            if (Lrc.looksLikeLrc(raw)) {
+                val doc = Lrc.parse(raw)
+                if (doc.lines.isNotEmpty()) {
+                    return Loaded(LyricsSource.LOCAL_LRC, Lyrics(true, doc.lines, doc.lines.joinToString("\n") { it.text }, doc.tags))
+                }
+            } else if (raw.isNotBlank()) {
+                // plain lyrics saved with a .lrc name: shown as text, the file is left alone
+                return Loaded(LyricsSource.LOCAL_LRC, Lyrics(false, emptyList(), raw.trim('\n', '\r')))
             }
         }
         val txt = Sidecar.txt(audio)
         if (txt.isFile) {
-            val text = Diacritics.fixLegacy(txt.readText()).trim('\n', '\r')
+            val text = Diacritics.fixLegacy(txt.readText()).removePrefix("\uFEFF").trim('\n', '\r')
             if (text.isNotBlank()) return Loaded(LyricsSource.LOCAL_TXT, Lyrics(false, emptyList(), text))
         }
         return null
     }
 
-    private suspend fun fetchAndSave(audio: File, guess: TitleGuess, durationSec: Double?): Loaded {
+    private suspend fun fetchAndSave(audio: File, guess: TitleGuess, durationSec: Double?, replaceOther: Boolean): Loaded {
         return when (val r = api.fetch(guess.artist, guess.title, durationSec)) {
             is ApiResult.Found -> {
                 val lyrics = toLyrics(r.lyrics) ?: return Loaded(LyricsSource.NONE, null, ApiResult.NotFound)
-                write(audio, lyrics)
-                Loaded(LyricsSource.API, lyrics)
+                try {
+                    write(audio, lyrics, replaceOther)
+                    Loaded(LyricsSource.API, lyrics)
+                } catch (e: IOException) {
+                    Loaded(LyricsSource.API, lyrics, ApiResult.Error("nu am putut salva versurile lângă melodie"))
+                }
             }
             else -> Loaded(LyricsSource.NONE, null, r)
         }
@@ -67,13 +97,15 @@ class LyricsRepository(private val api: LyricsFetcher) {
         return Lyrics(false, emptyList(), text, diacriticsRestored = a.diacritics_restored)
     }
 
-    private fun write(audio: File, lyrics: Lyrics) {
-        if (lyrics.synced) {
-            AtomicText.write(Sidecar.lrc(audio), Lrc.write(LrcDoc(lyrics.lines, lyrics.tags)))
-            Sidecar.txt(audio).delete()
-        } else {
-            AtomicText.write(Sidecar.txt(audio), lyrics.text)
-            Sidecar.lrc(audio).delete()
+    private fun write(audio: File, lyrics: Lyrics, replaceOther: Boolean) {
+        val lrc = Sidecar.lrc(audio)
+        val plainLrc = !lyrics.synced && !replaceOther && lrc.isFile && !Lrc.looksLikeLrc(lrc.readText())
+        val (mine, other) = when {
+            lyrics.synced -> lrc to Sidecar.txt(audio)
+            plainLrc -> lrc to Sidecar.txt(audio) // edits go back into the plain .lrc the user had
+            else -> Sidecar.txt(audio) to lrc
         }
+        if (lyrics.synced) AtomicText.write(mine, Lrc.write(LrcDoc(lyrics.lines, lyrics.tags))) else AtomicText.write(mine, lyrics.text)
+        if (replaceOther) other.delete()
     }
 }

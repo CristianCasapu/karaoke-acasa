@@ -34,6 +34,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -47,10 +49,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import ro.cristiancasapu.karaoke.R
 import java.io.File
 
-private sealed interface Screen {
+sealed interface Screen {
     data object Library : Screen
     data object Player : Screen
-    data object Editor : Screen
+    /** A snapshot taken when "Editează" is tapped: song changes do not touch the editor. */
+    data class Editor(val path: String, val lyrics: ro.cristiancasapu.karaoke.lyrics.Lyrics) : Screen
     data object Settings : Screen
     data object About : Screen
 }
@@ -96,7 +99,7 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             notif.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        vm.scan()
+        vm.scanOnce()
     }
     val lib = vm.library.collectAsState().value
     var choosingRoot by remember { mutableStateOf(false) }
@@ -111,7 +114,8 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
         return
     }
 
-    var screen by remember { mutableStateOf<Screen>(Screen.Library) }
+    val screen by vm.screen.collectAsState()
+    val notice by vm.notice.collectAsState()
     var refresh by remember { mutableIntStateOf(0) }
     val now by vm.player.state.collectAsState()
     val lyrics by vm.lyrics.collectAsState()
@@ -122,42 +126,49 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
             Column(Modifier.safeDrawingPadding()) { UpdateBanner(vm) }
             LibraryScreen(
             root = root, sort = prefs.sort, entriesOf = vm::entries, nowPlaying = now,
-            onPlay = { q, i -> vm.player.play(q, i); screen = Screen.Player },
-            onOpenPlayer = { screen = Screen.Player }, onToggle = { vm.player.toggle() },
+            onPlay = { q, i -> vm.player.play(q, i); vm.screen.value = Screen.Player },
+            onOpenPlayer = { vm.screen.value = Screen.Player }, onToggle = { vm.player.toggle() },
             onSort = { vm.setSort(it) },
             onCreateFolder = vm::createFolder, onMove = vm::move, onRename = vm::rename,
-            onSettings = { screen = Screen.Settings }, onAbout = { screen = Screen.About },
+            onSettings = { vm.screen.value = Screen.Settings }, onAbout = { vm.screen.value = Screen.About },
             refreshKey = refresh,
             )
         }
         Screen.Player -> {
-            BackHandler { screen = Screen.Library }
+            BackHandler { vm.screen.value = Screen.Library }
             PlayerScreen(
                 now, vm.player, lyrics, prefs.fontSp, prefs.karaoke,
-                onBack = { screen = Screen.Library },
+                onBack = { vm.screen.value = Screen.Library },
                 onFontChange = { vm.setFont(it) }, onKaraokeChange = { vm.setKaraoke(it) },
                 onSearchAgain = { vm.loadLyrics(now.path, force = true) },
-                onEdit = { screen = Screen.Editor },
+                onEdit = {
+                    val shown = lyrics as? LyricsUi.Shown
+                    val p = now.path
+                    if (shown != null && p != null) vm.screen.value = Screen.Editor(p, shown.lyrics)
+                },
             )
         }
-        Screen.Editor -> {
-            val shown = lyrics as? LyricsUi.Shown
-            val path = now.path
-            if (shown == null || path == null) {
-                screen = Screen.Player
-            } else {
-                EditorScreen(shown.lyrics, onSave = { vm.saveEdited(path, it); screen = Screen.Player }, onClose = { screen = Screen.Player })
-            }
+        is Screen.Editor -> {
+            val ed = screen as Screen.Editor
+            val scope = rememberCoroutineScope()
+            var saveError by remember { mutableStateOf<String?>(null) }
+            EditorScreen(
+                ed.lyrics, prefs.fontSp,
+                onSave = { edited -> scope.launch { saveError = vm.saveEdited(ed.path, edited); if (saveError == null) vm.screen.value = Screen.Player } },
+                onClose = { vm.screen.value = Screen.Player },
+            )
+            saveError?.let { MessageDialog(it) { saveError = null } }
         }
         Screen.Settings -> SettingsScreen(
-            prefs, onBack = { screen = Screen.Library },
+            prefs, onBack = { vm.screen.value = Screen.Library },
             onSaveServer = { u, t -> vm.saveServer(u, t) }, onCheck = vm::checkConnection,
-            onFont = { vm.setFont(it) }, onChangeRoot = { choosingRoot = true; screen = Screen.Library },
+            onFont = { vm.setFont(it) }, onChangeRoot = { choosingRoot = true; vm.screen.value = Screen.Library },
             extra = extraSettings,
         )
-        Screen.About -> AboutScreen(firstTime = false, onClose = { screen = Screen.Library }, extra = extraAbout)
+        Screen.About -> AboutScreen(firstTime = false, onClose = { vm.screen.value = Screen.Library }, extra = extraAbout)
     }
     LaunchedEffect(lib) { refresh++ }
+    notice?.let { MessageDialog(it) { vm.clearNotice() } }
 }
 
 @Composable

@@ -51,6 +51,11 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Local container (tools/dev.sh): Robolectric's Android runtime goes into the persistent cache, from a mirror.
+        unitTests.all { test ->
+            System.getenv("ROBOLECTRIC_HOME")?.let { test.systemProperty("user.home", it) }
+            System.getenv("ROBOLECTRIC_REPO")?.let { test.systemProperty("robolectric.dependency.repo.url", it) }
+        }
     }
     lint {
         warningsAsErrors = false

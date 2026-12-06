@@ -74,7 +74,7 @@ class ScreensTest {
     @Test
     fun editorSavesFixedLineAndKeepsTimes() {
         var saved: Lyrics? = null
-        rule.setContent { KaraokeTheme { EditorScreen(Lyrics(true, listOf(LrcLine(1000, "Esti"), LrcLine(2000, "aici")), "Esti\naici"), { saved = it }, {}) } }
+        rule.setContent { KaraokeTheme { EditorScreen(Lyrics(true, listOf(LrcLine(1000, "Esti"), LrcLine(2000, "aici")), "Esti\naici"), 32, { saved = it }, {}) } }
         rule.onNodeWithText("Esti").performTextReplacement("Ești")
         rule.onNodeWithText("Salvează").performClick()
         assertEquals(listOf("Ești", "aici"), saved!!.lines.map { it.text })

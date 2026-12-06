@@ -49,7 +49,7 @@ private val LETTERS = listOf("ă", "â", "î", "ș", "ț", "Ă", "Â", "Î", "Ș
 
 /** Quick lyrics editor: .txt as one text, .lrc line by line (times stay), replace-all and a row of Romanian letters. */
 @Composable
-fun EditorScreen(original: Lyrics, onSave: (Lyrics) -> Unit, onClose: () -> Unit) {
+fun EditorScreen(original: Lyrics, fontSp: Int, onSave: (Lyrics) -> Unit, onClose: () -> Unit) {
     val fields = remember {
         mutableStateListOf<TextFieldValue>().apply {
             if (original.synced) addAll(original.lines.map { TextFieldValue(it.text) }) else add(TextFieldValue(original.text))
@@ -119,13 +119,12 @@ fun EditorScreen(original: Lyrics, onSave: (Lyrics) -> Unit, onClose: () -> Unit
             if (original.synced) {
                 Text(stringResource(R.string.editor_lrc_hint), style = MaterialTheme.typography.bodyLarge)
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    itemsIndexed(original.lines) { i, line ->
+                    itemsIndexed(original.lines) { i, _ ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(formatTime(line.timeMs), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(72.dp))
                             OutlinedTextField(
                                 value = fields[i],
                                 onValueChange = { fields[i] = it.copy(text = it.text.replace("\n", " ")) },
-                                textStyle = MaterialTheme.typography.titleLarge,
+                                textStyle = MaterialTheme.typography.titleLarge.copy(fontSize = fontSp.coerceAtLeast(24).sp, lineHeight = (fontSp.coerceAtLeast(24) * 1.25f).sp),
                                 modifier = Modifier.weight(1f).onFocusChanged { if (it.isFocused) focused = i },
                             )
                         }
@@ -135,7 +134,7 @@ fun EditorScreen(original: Lyrics, onSave: (Lyrics) -> Unit, onClose: () -> Unit
                 OutlinedTextField(
                     value = fields[0],
                     onValueChange = { fields[0] = it },
-                    textStyle = MaterialTheme.typography.titleLarge,
+                    textStyle = MaterialTheme.typography.titleLarge.copy(fontSize = fontSp.coerceAtLeast(24).sp, lineHeight = (fontSp.coerceAtLeast(24) * 1.25f).sp),
                     modifier = Modifier.weight(1f).fillMaxWidth().onFocusChanged { if (it.isFocused) focused = 0 },
                 )
             }

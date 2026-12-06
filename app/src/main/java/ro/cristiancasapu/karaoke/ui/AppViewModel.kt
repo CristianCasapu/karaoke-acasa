@@ -33,7 +33,6 @@ import ro.cristiancasapu.karaoke.lyrics.LyricsFetcher
 import ro.cristiancasapu.karaoke.lyrics.LyricsRepository
 import ro.cristiancasapu.karaoke.lyrics.Lyrics
 import ro.cristiancasapu.karaoke.lyrics.LyricsSource
-import ro.cristiancasapu.karaoke.lyrics.Sidecar
 import ro.cristiancasapu.karaoke.lyrics.TitleGuess
 import ro.cristiancasapu.karaoke.player.PlayerConnection
 import ro.cristiancasapu.karaoke.settings.Prefs
@@ -73,7 +72,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val library: StateFlow<Library> = _library
     private val _lyrics = MutableStateFlow<LyricsUi>(LyricsUi.Loading)
     val lyrics: StateFlow<LyricsUi> = _lyrics
+    val screen = MutableStateFlow<Screen>(Screen.Library)
     private var lyricsFor: String? = null
+    private val _notice = MutableStateFlow<String?>(null)
+    /** A one-time message (e.g. "Caută din nou" failed but the local lyrics stay). */
+    val notice: StateFlow<String?> = _notice
+    fun clearNotice() { _notice.value = null }
 
     private fun str(id: Int, vararg args: Any) = getApplication<Application>().getString(id, *args)
 
@@ -83,6 +87,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         @Suppress("DEPRECATION")
         return (dirs + Environment.getExternalStorageDirectory()).toSet()
     }
+
+    fun scanOnce() { if (_library.value !is Library.Ready) scan() }
 
     fun scan() {
         _library.value = Library.Scanning
@@ -120,10 +126,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         is FileOpResult.Failed -> str(R.string.op_failed, r.message)
     }
 
-    fun move(tracks: List<Track>, dest: File): String? = when (val r = FileOps.move(tracks.map { it.file }, dest)) {
+    private fun isPlaying(tracks: List<Track>) = player.state.value.path.let { p -> p != null && tracks.any { it.file.path == p } }
+
+    private fun remapMarks(moves: Map<File, File>) = viewModelScope.launch {
+        settings.remapEdited(moves.entries.associate { it.key.path to it.value.path })
+    }
+
+    fun move(tracks: List<Track>, dest: File): String? {
+        if (isPlaying(tracks)) return str(R.string.busy_playing)
+        if (tracks.all { it.file.parentFile == dest }) return null
+        return moveNow(tracks, dest)
+    }
+
+    private fun moveNow(tracks: List<Track>, dest: File): String? = when (val r = FileOps.move(tracks.map { it.file }, dest)) {
         is MoveResult.Done -> {
             val moved = tracks.associate { it.file to File(dest, it.file.name) }
             replaceTracks { all -> all.map { t -> moved[t.file]?.let { t.copy(file = it) } ?: t } }
+            remapMarks(moved)
             rescan(*(moved.keys + moved.values).toTypedArray())
             null
         }
@@ -131,9 +150,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         is MoveResult.Failed -> str(R.string.op_failed, r.message)
     }
 
-    fun rename(track: Track, newName: String): String? = when (val r = FileOps.rename(track.file, newName)) {
+    fun rename(track: Track, newName: String): String? =
+        if (isPlaying(listOf(track))) str(R.string.busy_playing) else renameNow(track, newName)
+
+    private fun renameNow(track: Track, newName: String): String? = when (val r = FileOps.rename(track.file, newName)) {
         is FileOpResult.Ok -> {
             replaceTracks { all -> all.map { if (it.file == track.file) it.copy(file = r.file, title = null) else it } }
+            remapMarks(mapOf(track.file to r.file))
             rescan(track.file, r.file)
             null
         }
@@ -161,6 +184,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadLyrics(path: String?, force: Boolean = false) {
         if (path == null || (path == lyricsFor && !force)) return
+        val previous = _lyrics.value
         lyricsFor = path
         _lyrics.value = LyricsUi.Loading
         viewModelScope.launch {
@@ -168,18 +192,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
             val fetcher = api()
             val repo = LyricsRepository(fetcher ?: LyricsFetcher { _, _, _ -> ApiResult.Error("") })
-            val loaded = if (force && fetcher != null) {
-                repo.refresh(audio, guess(audio), duration)
-            } else {
-                repo.readLocal(audio) ?: if (fetcher == null) null else repo.load(audio, guess(audio), duration)
+            val loaded = when {
+                force && fetcher != null -> repo.refresh(audio, guess(audio), duration)
+                else -> withContext(Dispatchers.IO) { repo.readLocal(audio) } ?: fetcher?.let { repo.load(audio, guess(audio), duration) }
             }
             if (path != lyricsFor) return@launch
             if (loaded?.source == LyricsSource.API && !loaded.lyrics!!.synced) settings.markEdited(path, false)
             _lyrics.value = when {
-                loaded == null -> LyricsUi.NoServer
+                loaded == null -> if (force && previous is LyricsUi.Shown) previous else LyricsUi.NoServer
                 loaded.lyrics != null -> LyricsUi.Shown(loaded.lyrics, isEdited(path, loaded.lyrics))
                 else -> LyricsUi.Message(message(loaded.problem))
             }
+            if (loaded?.lyrics != null && loaded.problem != null) _notice.value = message(loaded.problem)
+            if (force && loaded == null) _notice.value = str(R.string.lyrics_no_server)
         }
     }
 
@@ -194,16 +219,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         is ApiResult.Found -> str(R.string.lyrics_not_found)
     }
 
-    fun saveEdited(path: String, edited: Lyrics) {
-        viewModelScope.launch {
-            val repo = LyricsRepository { _, _, _ -> ApiResult.NotFound }
-            repo.save(File(path), edited)
-            if (!edited.synced) settings.markEdited(path, true)
-            if (path == lyricsFor) _lyrics.value = LyricsUi.Shown(edited, true)
-        }
+    /** Saves and returns null, or returns the message to show (the editor stays open). */
+    suspend fun saveEdited(path: String, edited: Lyrics): String? {
+        val ok = LyricsRepository { _, _, _ -> ApiResult.NotFound }.save(File(path), edited)
+        if (!ok) return str(R.string.save_failed)
+        if (!edited.synced) settings.markEdited(path, true)
+        if (path == lyricsFor) _lyrics.value = LyricsUi.Shown(edited, true)
+        return null
     }
-
-    fun hasLyricsFile(path: String) = Sidecar.all(File(path)).any { it.isFile }
 
     // ---- setări ----
 
@@ -250,6 +273,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun download(rel: Release) = viewModelScope.launch {
+        if (_update.value is UpdateUi.Downloading) return@launch
         val target = File(updatesDir(), "karaoke-acasa-${rel.version}.apk")
         if (target.isFile && target.length() == rel.size) {
             _update.value = UpdateUi.Ready(rel, target)

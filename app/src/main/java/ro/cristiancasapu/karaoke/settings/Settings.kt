@@ -86,6 +86,9 @@ class Settings(private val context: Context) {
         val cur = it[K.edited].orEmpty()
         it[K.edited] = if (edited) cur + path else cur - path
     }
+    suspend fun remapEdited(moves: Map<String, String>) = context.store.edit {
+        it[K.edited] = EditedMarks.remap(it[K.edited].orEmpty(), moves)
+    }
     suspend fun setAboutShown() = context.store.edit { it[K.about] = true }
     suspend fun setAutoUpdate(v: Boolean) = context.store.edit { it[K.autoUpdate] = v }
     suspend fun setLastUpdateCheck(v: Long) = context.store.edit { it[K.lastCheck] = v }

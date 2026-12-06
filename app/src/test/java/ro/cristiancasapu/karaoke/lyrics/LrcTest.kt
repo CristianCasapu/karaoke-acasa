@@ -19,8 +19,8 @@ class LrcTest {
     fun parsesTagsOffsetAndRepeatedTimes() {
         val doc = Lrc.parse(src)
         assertEquals("Holograf", doc.tags["ar"])
-        assertEquals(listOf(500L, 5000L, 8623L, 69750L), doc.lines.map { it.timeMs })
-        assertEquals(listOf("Primul vers", "Refren repetat", "Al treilea", "Refren repetat"), doc.lines.map { it.text })
+        assertEquals(listOf(500L, 5000L, 5000L, 8623L, 69750L), doc.lines.map { it.timeMs })
+        assertEquals(listOf("Primul vers", "Refren repetat", "o linie fără timp", "Al treilea", "Refren repetat"), doc.lines.map { it.text })
     }
 
     @Test
@@ -35,5 +35,17 @@ class LrcTest {
     fun plainTextIsNotLrc() {
         assertEquals(false, Lrc.looksLikeLrc("Versul unu\nVersul doi"))
         assertEquals(true, Lrc.looksLikeLrc(src))
+    }
+
+    @Test
+    fun byteOrderMarkDoesNotLoseTheFirstLine() {
+        val doc = Lrc.parse("\uFEFF[00:01.00]Primul\n[00:02.00]Al doilea")
+        assertEquals(listOf("Primul", "Al doilea"), doc.lines.map { it.text })
+        assertEquals(true, Lrc.looksLikeLrc("\uFEFF[00:01.00]Primul"))
+    }
+
+    @Test
+    fun untimedLineBeforeTheFirstTimeStartsAtZero() {
+        assertEquals(listOf(0L to "Titlu", 1000L to "Unu"), Lrc.parse("Titlu\n[00:01.00]Unu").lines.map { it.timeMs to it.text })
     }
 }

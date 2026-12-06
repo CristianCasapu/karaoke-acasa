@@ -75,4 +75,14 @@ class FileOpsTest {
         song(dir, "y.mp3")
         assertEquals(FileOpResult.Exists, FileOps.rename(File(dir, "x.mp3").apply { writeText("a") }, "y"))
     }
+
+    @Test
+    fun twoSongsWithTheSameNameInOneMoveIsAConflict() {
+        val a = song(tmp.newFolder("Populara"), "Sanda.mp3")
+        val b = song(tmp.newFolder("Veche"), "Sanda.mp3")
+        val dest = tmp.newFolder("Favorite")
+        assertEquals(MoveResult.Conflict(listOf("Sanda.mp3", "Sanda.lrc")), FileOps.move(listOf(a, b), dest))
+        assertTrue(a.exists() && b.exists())
+        assertEquals(0, dest.list()!!.size)
+    }
 }

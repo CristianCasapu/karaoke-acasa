@@ -13,6 +13,6 @@ sudo -n docker volume inspect "$VOL" >/dev/null 2>&1 || {
 }
 TTY=(); [ -t 0 ] && TTY=(-t)
 exec sudo -n docker run --rm -i "${TTY[@]}" --label karaoke=1 --name "karaoke-dev-$$" \
-  --user "$U" -e HOME=/cache/home -e GRADLE_USER_HOME=/cache/gradle -e ANDROID_USER_HOME=/cache/android \
+  --user "$U" -e HOME=/cache/home -e ROBOLECTRIC_HOME=/cache/home -e ROBOLECTRIC_REPO=https://maven-central.storage-download.googleapis.com/maven2 -e GRADLE_USER_HOME=/cache/gradle -e ANDROID_USER_HOME=/cache/android \
   -v "$PWD":/w -v "$VOL":/cache -w /w --cpus 12 --memory 10g \
   "$IMG" "$@"

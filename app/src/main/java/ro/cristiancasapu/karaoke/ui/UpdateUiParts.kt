@@ -33,11 +33,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ro.cristiancasapu.karaoke.R
 import ro.cristiancasapu.karaoke.update.ShareApp
+import ro.cristiancasapu.karaoke.update.InstallEvents
 import ro.cristiancasapu.karaoke.update.UpdateInstaller
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
-private fun installOrAskPermission(ctx: Context, u: UpdateUi.Ready, onNeedPermission: () -> Unit) {
+private fun installOrAskPermission(ctx: Context, scope: CoroutineScope, u: UpdateUi.Ready, onNeedPermission: () -> Unit) {
+    if (InstallEvents.state.value == InstallEvents.State.Installing) return
     if (UpdateInstaller.canInstall(ctx)) {
-        runCatching { UpdateInstaller.install(ctx, u.apk) }
+        scope.launch { UpdateInstaller.install(ctx, u.apk) }
     } else {
         onNeedPermission()
         ctx.startActivity(UpdateInstaller.permissionIntent(ctx))
@@ -49,7 +54,9 @@ fun UpdateBanner(vm: AppViewModel) {
     val u by vm.update.collectAsState()
     val dismissed by vm.bannerDismissed.collectAsState()
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var needPerm by remember { mutableStateOf(false) }
+    InstallFailure()
     if (dismissed) return
     val (text, rel) = when (val s = u) {
         is UpdateUi.Available -> stringResource(R.string.update_available, s.release.version) to s
@@ -62,7 +69,7 @@ fun UpdateBanner(vm: AppViewModel) {
             Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             when (rel) {
                 is UpdateUi.Available -> Button({ vm.download(rel.release) }, Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.update_now)) }
-                is UpdateUi.Ready -> Button({ installOrAskPermission(ctx, rel) { needPerm = true } }, Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.update_now)) }
+                is UpdateUi.Ready -> Button({ installOrAskPermission(ctx, scope, rel) { needPerm = true } }, Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.update_now)) }
                 else -> {}
             }
             TextButton({ vm.bannerDismissed.value = true }, Modifier.heightIn(min = TOUCH)) {
@@ -77,7 +84,10 @@ fun UpdateBanner(vm: AppViewModel) {
 fun UpdateSection(vm: AppViewModel, auto: Boolean) {
     val u by vm.update.collectAsState()
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var needPerm by remember { mutableStateOf(false) }
+    val installing by InstallEvents.state.collectAsState()
+    if (installing == InstallEvents.State.Installing) Text(stringResource(R.string.update_installing), style = MaterialTheme.typography.titleMedium)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         HorizontalDivider()
         Text(stringResource(R.string.updates), style = MaterialTheme.typography.titleLarge)
@@ -91,7 +101,7 @@ fun UpdateSection(vm: AppViewModel, auto: Boolean) {
             }
             when (val s = u) {
                 is UpdateUi.Available -> Button({ vm.download(s.release) }, Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.update_now)) }
-                is UpdateUi.Ready -> Button({ installOrAskPermission(ctx, s) { needPerm = true } }, Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.update_now)) }
+                is UpdateUi.Ready -> Button({ installOrAskPermission(ctx, scope, s) { needPerm = true } }, Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.update_now)) }
                 else -> {}
             }
         }
@@ -142,4 +152,10 @@ fun ShareButton(vm: AppViewModel) {
             dismissButton = { TextButton({ open = false }, Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+@Composable
+private fun InstallFailure() {
+    val st by InstallEvents.state.collectAsState()
+    if (st == InstallEvents.State.Failed) MessageDialog(stringResource(R.string.install_failed)) { InstallEvents.state.value = InstallEvents.State.Idle }
 }

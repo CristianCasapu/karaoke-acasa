@@ -101,4 +101,50 @@ class LyricsRepositoryTest {
         assertEquals("vechi", target.readText())
         assertEquals(listOf("x.txt"), tmp.root.list()!!.sorted())
     }
+
+    @Test
+    fun failedRefreshKeepsTheLocalLyrics() = runTest {
+        val s = song()
+        Sidecar.lrc(s).writeText("[00:01.00]Local\n")
+        val r = LyricsRepository(FakeApi(ApiResult.Offline)).refresh(s, guess, null)
+        assertEquals(LyricsSource.LOCAL_LRC, r.source)
+        assertEquals("Local", r.lyrics!!.text)
+        assertEquals(ApiResult.Offline, r.problem)
+    }
+
+    @Test
+    fun lrcWithoutTimesIsShownAsTextAndNeverOverwritten() = runTest {
+        val s = song()
+        Sidecar.lrc(s).writeText("Vers unu\nVers doi\n")
+        val api = FakeApi(ApiResult.Found(synced))
+        val r = LyricsRepository(api).load(s, guess, null)
+        assertEquals(LyricsSource.LOCAL_LRC, r.source)
+        assertFalse(r.lyrics!!.synced)
+        assertEquals("Vers unu\nVers doi", r.lyrics!!.text)
+        assertEquals(0, api.calls)
+        assertEquals("Vers unu\nVers doi\n", Sidecar.lrc(s).readText())
+    }
+
+    @Test
+    fun savingEditedLrcKeepsTheTxt() = runTest {
+        val s = song()
+        Sidecar.txt(s).writeText("text")
+        assertTrue(LyricsRepository(FakeApi(ApiResult.NotFound)).save(s, Lyrics(true, synced.lines.map { LrcLine((it.start * 1000).toLong(), it.text) }, "Unu\nDoi")))
+        assertTrue(Sidecar.lrc(s).isFile && Sidecar.txt(s).isFile)
+    }
+
+    @Test
+    fun unwritableFolderShowsLyricsWithoutCrashing() = runTest {
+        val dir = tmp.newFolder("ro")
+        val s = File(dir, "x.mp3").apply { writeText("a") }
+        dir.setWritable(false)
+        try {
+            val r = LyricsRepository(FakeApi(ApiResult.Found(plain))).load(s, guess, null)
+            assertEquals("Unu\nDoi\n\nTrei", r.lyrics!!.text)
+            assertTrue(r.problem is ApiResult.Error)
+            assertFalse(LyricsRepository(FakeApi(ApiResult.NotFound)).save(s, r.lyrics!!))
+        } finally {
+            dir.setWritable(true)
+        }
+    }
 }
