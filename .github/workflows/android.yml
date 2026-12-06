@@ -1,0 +1,81 @@
+name: android
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Gate (sedilă, secrete)
+        run: |
+          ! grep -rnP '[\x{015E}\x{015F}\x{0162}\x{0163}]' --include='*.kt' --include='*.xml' --include='*.md' app README.md
+      - name: Lint, teste, APK debug
+        run: ./gradlew --console=plain lintDebug testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: karaoke-acasa-debug
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 30
+      - name: Rapoarte la eșec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapoarte
+          path: app/build/reports/
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Cheia de semnare (dacă e configurată)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Fără secretul KEYSTORE_BASE64: APK-ul release e semnat cu cheia de debug."
+          fi
+      - name: APK release
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION_NAME: ${{ github.ref_name }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          export VERSION_NAME="${VERSION_NAME#v}"
+          ./gradlew --console=plain assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "karaoke-acasa-${VERSION_NAME}.apk"
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" karaoke-acasa-*.apk --title "Karaoke Acasă ${{ github.ref_name }}" --notes-file CHANGELOG.md

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Microfon simplu, alb, în zona sigură a pictogramei adaptive (66dp din 108dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,30a10,10 0,0 1,10 10v14a10,10 0,0 1,-20 0V40a10,10 0,0 1,10 -10z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M38,52h4a12,12 0,0 0,24 0h4a16,16 0,0 1,-14 15.9V74h8v4H44v-4h8v-6.1A16,16 0,0 1,38 52z" />
+</vector>

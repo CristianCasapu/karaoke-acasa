@@ -1,0 +1,58 @@
+# Secrete: niciodată în git
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets
+*.local
+
+# Dependențe și build-uri
+vendor
+node_modules
+dist
+build
+public/build
+public/hot
+bootstrap/cache/*.php
+storage/*.key
+
+# Rezultate de test și capturi temporare
+coverage
+playwright-report
+test-results
+.phpunit.cache
+.phpunit.result.cache
+phpunit.*.xml
+
+# Editor și sistem
+.idea
+.vscode
+.DS_Store
+
+# Documente private (decizia proprietarului, 2026-12-06): nu ajung în repo-ul public
+/CLAUDE.md
+/AGENTS.md
+/PLAN.md
+/docs/DECIZII.md
+/docs/JURNAL.md
+/docs/LISTA-SARCINI.md
+/docs/DE-FACUT-PROPRIETAR.md
+/docs/INFRASTRUCTURA.md
+/docs/CADRU-LEGAL.md
+/docs/superpowers
+/.superpowers
+
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.jks
+*.keystore
