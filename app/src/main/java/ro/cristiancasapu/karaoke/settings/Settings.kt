@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import ro.cristiancasapu.karaoke.BuildConfig
+import ro.cristiancasapu.karaoke.library.Kind
+import ro.cristiancasapu.karaoke.library.KindMarks
 import ro.cristiancasapu.karaoke.library.Sort
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -35,6 +37,8 @@ data class Prefs(
     /** All music folders, in the order the owner added them; the first one holds "Negative". */
     val musicRoots: List<String> = emptyList(),
     val editedTxt: Set<String> = emptySet(),
+    /** Songs the owner marked by hand as negativ or melodie (path -> kind). */
+    val kindMarks: Map<String, Kind> = emptyMap(),
     val aboutShown: Boolean = false,
     val autoUpdate: Boolean = true,
     val lastUpdateCheck: Long = 0,
@@ -60,6 +64,7 @@ class Settings(
         val root = stringPreferencesKey("music_root")
         val roots = stringPreferencesKey("music_roots")
         val edited = stringSetPreferencesKey("edited_txt")
+        val kinds = stringSetPreferencesKey("kind_marks")
         val about = booleanPreferencesKey("about_shown")
         val autoUpdate = booleanPreferencesKey("auto_update")
         val lastCheck = longPreferencesKey("last_update_check")
@@ -76,6 +81,7 @@ class Settings(
         musicRoot = p[K.root],
         musicRoots = p[K.roots]?.split("\n")?.filter { it.isNotBlank() } ?: listOfNotNull(p[K.root]),
         editedTxt = p[K.edited].orEmpty(),
+        kindMarks = KindMarks.decode(p[K.kinds].orEmpty()),
         aboutShown = p[K.about] ?: false,
         autoUpdate = p[K.autoUpdate] ?: true,
         lastUpdateCheck = p[K.lastCheck] ?: 0,
@@ -106,6 +112,12 @@ class Settings(
     }
     suspend fun remapEdited(moves: Map<String, String>) = context.store.edit {
         it[K.edited] = EditedMarks.remap(it[K.edited].orEmpty(), moves)
+    }
+    suspend fun setKinds(paths: List<String>, kind: Kind) = context.store.edit {
+        it[K.kinds] = KindMarks.encode(KindMarks.decode(it[K.kinds].orEmpty()) + paths.associateWith { kind })
+    }
+    suspend fun remapKinds(moves: Map<String, String>) = context.store.edit {
+        it[K.kinds] = KindMarks.remap(it[K.kinds].orEmpty(), moves)
     }
     suspend fun setAboutShown() = context.store.edit { it[K.about] = true }
     suspend fun setAutoUpdate(v: Boolean) = context.store.edit { it[K.autoUpdate] = v }

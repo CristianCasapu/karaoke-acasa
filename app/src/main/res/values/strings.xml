@@ -19,6 +19,12 @@
     <string name="search_all">Caută în toate dosarele</string>
     <string name="search_results">Rezultate: %1$d piese</string>
     <string name="lyrics_badge">versuri</string>
+    <string name="negative_badge">negativ</string>
+    <string name="filter_all">Toate</string>
+    <string name="filter_songs">Melodii</string>
+    <string name="filter_negatives">Negative</string>
+    <string name="mark_negative">Marchează ca negativ</string>
+    <string name="mark_song">Marchează ca melodie</string>
     <string name="expand">Deschide dosarul</string>
     <string name="collapse">Închide dosarul</string>
     <plurals name="songs">

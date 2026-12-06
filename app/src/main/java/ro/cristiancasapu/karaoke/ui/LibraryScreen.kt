@@ -2,6 +2,7 @@ package ro.cristiancasapu.karaoke.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -16,6 +17,8 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -80,6 +83,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ro.cristiancasapu.karaoke.R
 import ro.cristiancasapu.karaoke.library.Entry
+import ro.cristiancasapu.karaoke.library.Kind
+import ro.cristiancasapu.karaoke.library.KindFilter
+import ro.cristiancasapu.karaoke.library.Kinds
 import ro.cristiancasapu.karaoke.library.Roots
 import ro.cristiancasapu.karaoke.library.Sort
 import ro.cristiancasapu.karaoke.library.Track
@@ -107,6 +113,10 @@ fun LibraryScreen(
     onNegative: () -> Unit = {},
     onAddFolder: () -> Unit = {},
     onDirChange: (File) -> Unit = {},
+    filter: KindFilter = KindFilter.ALL,
+    onFilter: (KindFilter) -> Unit = {},
+    marks: Map<String, Kind> = emptyMap(),
+    onSetKind: (List<Track>, Kind) -> Unit = { _, _ -> },
 ) {
     // Opens on the first music folder, so songs are visible right away (the tree shows the others).
     var dir by remember(root) { mutableStateOf(if (root == Roots.HOME) roots.firstOrNull() ?: root else root) }
@@ -123,7 +133,7 @@ fun LibraryScreen(
 
     LaunchedEffect(dir) { onDirChange(dir) }
     val searching = query.isNotBlank()
-    val entries = remember(dir, sort, query, refreshKey, tick) {
+    val entries = remember(dir, sort, query, refreshKey, tick, filter, marks) {
         if (searching) entriesOf(Roots.HOME, sort, query) else entriesOf(dir, sort, "")
     }
     val songs = entries.filterIsInstance<Entry.Song>().map { it.track }
@@ -152,6 +162,11 @@ fun LibraryScreen(
                         IconButton(onClick = { selected = emptySet() }, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.Clear, stringResource(R.string.cancel)) }
                         Text(stringResource(R.string.selected, selected.size), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                         FilledTonalButton(onClick = { moving = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.move_to), style = MaterialTheme.typography.titleMedium) }
+                        val allNeg = selected.all { Kinds.of(it, marks) == Kind.NEGATIVE }
+                        FilledTonalButton(
+                            onClick = { onSetKind(selected.toList(), if (allNeg) Kind.SONG else Kind.NEGATIVE); selected = emptySet() },
+                            modifier = Modifier.heightIn(min = TOUCH),
+                        ) { Text(stringResource(if (allNeg) R.string.mark_song else R.string.mark_negative), style = MaterialTheme.typography.titleMedium) }
                         if (selected.size == 1) {
                             FilledTonalButton(onClick = { renaming = selected.first() }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.rename), style = MaterialTheme.typography.titleMedium) }
                         }
@@ -218,8 +233,8 @@ fun LibraryScreen(
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     // ---- left: folder tree ----
                     if (wide) {
-                        val top = remember(roots, refreshKey, tick) { entriesOf(Roots.HOME, Sort.AZ, "").filterIsInstance<Entry.Folder>() }
-                        val nodes = remember(top, expanded, refreshKey, tick) {
+                        val top = remember(roots, refreshKey, tick, filter, marks) { entriesOf(Roots.HOME, Sort.AZ, "").filterIsInstance<Entry.Folder>() }
+                        val nodes = remember(top, expanded, refreshKey, tick, filter, marks) {
                             NavTree.visible(top, expanded) { d -> entriesOf(d, Sort.AZ, "").filterIsInstance<Entry.Folder>() }
                         }
                         Surface(
@@ -248,6 +263,26 @@ fun LibraryScreen(
 
                     // ---- right: songs (and subfolders) of the open folder, or search results ----
                     Column(Modifier.weight(1f).fillMaxHeight()) {
+                        Row(Modifier.padding(start = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                KindFilter.ALL to R.string.filter_all,
+                                KindFilter.SONGS to R.string.filter_songs,
+                                KindFilter.NEGATIVES to R.string.filter_negatives,
+                            ).forEach { (f, label) ->
+                                FilterChip(
+                                    selected = filter == f,
+                                    onClick = { onFilter(f) },
+                                    label = { Text(stringResource(label), style = MaterialTheme.typography.titleMedium) },
+                                    leadingIcon = if (filter == f) ({ Icon(Icons.Filled.CheckCircle, null) }) else null,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                                    modifier = Modifier.heightIn(min = TOUCH),
+                                )
+                            }
+                        }
                         Text(
                             if (searching) stringResource(R.string.search_results, songs.size)
                             else if (dir == Roots.HOME) stringResource(R.string.library_title)
@@ -275,6 +310,7 @@ fun LibraryScreen(
                                             val isSel = t in selected
                                             SongRow(
                                                 t, isSel, playing = nowPlaying.path == t.file.path,
+                                                negative = Kinds.of(t, marks) == Kind.NEGATIVE,
                                                 showFolder = searching,
                                                 onClick = {
                                                     if (selecting) selected = if (isSel) selected - t else selected + t
@@ -371,7 +407,7 @@ private fun FolderRow(e: Entry.Folder, enabled: Boolean, onOpen: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SongRow(t: Track, selected: Boolean, playing: Boolean, showFolder: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun SongRow(t: Track, selected: Boolean, playing: Boolean, negative: Boolean, showFolder: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val palette = LocalPalette.current
     val hasLyrics = remember(t.file) {
         val base = t.file.nameWithoutExtension
@@ -408,6 +444,15 @@ private fun SongRow(t: Track, selected: Boolean, playing: Boolean, showFolder: B
                 style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (negative) {
+            Text(
+                stringResource(R.string.negative_badge),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+            Spacer(Modifier.width(8.dp))
         }
         if (hasLyrics) {
             Text(

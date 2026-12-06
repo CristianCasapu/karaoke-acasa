@@ -20,6 +20,8 @@ import ro.cristiancasapu.karaoke.library.Entry
 import ro.cristiancasapu.karaoke.library.FileOpResult
 import ro.cristiancasapu.karaoke.library.FileOps
 import ro.cristiancasapu.karaoke.library.FolderTree
+import ro.cristiancasapu.karaoke.library.Kind
+import ro.cristiancasapu.karaoke.library.KindFilter
 import ro.cristiancasapu.karaoke.library.MoveResult
 import ro.cristiancasapu.karaoke.library.MusicRoot
 import ro.cristiancasapu.karaoke.library.MusicScanner
@@ -103,13 +105,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun entries(dir: File, sort: Sort, query: String, roots: List<File>): List<Entry> {
+    fun entries(
+        dir: File, sort: Sort, query: String, roots: List<File>,
+        filter: KindFilter = KindFilter.ALL, marks: Map<String, Kind> = emptyMap(),
+    ): List<Entry> {
         val lib = _library.value as? Library.Ready ?: return emptyList()
+        val tracks = filter.apply(lib.tracks, marks)
         if (dir == Roots.HOME) {
-            return if (query.isBlank()) Roots.home(roots, lib.tracks) else Roots.search(roots, lib.tracks, sort, query)
+            return if (query.isBlank()) Roots.home(roots, tracks) else Roots.search(roots, tracks, sort, query)
         }
-        val listed = FolderTree(lib.tracks).list(dir, sort, query)
-        if (query.isNotBlank()) return listed
+        val listed = FolderTree(tracks).list(dir, sort, query)
+        // With a filter, folders without such songs are hidden, so empty ones are not added either.
+        if (query.isNotBlank() || filter != KindFilter.ALL) return listed
         val known = listed.filterIsInstance<Entry.Folder>().map { it.dir }.toSet()
         val empty = dir.listFiles { f -> f.isDirectory && !f.isHidden && f !in known }.orEmpty()
             .map { Entry.Folder(it, 0, 0, 0) }.sortedBy { it.label.lowercase() }
@@ -127,6 +134,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _library.value = lib.copy(tracks = change(lib.tracks))
     }
 
+    fun setKind(tracks: List<Track>, kind: Kind) = viewModelScope.launch { settings.setKinds(tracks.map { it.file.path }, kind) }
+
     fun createFolder(parent: File, name: String): String? = when (val r = FileOps.createFolder(parent, name)) {
         is FileOpResult.Ok -> null
         FileOpResult.InvalidName -> str(R.string.name_invalid)
@@ -137,7 +146,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun isPlaying(tracks: List<Track>) = player.state.value.path.let { p -> p != null && tracks.any { it.file.path == p } }
 
     private fun remapMarks(moves: Map<File, File>) = viewModelScope.launch {
-        settings.remapEdited(moves.entries.associate { it.key.path to it.value.path })
+        val paths = moves.entries.associate { it.key.path to it.value.path }
+        settings.remapEdited(paths)
+        settings.remapKinds(paths)
     }
 
     fun move(tracks: List<Track>, dest: File): String? {

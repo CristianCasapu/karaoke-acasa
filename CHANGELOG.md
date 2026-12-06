@@ -5,6 +5,7 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 
 ## [Nepublicat]
 ### Adăugat
+- Negative și melodii, separate: în navigator alegi „Toate”, „Melodii” sau „Negative” (și la căutare). Negativele au insigna „negativ”; tipul se ghicește din nume („negativ”, „instrumental”, „karaoke”, „minus”) sau din dosarul „Negative” și se poate schimba: ține apăsat pe piesă → „Marchează ca negativ / melodie”.
 - „Caută manual” în player: când versurile nu se găsesc (sau sunt greșite), corectezi artistul și titlul și cauți din nou.
 
 ## [0.3.0] - 2026-12-06

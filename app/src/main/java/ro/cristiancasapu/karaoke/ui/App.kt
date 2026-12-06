@@ -124,6 +124,7 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
     val screen by vm.screen.collectAsState()
     val notice by vm.notice.collectAsState()
     var refresh by remember { mutableIntStateOf(0) }
+    var kindFilter by remember { mutableStateOf(ro.cristiancasapu.karaoke.library.KindFilter.ALL) }
     val now by vm.player.state.collectAsState()
     val lyrics by vm.lyrics.collectAsState()
     LaunchedEffect(now.path) { vm.loadLyrics(now.path) }
@@ -132,7 +133,8 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
         Screen.Library -> Column(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) { UpdateBanner(vm) }
             LibraryScreen(
-            root = root, roots = roots, sort = prefs.sort, entriesOf = { d, so, q -> vm.entries(d, so, q, roots) }, nowPlaying = now,
+            root = root, roots = roots, sort = prefs.sort, entriesOf = { d, so, q -> vm.entries(d, so, q, roots, kindFilter, prefs.kindMarks) }, nowPlaying = now,
+            filter = kindFilter, onFilter = { kindFilter = it }, marks = prefs.kindMarks, onSetKind = vm::setKind,
             onPlay = { q, i -> vm.player.play(q, i); vm.screen.value = Screen.Player },
             onOpenPlayer = { vm.screen.value = Screen.Player }, onToggle = { vm.player.toggle() },
             onSort = { vm.setSort(it) },

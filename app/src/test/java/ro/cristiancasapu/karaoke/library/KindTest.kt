@@ -1,0 +1,56 @@
+package ro.cristiancasapu.karaoke.library
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.io.File
+
+class KindTest {
+    private fun t(path: String, title: String? = null) = Track(File("/m/$path"), title, null, 1000, 0)
+
+    @Test
+    fun negativesAreFoundByNameOrFolder() {
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Pop/Cargo - Ploaia (negativ).mp3")))
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Pop/Holograf - Ochii tai [Instrumental].mp3")))
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Pop/Karaoke - Abba.mp3")))
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Pop/Minus - Ploaia.mp3")))
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Pop/Ploaia.mp3", title = "Ploaia NEGATIV")))
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Negative/Cargo - Ploaia.mp3")))
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("negative/Vechi/Cargo.mp3")))
+    }
+
+    @Test
+    fun ordinarySongsAreSongs() {
+        assertEquals(Kind.SONG, Kinds.guess(t("Pop/Cargo - Ploaia.mp3")))
+        // whole words only: "Negativity", "Minuscul" are not negatives
+        assertEquals(Kind.SONG, Kinds.guess(t("Pop/Negativity.mp3")))
+        assertEquals(Kind.SONG, Kinds.guess(t("Pop/Minuscul.mp3")))
+        assertEquals(Kind.SONG, Kinds.guess(t("Negativele mele/Cargo.mp3")))
+    }
+
+    @Test
+    fun theOwnersChoiceWins() {
+        val neg = t("Negative/Cargo - Ploaia.mp3")
+        val song = t("Pop/Cargo.mp3")
+        val marks = mapOf(neg.file.path to Kind.SONG, song.file.path to Kind.NEGATIVE)
+        assertEquals(Kind.SONG, Kinds.of(neg, marks))
+        assertEquals(Kind.NEGATIVE, Kinds.of(song, marks))
+    }
+
+    @Test
+    fun filterKeepsOnlyTheChosenKind() {
+        val all = listOf(t("Pop/a.mp3"), t("Negative/b.mp3"), t("Pop/c (negativ).mp3"))
+        assertEquals(3, KindFilter.ALL.apply(all, emptyMap()).size)
+        assertEquals(listOf("a.mp3"), KindFilter.SONGS.apply(all, emptyMap()).map { it.file.name })
+        assertEquals(listOf("b.mp3", "c (negativ).mp3"), KindFilter.NEGATIVES.apply(all, emptyMap()).map { it.file.name })
+    }
+
+    @Test
+    fun marksAreSavedAndFollowMovedSongs() {
+        val marks = mapOf("/m/Pop/a.mp3" to Kind.NEGATIVE, "/m/Pop/b.mp3" to Kind.SONG)
+        val stored = KindMarks.encode(marks)
+        assertEquals(marks, KindMarks.decode(stored))
+        assertEquals(emptyMap<String, Kind>(), KindMarks.decode(setOf("fara-tab", "/x\tNECUNOSCUT")))
+        val moved = KindMarks.remap(stored, mapOf("/m/Pop/a.mp3" to "/m/Negative/a.mp3"))
+        assertEquals(mapOf("/m/Negative/a.mp3" to Kind.NEGATIVE, "/m/Pop/b.mp3" to Kind.SONG), KindMarks.decode(moved))
+    }
+}

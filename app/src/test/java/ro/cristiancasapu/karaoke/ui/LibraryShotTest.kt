@@ -35,7 +35,7 @@ class LibraryShotTest {
         File("/s/Music/Pop românesc") to listOf(
             song("/s/Music/Pop românesc", "Dacă ploaia s-ar opri", "Cargo", 237),
             song("/s/Music/Pop românesc", "Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
-            song("/s/Music/Pop românesc", "Pentru un prieten", "Mihai Constantinescu", 181),
+            song("/s/Music/Pop românesc", "Pentru un prieten (negativ)", "Mihai Constantinescu", 181),
             song("/s/Music/Pop românesc", "Omul din viața mea", "Cătălin Crișan", 162),
         ),
     )
