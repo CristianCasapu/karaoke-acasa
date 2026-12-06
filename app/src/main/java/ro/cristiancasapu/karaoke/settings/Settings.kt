@@ -19,6 +19,7 @@ import ro.cristiancasapu.karaoke.BuildConfig
 import ro.cristiancasapu.karaoke.library.Kind
 import ro.cristiancasapu.karaoke.library.KindMarks
 import ro.cristiancasapu.karaoke.library.Sort
+import ro.cristiancasapu.karaoke.player.PlayMode
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -39,6 +40,7 @@ data class Prefs(
     val editedTxt: Set<String> = emptySet(),
     /** Songs the owner marked by hand as negativ or melodie (path -> kind). */
     val kindMarks: Map<String, Kind> = emptyMap(),
+    val playMode: PlayMode = PlayMode.NEXT,
     val aboutShown: Boolean = false,
     val autoUpdate: Boolean = true,
     val lastUpdateCheck: Long = 0,
@@ -65,6 +67,7 @@ class Settings(
         val roots = stringPreferencesKey("music_roots")
         val edited = stringSetPreferencesKey("edited_txt")
         val kinds = stringSetPreferencesKey("kind_marks")
+        val playMode = stringPreferencesKey("play_mode")
         val about = booleanPreferencesKey("about_shown")
         val autoUpdate = booleanPreferencesKey("auto_update")
         val lastCheck = longPreferencesKey("last_update_check")
@@ -82,6 +85,7 @@ class Settings(
         musicRoots = p[K.roots]?.split("\n")?.filter { it.isNotBlank() } ?: listOfNotNull(p[K.root]),
         editedTxt = p[K.edited].orEmpty(),
         kindMarks = KindMarks.decode(p[K.kinds].orEmpty()),
+        playMode = PlayMode.parse(p[K.playMode]),
         aboutShown = p[K.about] ?: false,
         autoUpdate = p[K.autoUpdate] ?: true,
         lastUpdateCheck = p[K.lastCheck] ?: 0,
@@ -119,6 +123,7 @@ class Settings(
     suspend fun remapKinds(moves: Map<String, String>) = context.store.edit {
         it[K.kinds] = KindMarks.remap(it[K.kinds].orEmpty(), moves)
     }
+    suspend fun setPlayMode(m: PlayMode) = context.store.edit { it[K.playMode] = m.name }
     suspend fun setAboutShown() = context.store.edit { it[K.about] = true }
     suspend fun setAutoUpdate(v: Boolean) = context.store.edit { it[K.autoUpdate] = v }
     suspend fun setLastUpdateCheck(v: Long) = context.store.edit { it[K.lastCheck] = v }

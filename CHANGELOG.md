@@ -4,6 +4,13 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+### Adăugat
+- Setări → „La finalul piesei”: începe următoarea, repetă aceeași piesă, aleatoriu sau doar piesa curentă.
+- Rotița de setări sus în dreapta, în bibliotecă și în player.
+- Actualizarea se caută la fiecare deschidere a aplicației; când e descărcată apare „Instalează acum”.
+
+### Reparat
+- Player-ul pe telefon ținut orizontal: textul se vede (nu mai e negru pe fundal închis), butoanele de versuri nu se mai strâng, controalele încap.
 
 ## [0.4.0] - 2026-12-06
 ### Adăugat

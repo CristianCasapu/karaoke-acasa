@@ -1,5 +1,13 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.foundation.layout.Spacer
+
+import androidx.compose.material.icons.filled.Settings
+
+import androidx.compose.foundation.verticalScroll
+
+import androidx.compose.foundation.rememberScrollState
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -75,6 +83,7 @@ fun PlayerScreen(
     onKaraokeChange: (Boolean) -> Unit,
     onSearchAgain: () -> Unit,
     onEdit: () -> Unit,
+    onSettings: () -> Unit = {},
     manualGuess: () -> ro.cristiancasapu.karaoke.lyrics.TitleGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "") },
     onManualSearch: (String?, String) -> Unit = { _, _ -> },
 ) {
@@ -94,24 +103,27 @@ fun PlayerScreen(
     val current = if (karaoke && synced != null) CurrentLine.index(synced.lines, position) else -1
     // The karaoke stage is always dark: plum to near-black, like the design.
     KaraokeTheme(dark = true) {
-    Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
+    // A transparent Surface would keep the default black text: say the colors of the dark stage explicitly.
+    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         BoxWithConstraints(
             Modifier.fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Color(0xFF3A1428), Color(0xFF1A0A12), Color(0xFF12070D))))
                 .safeDrawingPadding(),
         ) {
             val wide = maxWidth > maxHeight
+            val tall = maxHeight >= 560.dp
             val panel: @Composable (Modifier) -> Unit = { m ->
                 LyricsPanel(lyrics, fontSp, karaoke, current, onFontChange, onKaraokeChange, onSearchAgain, onEdit, m, manualGuess, onManualSearch)
             }
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
-                    Controls(now, player, position, { position = it }, onBack, Modifier.weight(0.4f).fillMaxHeight(), big = true)
-                    panel(Modifier.weight(0.6f).fillMaxHeight())
+                    // A phone held sideways is too short for the cover: the controls come first.
+                    Controls(now, player, position, { position = it }, onBack, onSettings, Modifier.weight(if (tall) 0.4f else 0.46f).fillMaxHeight(), big = tall)
+                    panel(Modifier.weight(if (tall) 0.6f else 0.54f).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    Controls(now, player, position, { position = it }, onBack, Modifier.fillMaxWidth(), big = false)
+                    Controls(now, player, position, { position = it }, onBack, onSettings, Modifier.fillMaxWidth(), big = false)
                     panel(Modifier.weight(1f).fillMaxWidth())
                 }
             }
@@ -127,20 +139,25 @@ private fun Controls(
     position: Long,
     onSeek: (Long) -> Unit,
     onBack: () -> Unit,
+    onSettings: () -> Unit,
     modifier: Modifier,
     big: Boolean,
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
-    val btn: Dp = if (big) 72.dp else 60.dp
+    val btn: Dp = if (big) 72.dp else 56.dp
     Column(
-        modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+        modifier.verticalScroll(rememberScrollState()).padding(horizontal = if (big) 24.dp else 12.dp, vertical = if (big) 16.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth()) {
             IconButton(onClick = onBack, modifier = Modifier.size(TOUCH)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up), Modifier.size(32.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onSettings, modifier = Modifier.size(TOUCH)) {
+                Icon(Icons.Filled.Settings, stringResource(R.string.settings), Modifier.size(32.dp))
             }
         }
         if (big) {

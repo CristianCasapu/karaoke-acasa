@@ -24,18 +24,34 @@ data class NowPlaying(
 )
 
 /** The UI side of PlaybackService: a MediaController plus the state the screens show. */
-class PlayerConnection(context: Context) {
+/** [connect] false: no playback session (screenshots on the JVM). */
+class PlayerConnection(context: Context, connect: Boolean = true) {
     private val _state = MutableStateFlow(NowPlaying())
     val state: StateFlow<NowPlaying> = _state
     private var controller: MediaController? = null
-    private val future = MediaController.Builder(
-        context, SessionToken(context, ComponentName(context, PlaybackService::class.java)),
-    ).buildAsync()
+    private var mode = PlayMode.NEXT
+
+    /** Applied at once to the running player; "doar piesa curentă" takes effect from the next song started. */
+    fun setMode(m: PlayMode) {
+        mode = m
+        controller?.let(::applyMode)
+    }
+
+    private fun applyMode(c: MediaController) {
+        val p = mode.plan()
+        c.repeatMode = p.repeat
+        c.shuffleModeEnabled = p.shuffle
+    }
+    // Never crash the app when the playback session cannot be reached: the screens just show nothing playing.
+    private val future = if (!connect) null else runCatching {
+        MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
+    }.getOrNull()
 
     init {
-        future.addListener({
-            val c = runCatching { future.get() }.getOrNull() ?: return@addListener
+        future?.addListener({
+            val c = runCatching { future!!.get() }.getOrNull() ?: return@addListener
             controller = c
+            applyMode(c)
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = refresh()
             })
@@ -68,7 +84,8 @@ class PlayerConnection(context: Context) {
                 .setMediaMetadata(MediaMetadata.Builder().setTitle(t.label).setArtist(t.artist).build())
                 .build()
         }
-        c.setMediaItems(items, start, 0)
+        val (queued, first) = mode.queue(items, start)
+        c.setMediaItems(queued, first, 0)
         c.prepare()
         c.play()
     }
@@ -91,5 +108,5 @@ class PlayerConnection(context: Context) {
     fun previous() = controller?.seekToPreviousMediaItem()
     fun next() = controller?.seekToNextMediaItem()
 
-    fun release() = MediaController.releaseFuture(future)
+    fun release() { future?.let { MediaController.releaseFuture(it) } }
 }

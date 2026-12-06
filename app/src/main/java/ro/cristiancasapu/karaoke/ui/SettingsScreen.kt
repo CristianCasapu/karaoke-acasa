@@ -1,5 +1,19 @@
 package ro.cristiancasapu.karaoke.ui
 
+import ro.cristiancasapu.karaoke.player.PlayMode
+
+import androidx.compose.foundation.layout.width
+
+import androidx.compose.foundation.layout.Spacer
+
+import androidx.compose.ui.semantics.Role
+
+import androidx.compose.material3.RadioButton
+
+import androidx.compose.foundation.selection.selectableGroup
+
+import androidx.compose.foundation.selection.selectable
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,6 +67,7 @@ fun SettingsScreen(
     onAddRoot: () -> Unit,
     onRemoveRoot: (String) -> Unit,
     extra: @Composable () -> Unit = {},
+    onPlayMode: (PlayMode) -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
     var url by remember { mutableStateOf(prefs.apiUrl) }
@@ -95,6 +110,26 @@ fun SettingsScreen(
                 ) { Text(stringResource(R.string.test_connection)) }
             }
             result?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+            HorizontalDivider()
+            Text(stringResource(R.string.play_mode_title), style = MaterialTheme.typography.titleLarge)
+            Column(Modifier.selectableGroup()) {
+                listOf(
+                    PlayMode.NEXT to R.string.play_mode_next,
+                    PlayMode.REPEAT_ONE to R.string.play_mode_repeat,
+                    PlayMode.SHUFFLE to R.string.play_mode_shuffle,
+                    PlayMode.CURRENT_ONLY to R.string.play_mode_current,
+                ).forEach { (m, label) ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = TOUCH)
+                            .selectable(selected = prefs.playMode == m, onClick = { onPlayMode(m) }, role = Role.RadioButton),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = prefs.playMode == m, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
             HorizontalDivider()
             Text(stringResource(R.string.text_size, prefs.fontSp), style = MaterialTheme.typography.titleLarge)
             Slider(

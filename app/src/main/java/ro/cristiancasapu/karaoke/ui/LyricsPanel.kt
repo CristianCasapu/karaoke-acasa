@@ -1,5 +1,8 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +75,7 @@ sealed interface LyricsUi {
 }
 
 /** Right side of the player: all verses, one per line, scrolled by hand; karaoke mode is optional. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LyricsPanel(
     state: LyricsUi,
@@ -135,7 +139,12 @@ fun LyricsPanel(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Wrap to a second line on narrow screens instead of squeezing a button into a tall sliver.
+        FlowRow(
+            Modifier.fillMaxWidth().padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             if (state !is LyricsUi.Loading) {
                 OutlinedButton(
                     onClick = { if (edited) confirmRefresh = true else onSearchAgain() },

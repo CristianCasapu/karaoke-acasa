@@ -221,11 +221,11 @@ fun LibraryScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.create_negative), style = MaterialTheme.typography.titleMedium)
                         }
+                        IconButton(onClick = onSettings, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.Settings, stringResource(R.string.settings), Modifier.size(30.dp)) }
                         Box {
                             IconButton(onClick = { menu = true }, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.MoreVert, stringResource(R.string.menu)) }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 if (dir != Roots.HOME) DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { menu = false; newFolder = true }, leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) }, modifier = Modifier.heightIn(min = TOUCH))
-                                DropdownMenuItem({ Text(stringResource(R.string.settings)) }, { menu = false; onSettings() }, leadingIcon = { Icon(Icons.Filled.Settings, null) }, modifier = Modifier.heightIn(min = TOUCH))
                                 DropdownMenuItem({ Text(stringResource(R.string.about)) }, { menu = false; onAbout() }, leadingIcon = { Icon(Icons.Filled.Info, null) }, modifier = Modifier.heightIn(min = TOUCH))
                             }
                         }

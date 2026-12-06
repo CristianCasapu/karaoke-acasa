@@ -139,7 +139,7 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
             onOpenPlayer = { vm.screen.value = Screen.Player }, onToggle = { vm.player.toggle() },
             onSort = { vm.setSort(it) },
             onCreateFolder = vm::createFolder, onMove = vm::move, onRename = vm::rename,
-            onSettings = { vm.screen.value = Screen.Settings }, onAbout = { vm.screen.value = Screen.About },
+            onSettings = { vm.openSettings(Screen.Library) }, onAbout = { vm.screen.value = Screen.About },
             onNegative = { vm.screen.value = Screen.Negative },
             onAddFolder = { choosingRoot = true },
             onDirChange = { vm.libraryDir.value = it },
@@ -153,6 +153,7 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
                 onBack = { vm.screen.value = Screen.Library },
                 onFontChange = { vm.setFont(it) }, onKaraokeChange = { vm.setKaraoke(it) },
                 onSearchAgain = { vm.loadLyrics(now.path, force = true) },
+                onSettings = { vm.openSettings(Screen.Player) },
                 manualGuess = { vm.lyricsGuess(now.path) },
                 onManualSearch = { a, t -> vm.loadLyrics(now.path, force = true, manual = ro.cristiancasapu.karaoke.lyrics.TitleGuess(a, t)) },
                 onEdit = {
@@ -174,7 +175,8 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
             saveError?.let { MessageDialog(it) { saveError = null } }
         }
         Screen.Settings -> SettingsScreen(
-            prefs, onBack = { vm.screen.value = Screen.Library },
+            prefs, onBack = { vm.screen.value = vm.settingsReturn },
+            onPlayMode = { vm.setPlayMode(it) },
             onSaveServer = { u, t -> vm.saveServer(u, t) }, onCheck = vm::checkConnection,
             onFont = { vm.setFont(it) }, onAddRoot = { choosingRoot = true; vm.screen.value = Screen.Library },
             onRemoveRoot = { vm.removeRoot(it) },

@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
@@ -73,7 +75,17 @@ sealed interface Library {
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val settings = Settings(app)
     val prefs: StateFlow<Prefs?> = settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val player = PlayerConnection(app)
+    val player = PlayerConnection(app).also { p ->
+        viewModelScope.launch { settings.prefs.map { it.playMode }.distinctUntilChanged().collect { p.setMode(it) } }
+    }
+
+    /** Where "Înapoi" from Setări goes: the screen the gear was tapped on. */
+    var settingsReturn: Screen = Screen.Library
+
+    fun openSettings(from: Screen) {
+        settingsReturn = from
+        screen.value = Screen.Settings
+    }
     private val http = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS).build()
 
@@ -407,6 +419,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setAutoUpdate(v: Boolean) = viewModelScope.launch { settings.setAutoUpdate(v) }
 
     fun setFont(v: Int) = viewModelScope.launch { settings.setFont(v) }
+    fun setPlayMode(m: ro.cristiancasapu.karaoke.player.PlayMode) = viewModelScope.launch { settings.setPlayMode(m) }
     fun setKaraoke(v: Boolean) = viewModelScope.launch { settings.setKaraoke(v) }
     fun setSort(v: Sort) = viewModelScope.launch { settings.setSort(v) }
     fun setRoot(v: File) = viewModelScope.launch { settings.addMusicRoot(v.path) }
