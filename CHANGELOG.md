@@ -4,6 +4,8 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+
+## [0.2.0] - 2026-12-06
 ### Adăugat
 - „Creează negativ”: din bibliotecă sau prin „Distribuie” din YouTube / YouTube Music, aplicația cere serverului piesa fără voce și o salvează în dosarul „Negative”, cu versurile alături, apoi o poți cânta imediat. Are nevoie de ringtone-api 0.4.0.
 
