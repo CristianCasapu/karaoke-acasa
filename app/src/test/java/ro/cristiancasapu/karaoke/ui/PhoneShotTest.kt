@@ -62,6 +62,106 @@ class PhoneShotTest {
     }
 
     @Test
+    @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun renderLibraryOnAPhoneSideways() {
+        val dir = File("/s/Music/Pop românesc")
+        fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
+        val list = listOf(
+            Entry.Folder(File(dir, "Negative"), 12, 0, 0),
+            song("Dacă ploaia s-ar opri", "Cargo", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
+            song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
+        )
+        rule.setContent {
+            KaraokeTheme(dark = false) {
+                LibraryScreen(
+                    root = File("/s/Music"), roots = listOf(File("/s/Music")), sort = Sort.AZ,
+                    entriesOf = { _, _, _ -> list },
+                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                    onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                    onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                    onSettings = {}, onAbout = {}, refreshKey = 0,
+                )
+            }
+        }
+        shot("library-phone-land.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h960dp-port-xhdpi")
+    fun renderLibraryOnASmallTabletUpright() {
+        val dir = File("/s/Music/Pop românesc")
+        fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
+        val list = listOf(
+            Entry.Folder(File(dir, "Negative"), 12, 0, 0),
+            song("Dacă ploaia s-ar opri", "Cargo", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
+            song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
+        )
+        rule.setContent {
+            KaraokeTheme(dark = false) {
+                LibraryScreen(
+                    root = File("/s/Music"), roots = listOf(File("/s/Music")), sort = Sort.AZ,
+                    entriesOf = { _, _, _ -> list },
+                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                    onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                    onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                    onSettings = {}, onAbout = {}, refreshKey = 0,
+                )
+            }
+        }
+        shot("library-tablet-port.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w673dp-h841dp-port-xhdpi")
+    fun renderLibraryOnAnUnfoldedFoldable() {
+        val dir = File("/s/Music/Pop românesc")
+        fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
+        val list = listOf(
+            Entry.Folder(File(dir, "Negative"), 12, 0, 0),
+            song("Dacă ploaia s-ar opri", "Cargo", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
+            song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
+        )
+        rule.setContent {
+            KaraokeTheme(dark = false) {
+                LibraryScreen(
+                    root = File("/s/Music"), roots = listOf(File("/s/Music")), sort = Sort.AZ,
+                    entriesOf = { _, _, _ -> list },
+                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                    onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                    onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                    onSettings = {}, onAbout = {}, refreshKey = 0,
+                )
+            }
+        }
+        shot("library-foldable.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun renderLibraryOnASmallPhone() {
+        val dir = File("/s/Music/Pop românesc")
+        fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
+        val list = listOf(
+            Entry.Folder(File(dir, "Negative"), 12, 0, 0),
+            song("Dacă ploaia s-ar opri", "Cargo", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
+            song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
+        )
+        rule.setContent {
+            KaraokeTheme(dark = false) {
+                LibraryScreen(
+                    root = File("/s/Music"), roots = listOf(File("/s/Music")), sort = Sort.AZ,
+                    entriesOf = { _, _, _ -> list },
+                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                    onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                    onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                    onSettings = {}, onAbout = {}, refreshKey = 0,
+                )
+            }
+        }
+        shot("library-small-phone.png")
+    }
+
+    @Test
     @Config(qualifiers = "w390dp-h844dp-port-xxhdpi")
     fun renderPlayerOnAPhoneHeldUpright() {
         val player = PlayerConnection(ApplicationProvider.getApplicationContext(), connect = false)

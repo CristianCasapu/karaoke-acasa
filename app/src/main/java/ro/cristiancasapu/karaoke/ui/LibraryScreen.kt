@@ -216,7 +216,9 @@ Box {
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-            val wide = maxWidth >= 720.dp
+            // The folder navigator needs both width and height: a phone held sideways is wide but too short for it.
+            val wide = maxWidth >= 720.dp && maxHeight >= 480.dp
+            val short = maxHeight < 480.dp
             Column(Modifier.fillMaxSize().padding(horizontal = if (wide) 24.dp else 16.dp)) {
                 // ---- phone: title with icons, then the search on its own line (design A, owner 2026-12-06) ----
                 if (!wide && !selecting) {
@@ -228,13 +230,22 @@ Box {
                             stringResource(R.string.library_title),
                             style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f),
+                            modifier = if (short) Modifier.padding(end = 12.dp) else Modifier.weight(1f),
                         )
+                        if (short) {
+                            SearchField(Modifier.weight(1f))
+                            Spacer(Modifier.width(8.dp))
+                            Button(onClick = onNegative, modifier = Modifier.heightIn(min = TOUCH)) {
+                                Icon(Icons.Filled.MicOff, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.create_negative), style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
                         SortButton(true)
                         IconButton(onClick = onSettings, modifier = Modifier.size(TOUCH)) { Icon(Icons.Filled.Settings, stringResource(R.string.settings), Modifier.size(30.dp)) }
                         MoreMenu()
                     }
-                    SearchField(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                    if (!short) SearchField(Modifier.fillMaxWidth().padding(vertical = 8.dp))
                 } else {
                 // ---- top bar: title, search, sort, "Creează negativ", menu ----
                 Row(
@@ -347,7 +358,7 @@ Box {
                         } else {
                             LazyColumn(
                                 Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = (if (nowPlaying.path != null) 112.dp else 16.dp) + (if (wide) 0.dp else 76.dp)),
+                                contentPadding = PaddingValues(bottom = (if (nowPlaying.path != null) 112.dp else 16.dp) + (if (wide || short) 0.dp else 76.dp)),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 items(entries, key = { e -> if (e is Entry.Folder) "d:" + e.dir.path else "s:" + (e as Entry.Song).track.file.path }) { e ->
@@ -374,7 +385,7 @@ Box {
                     }
                 }
             }
-            if (!wide && !selecting) {
+            if (!wide && !short && !selecting) {
                 ExtendedFloatingActionButton(
                     onClick = onNegative,
                     icon = { Icon(Icons.Filled.MicOff, null) },
