@@ -4,6 +4,8 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+
+## [0.7.2] - 2026-12-07
 ### Reparat
 - Ecranul „Nu am găsit muzică” nu mai blochează aplicația: are „Caută din nou”, „Alege dosarul” și „Setări”.
 - Piesele copiate de curând pe tabletă apar imediat: la „Caută din nou” și la alegerea unui dosar, aplicația cere Android să le citească, chiar dacă Android încă nu terminase.
