@@ -1,5 +1,7 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -137,9 +139,9 @@ fun PlayerMenu(
                         Icons.Filled.Remove, stringResource(R.string.transpose_lower),
                         { set(transpose - 1) }, enabled = transpose > ro.cristiancasapu.karaoke.settings.Transpose.MIN,
                     )
-                    Text(
+                    SteadyLabel(
                         stringResource(R.string.transpose_label, transposeLabel(transpose)),
-                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 8.dp),
+                        stringResource(R.string.transpose_label, transposeLabel(0)), Modifier.padding(horizontal = 8.dp),
                     )
                     TouchIconButton(
                         Icons.Filled.Add, stringResource(R.string.transpose_higher),
@@ -195,5 +197,17 @@ fun transposeLabel(n: Int): String = when {
     n == 0 -> stringResource(R.string.transpose_original)
     n > 0 -> "+$n"
     else -> "\u2212${-n}"
+}
+
+/**
+ * [text] as wide as [widest] (drawn unseen under it), so the buttons beside it stay under the finger when the
+ * step changes (emulator 2026-12-07).
+ */
+@Composable
+fun SteadyLabel(text: String, widest: String, modifier: Modifier = Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Text(widest, style = MaterialTheme.typography.titleMedium, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
+        Text(text, style = MaterialTheme.typography.titleMedium)
+    }
 }
 

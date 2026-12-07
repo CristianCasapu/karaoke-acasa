@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -84,4 +86,26 @@ class TransposeUiTest {
         rule.onNodeWithContentDescription("Tonul general mai jos").performClick()
         assertEquals(-1, set)
     }
+
+    /** Emulator 2026-12-07: "+" moved when "Original" became "−2"; it must stay under the finger. */
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun plusStaysInPlace() {
+        var now by androidx.compose.runtime.mutableStateOf(0)
+        rule.setContent {
+            KaraokeTheme {
+                PlayerMenu(
+                    fontSp = 32, onFontChange = {}, karaoke = false, synced = false, onKaraokeChange = {},
+                    lyricsActions = LyricsActions(), onSettings = {}, onStop = {},
+                    transpose = now, onTranspose = { now = it },
+                )
+            }
+        }
+        rule.onNodeWithContentDescription("Meniu").performClick()
+        val before = rule.onNodeWithContentDescription("Mai sus").fetchSemanticsNode().positionInRoot
+        rule.onNodeWithContentDescription("Mai jos").performClick()
+        rule.onNodeWithContentDescription("Mai jos").performClick()
+        rule.onNodeWithText("Ton: −2").assertExists()
+        assertEquals(before, rule.onNodeWithContentDescription("Mai sus").fetchSemanticsNode().positionInRoot)
+    }
 }
+

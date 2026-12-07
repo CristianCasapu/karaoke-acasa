@@ -186,9 +186,9 @@ fun SettingsScreen(
                     Icons.Filled.Remove, stringResource(R.string.transpose_general_lower),
                     { onTransposeGeneral(g - 1) }, enabled = g > ro.cristiancasapu.karaoke.settings.Transpose.MIN,
                 )
-                Text(
+                SteadyLabel(
                     stringResource(R.string.transpose_general, transposeLabel(g)),
-                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 12.dp),
+                    stringResource(R.string.transpose_general, transposeLabel(0)), Modifier.padding(horizontal = 12.dp),
                 )
                 TouchIconButton(
                     Icons.Filled.Add, stringResource(R.string.transpose_general_higher),
