@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -44,4 +45,23 @@ class FolderPickerTest {
         rule.onNodeWithText("Pop").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("În acest dosar: 7 piese").fetchSemanticsNodes().isNotEmpty() }
     }
+
+    /** Plan #44/#45 Task 4: "Dosar nou" in the picker creates the folder where the picker is and picks it. */
+    @Test
+    fun aNewFolderFromThePickerReceivesTheSongs() {
+        val root = tmp.newFolder("Muzică")
+        var picked: File? = null
+        rule.setContent {
+            KaraokeTheme {
+                FolderPicker(root, 2, onDismiss = {}, onPick = { picked = it }, confirmText = false,
+                    onCreateFolder = { parent, name -> File(parent, name).mkdirs(); null })
+            }
+        }
+        rule.onNodeWithText("Dosar nou").performClick()
+        rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Nou")
+        rule.onNodeWithText("Bine").performClick()
+        rule.waitForIdle()
+        org.junit.Assert.assertEquals(File(root, "Nou"), picked)
+    }
 }
+

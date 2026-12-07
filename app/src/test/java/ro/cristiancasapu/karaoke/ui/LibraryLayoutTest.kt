@@ -49,6 +49,8 @@ class LibraryLayoutTest {
 
     private var stopped = false
     private var filterSet: KindFilter? = null
+    private var deleted: List<Track>? = null
+    private var findAll: List<Track>? = null
 
     private fun library(
         now: NowPlaying = playing,
@@ -67,6 +69,7 @@ class LibraryLayoutTest {
                     onSettings = {}, onAbout = {}, refreshKey = 0,
                     filter = filter, onFilter = { filterSet = it },
                     onOrganize = {}, onStop = { stopped = true },
+                    onDelete = { deleted = it }, onFindAll = { findAll = it },
                 )
             }
         }
@@ -231,13 +234,42 @@ class LibraryLayoutTest {
         library(step = UiStep.LARGE)
         rule.onNodeWithText("Melodia numărul 2").performTouchInput { longClick() }
         val width = rule.onRoot().fetchSemanticsNode().size.width
-        (listOf("Mută în…", "Stele…", "Marchează ca negativ", "Redenumește").map { rule.onNodeWithText(it) } + rule.onNodeWithContentDescription("Renunță")).forEach { n ->
+        (listOf("Selectează tot", "Mută în…", "Stele…", "Marchează ca negativ", "Redenumește", "Șterge…", "Caută informații și versuri").map { rule.onNodeWithText(it) } + rule.onNodeWithContentDescription("Renunță")).forEach { n ->
             // Unclipped: boundsInRoot is cut at the parent's edge and would hide a button pushed off screen.
             val node = n.fetchSemanticsNode()
             val left = node.positionInRoot.x
             assertTrue("$left + ${node.size.width} în afara lățimii $width", left >= 0f && left + node.size.width <= width)
         }
         rule.assertAllClickablesAtLeast()
+    }
+
+    /** Plan #44/#45 Task 4: every song listed is selected at once. */
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun selectAllPicksEverySongShown() {
+        library()
+        rule.onNodeWithText("Melodia numărul 2").performTouchInput { longClick() }
+        rule.onNodeWithText("Selectează tot").performClick()
+        rule.onNodeWithText("12 piese selectate").assertExists()
+    }
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun deleteAsksFirst() {
+        library()
+        rule.onNodeWithText("Melodia numărul 2").performTouchInput { longClick() }
+        rule.onNodeWithText("Melodia numărul 3").performClick()
+        rule.onNodeWithText("Șterge…").performClick()
+        assertEquals(null, deleted)
+        rule.onNodeWithText("Mută în coș").performClick()
+        assertEquals(listOf("Melodia numărul 2", "Melodia numărul 3"), deleted!!.map { it.label }.sorted())
+    }
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun findAllSendsTheSelection() {
+        library()
+        rule.onNodeWithText("Melodia numărul 2").performTouchInput { longClick() }
+        rule.onNodeWithText("Caută informații și versuri").performClick()
+        assertEquals(listOf("Melodia numărul 2"), findAll!!.map { it.label })
+        rule.onNodeWithText("o piesă selectată").assertDoesNotExist()
     }
 
     @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")

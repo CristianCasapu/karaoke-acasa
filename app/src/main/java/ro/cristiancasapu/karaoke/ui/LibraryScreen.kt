@@ -324,6 +324,9 @@ fun LibraryScreen(
                     ) {
                         TouchIconButton(Icons.Filled.Clear, stringResource(R.string.cancel), { selected = emptySet() })
                         Text(pluralStringResource(R.plurals.selected, selected.size, selected.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp))
+                        if (selected.size < songs.size) {
+                            FilledTonalButton(onClick = { selected = songs.toSet() }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.select_all), fontSize = ui.label) }
+                        }
                         FilledTonalButton(onClick = { moving = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.move_to), fontSize = ui.label) }
                         FilledTonalButton(onClick = { rating = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.stars_menu), fontSize = ui.label) }
                         val allNeg = selected.all { Kinds.of(it, marks) == Kind.NEGATIVE }
@@ -334,6 +337,8 @@ fun LibraryScreen(
                         if (selected.size == 1) {
                             FilledTonalButton(onClick = { renaming = selected.first() }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.rename), fontSize = ui.label) }
                         }
+                        FilledTonalButton(onClick = { deleting = true }, enabled = selected.none { it.file.path == nowPlaying.path }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.delete_menu), fontSize = ui.label) }
+                        FilledTonalButton(onClick = { onFindAll(selected.toList()); selected = emptySet() }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.find_all), fontSize = ui.label) }
                     }
                 } else {
                 // ---- one row on top: where you are, then search, show/sort, menu (spec 5.2) ----
@@ -489,7 +494,7 @@ fun LibraryScreen(
             val parent = if (d in roots) root else d.parentFile
             parent?.let { p -> entriesOf(p, sort, "").filterIsInstance<Entry.Folder>().firstOrNull { it.dir == d }?.trackCount }
         }
-        FolderPicker(root, chosen.size, roots = roots, countOf = countOf, onDismiss = { moving = false; single = null }, onPick = { dest ->
+        FolderPicker(root, chosen.size, roots = roots, countOf = countOf, onCreateFolder = onCreateFolder, onDismiss = { moving = false; single = null }, onPick = { dest ->
             moving = false
             message = onMove(chosen, dest)
             selected = emptySet()
@@ -745,8 +750,11 @@ fun FolderPicker(
     pickLabel: Int = R.string.root_use,
     /** The library's own count for a folder (its subfolders included); null: counted on disk (folders not in it). */
     countOf: (File) -> Int? = { null },
+    /** #45: when given, "Dosar nou" creates a folder where the picker is and picks it (null: done, else the error). */
+    onCreateFolder: ((File, String) -> String?)? = null,
 ) {
     var at by remember { mutableStateOf(root) }
+    var naming by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     val subdirs = remember(at) {
         if (at == Roots.HOME) roots else at.listFiles { f -> f.isDirectory && !f.isHidden }.orEmpty().sortedBy { it.name.lowercase() }
@@ -773,6 +781,13 @@ fun FolderPicker(
                     item {
                         OutlinedButton(onClick = { at = if (roots.isNotEmpty()) Roots.up(at, roots) else at.parentFile ?: root }, modifier = Modifier.fillMaxWidth().heightIn(min = TOUCH)) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.up))
+                        }
+                    }
+                }
+                if (onCreateFolder != null && at != Roots.HOME) {
+                    item {
+                        OutlinedButton(onClick = { naming = true }, modifier = Modifier.fillMaxWidth().heightIn(min = TOUCH)) {
+                            Icon(Icons.Filled.CreateNewFolder, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.new_folder))
                         }
                     }
                 }
@@ -803,6 +818,16 @@ fun FolderPicker(
         confirmButton = { TextButton(enabled = at != Roots.HOME, onClick = { if (confirmText) confirm = true else onPick(at) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(if (confirmText) R.string.move_here else pickLabel)) } },
         dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.cancel)) } },
     )
+    if (naming && onCreateFolder != null) {
+        NameDialog(stringResource(R.string.new_folder), stringResource(R.string.folder_name), "", { naming = false }) { name ->
+            onCreateFolder(at, name.trim()).also { err ->
+                if (err == null) {
+                    at = File(at, name.trim())
+                    if (confirmText) confirm = true else onPick(at)
+                }
+            }
+        }
+    }
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
