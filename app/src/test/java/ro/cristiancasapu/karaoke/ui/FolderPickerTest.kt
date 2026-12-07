@@ -1,0 +1,33 @@
+package ro.cristiancasapu.karaoke.ui
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import ro.cristiancasapu.karaoke.ui.theme.KaraokeTheme
+import java.io.File
+
+/** Plan reparații D3: a folder with music never looks empty in the picker: each shows how many songs it holds. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "ro")
+class FolderPickerTest {
+    @get:Rule val rule = createComposeRule()
+    @get:Rule val tmp = TemporaryFolder()
+
+    @Test
+    fun foldersShowTheirSongs() {
+        val root = tmp.newFolder("Muzică")
+        val pop = File(root, "Pop").apply { mkdirs() }
+        (1..3).forEach { File(pop, "Melodia $it.mp3").writeText("a") }
+        File(pop, "Melodia 1.lrc").writeText("[00:01]a")
+        rule.setContent { KaraokeTheme { FolderPicker(root, 0, onDismiss = {}, onPick = {}, confirmText = false) } }
+        rule.onNodeWithText("3 piese").assertExists()
+        rule.onNodeWithText("Pop").performClick()
+        rule.onNodeWithText("În acest dosar: 3 piese").assertExists()
+    }
+}

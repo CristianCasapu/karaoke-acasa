@@ -46,7 +46,7 @@ class CleanupWorkerTest {
     private fun deps(): CleanupDeps {
         val journal = CleanupJournal(dir)
         val planner = CleanupPlanner(
-            { a, t, _ -> if (a == "Holograf" && t == "Ochii tai") MetaResult.Found(ApiMeta("Ochii tăi", "Holograf", "Album", 1996, null, "itunes")) else MetaResult.NotFound },
+            { a, t, _ -> if (a == "Orizont" && t == "Norii tai") MetaResult.Found(ApiMeta("Norii tăi", "Orizont", "Album", 1996, null, "itunes")) else MetaResult.NotFound },
             { names -> BatchResult.Unavailable },
             { null },
         )
@@ -99,12 +99,12 @@ class CleanupWorkerTest {
 
     @Test
     fun workerRunsPlannerThenRunner() = runTest {
-        val f = song("Holograf - Ochii tai.mp3")
-        val id = Cleanup.queue(ctx, manual = true, listOf(Track(f, "Ochii tai", null, 200_000, 0)))
+        val f = song("Orizont - Norii tai.mp3")
+        val id = Cleanup.queue(ctx, manual = true, listOf(Track(f, "Norii tai", null, 200_000, 0)))
         val worker = TestListenableWorkerBuilder<CleanupWorker>(ctx).setInputData(Cleanup.input(id, manual = true)).build()
         val result = worker.doWork()
         assertTrue(result is ListenableWorker.Result.Success)
-        assertTrue(File(music, "Holograf - Ochii tăi - melodie.mp3").isFile)
+        assertTrue(File(music, "Orizont - Norii tăi - melodie.mp3").isFile)
         assertEquals(1, result.outputData.getInt("renamed", -1))
         assertEquals(1, Cleanup.report(ctx, id)!!.renamed)
         assertFalse(Cleanup.queueFile(ctx, id).exists())
@@ -172,8 +172,8 @@ class CleanupWorkerTest {
     fun workerWritesTheAppLogWithoutTheScreen() = runTest {
         ro.cristiancasapu.karaoke.log.AppLog.reset()
         File(ctx.filesDir, "log/events.jsonl").delete()
-        val f = song("Holograf - Ochii tai.mp3")
-        val id = Cleanup.queue(ctx, manual = true, listOf(Track(f, "Ochii tai", null, 200_000, 0)))
+        val f = song("Orizont - Norii tai.mp3")
+        val id = Cleanup.queue(ctx, manual = true, listOf(Track(f, "Norii tai", null, 200_000, 0)))
         TestListenableWorkerBuilder<CleanupWorker>(ctx).setInputData(Cleanup.input(id, manual = true)).build().doWork()
         val log = File(ctx.filesDir, "log/events.jsonl")
         assertTrue(log.isFile && log.readText().contains("\"cat\":\"cleanup\""))

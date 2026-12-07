@@ -14,41 +14,41 @@ class IdentityTest {
     @Test
     fun ownerAndProviderBeatTags() {
         val t = track("x", "Tag Artist", tagged = true)
-        val owner = SongIdentity.resolve(t, SongInfo(title = "Ploaia", artist = "Cargo", origin = Origin.OWNER), "Tag Artist", "Tag Title")!!
-        assertEquals(Identity("Cargo", "Ploaia", Source.APP), owner)
-        val provider = SongIdentity.resolve(t, SongInfo(title = "Ploaia", artist = "Cargo", origin = Origin.PROVIDER), "Tag Artist", "Tag Title")!!
+        val owner = SongIdentity.resolve(t, SongInfo(title = "Zefirul", artist = "Lumenar", origin = Origin.OWNER), "Tag Artist", "Tag Title")!!
+        assertEquals(Identity("Lumenar", "Zefirul", Source.APP), owner)
+        val provider = SongIdentity.resolve(t, SongInfo(title = "Zefirul", artist = "Lumenar", origin = Origin.PROVIDER), "Tag Artist", "Tag Title")!!
         assertEquals(Source.APP, provider.source)
     }
 
     @Test
     fun aiReadingDoesNotBeatTags() {
-        val t = track("x", "Holograf", tagged = true)
-        val id = SongIdentity.resolve(t, SongInfo(title = "Alt", artist = "Altul", origin = Origin.AI), "Holograf", "Ochii tăi")!!
-        assertEquals(Identity("Holograf", "Ochii tăi", Source.TAGS), id)
+        val t = track("x", "Orizont", tagged = true)
+        val id = SongIdentity.resolve(t, SongInfo(title = "Alt", artist = "Altul", origin = Origin.AI), "Orizont", "Norii tăi")!!
+        assertEquals(Identity("Orizont", "Norii tăi", Source.TAGS), id)
     }
 
     @Test
     fun channelArtistIsDropped() {
-        assertNull(TagClean.artist("CargoVEVO"))
+        assertNull(TagClean.artist("LumenarVEVO"))
         assertNull(TagClean.artist("Nasul TV"))
-        assertEquals("Cargo", TagClean.artist("Cargo"))
-        assertEquals("Cargo" to "Ploaia", TagClean.title("Cargo - Ploaia (Official Video)"))
-        val id = SongIdentity.resolve(track("y"), null, "CargoVEVO", "Cargo - Ploaia (Official Video)")!!
-        assertEquals(Identity("Cargo", "Ploaia", Source.TAGS), id)
+        assertEquals("Lumenar", TagClean.artist("Lumenar"))
+        assertEquals("Lumenar" to "Zefirul", TagClean.title("Lumenar - Zefirul (Official Video)"))
+        val id = SongIdentity.resolve(track("y"), null, "LumenarVEVO", "Lumenar - Zefirul (Official Video)")!!
+        assertEquals(Identity("Lumenar", "Zefirul", Source.TAGS), id)
     }
 
     @Test
     fun strictTargetNameIsRead() {
-        val id = SongIdentity.resolve(track("Cargo - Ploaia - negativ"), null, null, null)!!
-        assertEquals(Identity("Cargo", "Ploaia", Source.FILE_NAME), id)
-        assertEquals(Identity("Holograf", "Ochii tăi", Source.FILE_NAME),
-            SongIdentity.resolve(track("Holograf - Ochii tăi - melodie"), null, null, null))
+        val id = SongIdentity.resolve(track("Lumenar - Zefirul - negativ"), null, null, null)!!
+        assertEquals(Identity("Lumenar", "Zefirul", Source.FILE_NAME), id)
+        assertEquals(Identity("Orizont", "Norii tăi", Source.FILE_NAME),
+            SongIdentity.resolve(track("Orizont - Norii tăi - melodie"), null, null, null))
     }
 
     @Test
     fun rulesComeLast() {
-        val id = SongIdentity.resolve(track("07 Cargo - Ploaia (Backing Track) (MDX v2 Voc FT)"), null, null, null)!!
-        assertEquals(Identity("Cargo", "Ploaia", Source.RULES), id)
+        val id = SongIdentity.resolve(track("07 Lumenar - Zefirul (Backing Track) (MDX v2 Voc FT)"), null, null, null)!!
+        assertEquals(Identity("Lumenar", "Zefirul", Source.RULES), id)
         assertNull(SongIdentity.resolve(track("Hora ca la Craiova Constantin Enache"), null, null, null))
     }
 }

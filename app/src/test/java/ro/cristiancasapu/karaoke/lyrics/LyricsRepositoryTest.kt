@@ -22,8 +22,8 @@ class LyricsRepositoryTest {
         }
     }
 
-    private fun song(name: String = "Holograf - Acasă.mp3") = File(tmp.root, name).apply { writeText("audio") }
-    private val guess = TitleGuess("Holograf", "Acasă")
+    private fun song(name: String = "Orizont - Acasă.mp3") = File(tmp.root, name).apply { writeText("audio") }
+    private val guess = TitleGuess("Orizont", "Acasă")
     private val synced = ApiLyrics("lrclib", true, listOf(ApiLine(1.0, 2.0, "Unu"), ApiLine(2.5, 4.0, "Doi")), "Unu\nDoi")
     private val plain = ApiLyrics("versuri_ro", false, emptyList(), "Unu\nDoi\n\nTrei", "u", diacritics_restored = true)
 

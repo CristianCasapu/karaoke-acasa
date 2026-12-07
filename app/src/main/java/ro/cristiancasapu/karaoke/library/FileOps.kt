@@ -84,7 +84,6 @@ object FileOps {
         if (target.exists()) return FileOpResult.Exists
         return try {
             relocate(audio, target)
-            if (audio.exists() && target.length() == audio.length()) audio.delete()
             FileOpResult.Ok(target)
         } catch (e: IOException) {
             FileOpResult.Failed(e.message ?: "eroare la redenumire")
@@ -104,11 +103,46 @@ object FileOps {
         } catch (e: IOException) {
             // another volume: copy, verify, then remove the source
         }
-        from.copyTo(to, overwrite = false)
-        if (to.length() != from.length()) {
+        copyThenRemove(from, to) { a, b -> a.copyTo(b, overwrite = false) }
+    }
+
+    /**
+     * Another volume: the source goes only when the copy is identical byte for byte (plan reparații C1); otherwise
+     * the copy is removed and the source stays. Runs on the caller's (IO) thread, never the UI one.
+     */
+    internal fun copyThenRemove(from: File, to: File, copy: (File, File) -> Unit) {
+        copy(from, to)
+        if (!sameBytes(from, to)) {
             to.delete()
-            throw IOException("copie incompletă: ${from.name}")
+            throw IOException("copie diferită: ${from.name}")
         }
         from.delete()
+    }
+
+    /** Fills [buf] as far as the stream goes (InputStream.readNBytes needs API 33; the app starts at 26). */
+    internal fun readFull(s: java.io.InputStream, buf: ByteArray): Int {
+        var n = 0
+        while (n < buf.size) {
+            val r = s.read(buf, n, buf.size - n)
+            if (r < 0) break
+            n += r
+        }
+        return n
+    }
+
+    private fun sameBytes(a: File, b: File): Boolean {
+        if (!b.isFile || a.length() != b.length()) return false
+        a.inputStream().buffered(1 shl 16).use { x ->
+            b.inputStream().buffered(1 shl 16).use { y ->
+                val p = ByteArray(1 shl 16); val q = ByteArray(1 shl 16)
+                while (true) {
+                    val n = readFull(x, p)
+                    val m = readFull(y, q)
+                    if (n != m) return false
+                    if (n == 0) return true
+                    for (i in 0 until n) if (p[i] != q[i]) return false
+                }
+            }
+        }
     }
 }

@@ -32,7 +32,7 @@ class SongNameTest {
         ok("Florin Zarnea-Un an vine altul pleaca (Backing Track)", "Florin Zarnea", "Un an vine altul pleaca")
         ok("Oana Bercea-Hai cu mama,hai la hora(personal archive) (Acompaniament)", "Oana Bercea", "Hai cu mama,hai la hora")
         ok("Constantin Enache   Dor strain de unde vii (Backing Track)", "Constantin Enache", "Dor strain de unde vii")
-        ok("Solomon Maxim- Mă bate ploaia mai frate (Backing Track)", "Solomon Maxim", "Mă bate ploaia mai frate")
+        ok("Solomon Maxim- Mă bate zefirul mai frate (Backing Track)", "Solomon Maxim", "Mă bate zefirul mai frate")
         ok("Septimiu Olaru -Jos la vale la Sebes( Paltinis Sibiu) (Backing Track)", "Septimiu Olaru", "Jos la vale la Sebes")
         ok("Viorica Dragan  -   De- ar fi iubire-  n lume  -   Dorna TV ,Rucar TV (Backing Track)", "Viorica Dragan", "De- ar fi iubire- n lume")
         ok("@SanduFilimon - Pentru bani omul munceste  Cover  Live 2025 (Backing Track)", "Sandu Filimon", "Pentru bani omul munceste")

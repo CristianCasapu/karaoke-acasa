@@ -43,13 +43,13 @@ class CleanupRunnerTest {
     fun renamesWithCompanionsAndWritesTags() = runTest {
         val f = song("track 01.mp3")
         File(music, "track 01.lrc").writeText("[00:01.00]vers")
-        val r = runner.run("b1", listOf(item(f, "Cargo", "Ploaia", meta = ApiMeta("Ploaia", "Cargo", "Album", 1995, null, "itunes"))), manual = true) { _, _, _ -> }
-        val to = File(music, "Cargo - Ploaia - melodie.mp3")
+        val r = runner.run("b1", listOf(item(f, "Lumenar", "Zefirul", meta = ApiMeta("Zefirul", "Lumenar", "Album", 1995, null, "itunes"))), manual = true) { _, _, _ -> }
+        val to = File(music, "Lumenar - Zefirul - melodie.mp3")
         assertTrue(to.isFile && !f.exists())
-        assertTrue(File(music, "Cargo - Ploaia - melodie.lrc").isFile)
+        assertTrue(File(music, "Lumenar - Zefirul - melodie.lrc").isFile)
         assertEquals(to, moves[f])
         val t = TagFile.read(to)!!
-        assertEquals(listOf("Cargo", "Ploaia", "Album", 1995), listOf(t.artist, t.title, t.album, t.year))
+        assertEquals(listOf("Lumenar", "Zefirul", "Album", 1995), listOf(t.artist, t.title, t.album, t.year))
         assertEquals("Album", store.get(to.path)!!.album)
         assertEquals(1, r.renamed)
         assertTrue(scanned.containsAll(listOf(f.path, to.path)))
@@ -59,15 +59,15 @@ class CleanupRunnerTest {
     fun sameTargetInOneBatchGetsSuffix() = runTest {
         val a = song("a.mp3")
         val b = song("b.mp3")
-        runner.run("b2", listOf(item(a, "Cargo", "Ploaia"), item(b, "Cargo", "Ploaia")), manual = true) { _, _, _ -> }
-        assertTrue(File(music, "Cargo - Ploaia - melodie.mp3").isFile)
-        assertTrue(File(music, "Cargo - Ploaia - melodie (2).mp3").isFile)
+        runner.run("b2", listOf(item(a, "Lumenar", "Zefirul"), item(b, "Lumenar", "Zefirul")), manual = true) { _, _, _ -> }
+        assertTrue(File(music, "Lumenar - Zefirul - melodie.mp3").isFile)
+        assertTrue(File(music, "Lumenar - Zefirul - melodie (2).mp3").isFile)
     }
 
     @Test
     fun missingFileIsSkippedNotFatal() = runTest {
         val b = song("b.mp3")
-        val r = runner.run("b3", listOf(item(File(music, "lipsa.mp3"), "X", "Y"), item(b, "Cargo", "Ploaia")), manual = true) { _, _, _ -> }
+        val r = runner.run("b3", listOf(item(File(music, "lipsa.mp3"), "X", "Y"), item(b, "Lumenar", "Zefirul")), manual = true) { _, _, _ -> }
         assertEquals(1, r.renamed)
         assertEquals(1, r.unchanged)
     }
@@ -75,8 +75,8 @@ class CleanupRunnerTest {
     @Test
     fun tagFailureStillRenames() = runTest {
         val f = File(music, "stricat.mp3").apply { writeText("nu e audio") }
-        val r = runner.run("b4", listOf(item(f, "Cargo", "Ploaia")), manual = true) { _, _, _ -> }
-        assertTrue(File(music, "Cargo - Ploaia - melodie.mp3").isFile)
+        val r = runner.run("b4", listOf(item(f, "Lumenar", "Zefirul")), manual = true) { _, _, _ -> }
+        assertTrue(File(music, "Lumenar - Zefirul - melodie.mp3").isFile)
         assertEquals(1, r.tagFailures)
         assertEquals(1, r.renamed)
     }
@@ -96,15 +96,15 @@ class CleanupRunnerTest {
     fun undoRestoresNamesAndTags() = runTest {
         val f = song("vechi.mp3")
         TagFile.write(f, Tags("Vechi", "Titlu vechi", null, null, null), setOf(Field.ARTIST, Field.TITLE))
-        runner.run("b6", listOf(item(f, "Cargo", "Ploaia", meta = ApiMeta("Ploaia", "Cargo", "Album", 1995, null, "itunes"))), manual = true) { _, _, _ -> }
+        runner.run("b6", listOf(item(f, "Lumenar", "Zefirul", meta = ApiMeta("Zefirul", "Lumenar", "Album", 1995, null, "itunes"))), manual = true) { _, _, _ -> }
         assertFalse(f.exists())
         moves.clear()
         assertEquals(1, journal.undo("b6", store) { m -> moves += m }.restored)
         assertTrue(f.isFile)
-        assertFalse(File(music, "Cargo - Ploaia - melodie.mp3").exists())
+        assertFalse(File(music, "Lumenar - Zefirul - melodie.mp3").exists())
         val t = TagFile.read(f)!!
         assertEquals(listOf("Vechi", "Titlu vechi", null, null), listOf(t.artist, t.title, t.album, t.year))
-        assertEquals(f, moves[File(music, "Cargo - Ploaia - melodie.mp3")])
+        assertEquals(f, moves[File(music, "Lumenar - Zefirul - melodie.mp3")])
         assertTrue(journal.list().none { it.id == "b6" })
     }
 
@@ -114,7 +114,7 @@ class CleanupRunnerTest {
         val f = song("vechi.mp3"); val g = song("altul.mp3")
         TagFile.write(f, Tags("Vechi", "Titlu vechi", null, null, null), setOf(Field.ARTIST, Field.TITLE))
         runner.run("b7", listOf(
-            item(f, "Cargo", "Ploaia", meta = ApiMeta("Ploaia", "Cargo", "Album", 1995, null, "itunes")),
+            item(f, "Lumenar", "Zefirul", meta = ApiMeta("Zefirul", "Lumenar", "Album", 1995, null, "itunes")),
             item(g, "Artist", "Titlu"),
         ), manual = true) { _, _, _ -> }
         val u = journal.undo("b7", store) {}
@@ -149,7 +149,7 @@ class CleanupRunnerTest {
     @Test
     fun killBetweenRenameAndJournalIsStillUndoable() = runTest {
         val f = song("vechi.mp3")
-        val target = File(music, "Cargo - Ploaia - melodie.mp3")
+        val target = File(music, "Lumenar - Zefirul - melodie.mp3")
         journal.begin("r3", manual = true)
         journal.record("r3", JournalStep(0, f.path, target.path, JournalStep.PLANNED))
         f.renameTo(target) // the process died right after the rename
@@ -160,11 +160,11 @@ class CleanupRunnerTest {
     @Test
     fun resumeAfterAKillFinishesTheRenamedFile() = runTest {
         val f = song("vechi.mp3")
-        val target = File(music, "Cargo - Ploaia - melodie.mp3")
+        val target = File(music, "Lumenar - Zefirul - melodie.mp3")
         journal.begin("r4", manual = true)
         journal.record("r4", JournalStep(0, f.path, target.path, JournalStep.PLANNED))
         f.renameTo(target)
-        val r = runner.run("r4", listOf(item(f, "Cargo", "Ploaia", meta = ApiMeta("Ploaia", "Cargo", "Album", 1995, null, "itunes"))), manual = true) { _, _, _ -> }
+        val r = runner.run("r4", listOf(item(f, "Lumenar", "Zefirul", meta = ApiMeta("Zefirul", "Lumenar", "Album", 1995, null, "itunes"))), manual = true) { _, _, _ -> }
         assertEquals(1, r.renamed)
         assertNull(r.lines.single().error)
         assertEquals("Album", TagFile.read(target)!!.album)
@@ -174,16 +174,16 @@ class CleanupRunnerTest {
     @Test
     fun undoForgetsTheMetadataTheCleanupWrote() = runTest {
         val f = song("vechi.mp3")
-        runner.run("r5", listOf(item(f, "Cargo", "Ploaia", meta = ApiMeta("Ploaia", "Cargo", "Album", 1995, null, "itunes"))), manual = true) { _, _, _ -> }
+        runner.run("r5", listOf(item(f, "Lumenar", "Zefirul", meta = ApiMeta("Zefirul", "Lumenar", "Album", 1995, null, "itunes"))), manual = true) { _, _, _ -> }
         journal.undo("r5", store) {}
         assertNull(store.get(f.path))
-        assertNull(store.get(File(music, "Cargo - Ploaia - melodie.mp3").path))
+        assertNull(store.get(File(music, "Lumenar - Zefirul - melodie.mp3").path))
     }
 
     @Test
     fun undoKeepsWhatItCouldNotRestore() = runTest {
         val f = song("vechi.mp3")
-        runner.run("r6", listOf(item(f, "Cargo", "Ploaia")), manual = true) { _, _, _ -> }
+        runner.run("r6", listOf(item(f, "Lumenar", "Zefirul")), manual = true) { _, _, _ -> }
         song("vechi.mp3") // a new file took the old name: the renamed one cannot go back
         val u = journal.undo("r6", store) {}
         assertEquals(0, u.restored)
@@ -195,10 +195,10 @@ class CleanupRunnerTest {
     fun secondCleanupLeavesSuffixedDuplicatesAlone() = runTest {
         val a = song("a.mp3")
         val b = song("b.mp3")
-        runner.run("r7", listOf(item(a, "Cargo", "Ploaia"), item(b, "Cargo", "Ploaia")), manual = true) { _, _, _ -> }
-        val one = File(music, "Cargo - Ploaia - melodie.mp3")
-        val two = File(music, "Cargo - Ploaia - melodie (2).mp3")
-        val r = runner.run("r8", listOf(item(one, "Cargo", "Ploaia"), item(two, "Cargo", "Ploaia")), manual = true) { _, _, _ -> }
+        runner.run("r7", listOf(item(a, "Lumenar", "Zefirul"), item(b, "Lumenar", "Zefirul")), manual = true) { _, _, _ -> }
+        val one = File(music, "Lumenar - Zefirul - melodie.mp3")
+        val two = File(music, "Lumenar - Zefirul - melodie (2).mp3")
+        val r = runner.run("r8", listOf(item(one, "Lumenar", "Zefirul"), item(two, "Lumenar", "Zefirul")), manual = true) { _, _, _ -> }
         assertTrue(one.isFile && two.isFile)
         assertEquals(0, r.renamed)
     }
@@ -210,8 +210,8 @@ class CleanupRunnerTest {
         var first = true
         val r = CleanupRunner(journal, store, { _, _ -> false }, {}, {
             if (first) { first = false; throw NoClassDefFoundError("java/awt/Image") }
-        }).run("r9", listOf(item(a, "Cargo", "Ploaia"), item(b, "Holograf", "Ochii tai")), manual = true) { _, _, _ -> }
-        assertTrue(File(music, "Holograf - Ochii tai - melodie.mp3").isFile)
+        }).run("r9", listOf(item(a, "Lumenar", "Zefirul"), item(b, "Orizont", "Norii tai")), manual = true) { _, _, _ -> }
+        assertTrue(File(music, "Orizont - Norii tai - melodie.mp3").isFile)
         assertEquals(1, r.lines.count { it.error != null })
         assertNull(journal.pending())
     }
@@ -220,10 +220,10 @@ class CleanupRunnerTest {
     fun unconfirmedIdentityOnlyFillsEmptyTags() = runTest {
         val f = song("vechi.mp3")
         TagFile.write(f, Tags("Vechi", null, null, null, null), setOf(Field.ARTIST))
-        runner.run("r10", listOf(item(f, "Cargo", "Ploaia")), manual = true) { _, _, _ -> }
-        val t = TagFile.read(File(music, "Cargo - Ploaia - melodie.mp3"))!!
+        runner.run("r10", listOf(item(f, "Lumenar", "Zefirul")), manual = true) { _, _, _ -> }
+        val t = TagFile.read(File(music, "Lumenar - Zefirul - melodie.mp3"))!!
         assertEquals("Vechi", t.artist)
-        assertEquals("Ploaia", t.title)
+        assertEquals("Zefirul", t.title)
     }
 
     @Test

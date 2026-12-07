@@ -41,23 +41,23 @@ class CleanupPlannerTest {
 
     @Test
     fun cleanTagsSkipAi() = runTest {
-        tagMap["track01.mp3"] = Tags("Holograf", "Ochii tăi", null, null, null)
+        tagMap["track01.mp3"] = Tags("Orizont", "Norii tăi", null, null, null)
         val item = plan("track01.mp3").single()
-        assertEquals(Identity("Holograf", "Ochii tăi", Source.TAGS), item.identity)
+        assertEquals(Identity("Orizont", "Norii tăi", Source.TAGS), item.identity)
         assertTrue(aiCalls.isEmpty())
     }
 
     @Test
     fun alreadyTargetIsUntouched() = runTest {
-        assertTrue(plan("Cargo - Ploaia - negativ.mp3", "Holograf - Ochii tăi - melodie.mp3").isEmpty())
+        assertTrue(plan("Lumenar - Zefirul - negativ.mp3", "Orizont - Norii tăi - melodie.mp3").isEmpty())
         assertTrue(aiCalls.isEmpty() && metaCalls.isEmpty())
     }
 
     @Test
     fun rulesConfirmedByProviderUseProviderSpelling() = runTest {
-        known["Holograf" to "Ochii tai"] = ApiMeta("Ochii tăi", "Holograf", "Album", 1996, null, "itunes")
-        val item = plan("Holograf - Ochii tai.mp3").single()
-        assertEquals(Identity("Holograf", "Ochii tăi", Source.PROVIDER), item.identity)
+        known["Orizont" to "Norii tai"] = ApiMeta("Norii tăi", "Orizont", "Album", 1996, null, "itunes")
+        val item = plan("Orizont - Norii tai.mp3").single()
+        assertEquals(Identity("Orizont", "Norii tăi", Source.PROVIDER), item.identity)
         assertFalse(item.unsure)
         assertEquals("Album", item.meta!!.album)
         assertTrue(aiCalls.isEmpty())
@@ -74,10 +74,10 @@ class CleanupPlannerTest {
 
     @Test
     fun rulesUnconfirmedAiSwappedTakesAiOrder() = runTest {
-        known["Cargo" to "Ploaia"] = ApiMeta("Ploaia", "Cargo", null, null, null, "itunes")
-        answer = { ApiBatchItem(it, "ok", "Cargo", "Ploaia") }
-        val item = plan("Ploaia - Cargo.mp3").single()
-        assertEquals(Identity("Cargo", "Ploaia", Source.PROVIDER), item.identity)
+        known["Lumenar" to "Zefirul"] = ApiMeta("Zefirul", "Lumenar", null, null, null, "itunes")
+        answer = { ApiBatchItem(it, "ok", "Lumenar", "Zefirul") }
+        val item = plan("Zefirul - Lumenar.mp3").single()
+        assertEquals(Identity("Lumenar", "Zefirul", Source.PROVIDER), item.identity)
         assertFalse(item.unsure)
     }
 
@@ -110,10 +110,10 @@ class CleanupPlannerTest {
     @Test
     fun negativeLookupHasNoDuration() = runTest {
         answer = { ApiBatchItem(it, "unreadable") }
-        plan("Cargo - Ploaia (Backing Track).mp3", "Holograf - Ochii tai.mp3")
+        plan("Lumenar - Zefirul (Backing Track).mp3", "Orizont - Norii tai.mp3")
         val byTitle = metaCalls.associate { it.second to it.third }
-        assertNull(byTitle["Ploaia"])
-        assertEquals(200.0, byTitle["Ochii tai"])
+        assertNull(byTitle["Zefirul"])
+        assertEquals(200.0, byTitle["Norii tai"])
     }
 
     @Test
@@ -137,7 +137,7 @@ class CleanupPlannerTest {
 
     @Test
     fun sureItemsHaveNothingToChoose() = runTest {
-        known["Holograf" to "Ochii tai"] = ApiMeta("Ochii tăi", "Holograf", "Album", 1996, null, "itunes")
-        assertTrue(plan("Holograf - Ochii tai.mp3").single().choices.isEmpty())
+        known["Orizont" to "Norii tai"] = ApiMeta("Norii tăi", "Orizont", "Album", 1996, null, "itunes")
+        assertTrue(plan("Orizont - Norii tai.mp3").single().choices.isEmpty())
     }
 }

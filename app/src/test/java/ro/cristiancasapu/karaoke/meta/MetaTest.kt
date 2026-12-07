@@ -26,13 +26,13 @@ class MetaTest {
 
     @After fun stop() = server.shutdown()
 
-    private fun song(name: String = "Holograf - Ochii tai.mp3") = tmp.newFolder().resolve(name).apply { writeText("AUDIO") }
+    private fun song(name: String = "Orizont - Norii tai.mp3") = tmp.newFolder().resolve(name).apply { writeText("AUDIO") }
 
     @Test
     fun storeKeepsInfoAcrossRestartsAndFollowsMovedSongs() {
         val f = File(tmp.root, "meta.json")
         val a = MetaStore(f)
-        a.put("/m/a.mp3", SongInfo(title = "Ochii tăi", artist = "Holograf", album = "Undeva departe", year = 1996))
+        a.put("/m/a.mp3", SongInfo(title = "Norii tăi", artist = "Orizont", album = "Undeva departe", year = 1996))
         a.put("/m/b.mp3", SongInfo(checked = true))
         val b = MetaStore(f)
         assertEquals("Undeva departe", b.get("/m/a.mp3")!!.album)
@@ -52,12 +52,12 @@ class MetaTest {
 
     @Test
     fun apiReadsTheAnswerAndSendsTheQuestion() = runTest {
-        server.enqueue(MockResponse().setBody("""{"title":"Ochii tăi","artist":"Holograf","album":"Undeva departe","year":null,"cover_url":null,"source":"ytmusic","nou":1}"""))
-        val r = api.fetch("Holograf", "Ochii tai", 232.0) as MetaResult.Found
+        server.enqueue(MockResponse().setBody("""{"title":"Norii tăi","artist":"Orizont","album":"Undeva departe","year":null,"cover_url":null,"source":"ytmusic","nou":1}"""))
+        val r = api.fetch("Orizont", "Norii tai", 232.0) as MetaResult.Found
         assertEquals("Undeva departe", r.meta.album)
         val req = server.takeRequest()
         assertEquals("/api/v1/meta", req.requestUrl!!.encodedPath)
-        assertEquals("Holograf", req.requestUrl!!.queryParameter("artist"))
+        assertEquals("Orizont", req.requestUrl!!.queryParameter("artist"))
         assertEquals("Bearer tok", req.getHeader("Authorization"))
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":{"code":"META_NOT_FOUND","message":"x"}}"""))
         assertEquals(MetaResult.NotFound, api.fetch(null, "Nimic", null))
@@ -74,9 +74,9 @@ class MetaTest {
     fun anUntaggedSongGetsTitleArtistAlbumAndCover() = runTest {
         val audio = song()
         val store = MetaStore(File(tmp.root, "meta.json"))
-        val found = MetaResult.Found(ApiMeta("Ochii tăi", "Holograf", "Undeva departe", 1996, "$base/c.jpg", "ytmusic"))
-        val info = repo(store, found).ensure(Track(audio, "Ochii tai", "Holograf", 232_000, 0, tagged = false), TitleGuess("Holograf", "Ochii tai"))!!
-        assertEquals("Ochii tăi" to "Holograf", info.title to info.artist)
+        val found = MetaResult.Found(ApiMeta("Norii tăi", "Orizont", "Undeva departe", 1996, "$base/c.jpg", "ytmusic"))
+        val info = repo(store, found).ensure(Track(audio, "Norii tai", "Orizont", 232_000, 0, tagged = false), TitleGuess("Orizont", "Norii tai"))!!
+        assertEquals("Norii tăi" to "Orizont", info.title to info.artist)
         assertEquals("Undeva departe", info.album)
         assertEquals("JPEG", Covers.of(audio).readText())
         assertTrue(Covers.of(audio).name.startsWith("."))
@@ -105,22 +105,22 @@ class MetaTest {
         val dest = tmp.newFolder("Pop")
         val moved = (FileOps.move(listOf(audio), dest) as MoveResult.Done).moved.single()
         assertEquals("JPEG", Covers.of(moved).readText())
-        val renamed = (FileOps.rename(moved, "Ochii tai") as ro.cristiancasapu.karaoke.library.FileOpResult.Ok).file
+        val renamed = (FileOps.rename(moved, "Norii tai") as ro.cristiancasapu.karaoke.library.FileOpResult.Ok).file
         assertEquals("JPEG", Covers.of(renamed).readText())
         assertFalse(Covers.of(moved).exists())
     }
 
     @Test
     fun aSwappedNameIsTriedThenTheAiReading() = runTest {
-        val audio = song("Ploaia - Cargo.mp3")
+        val audio = song("Zefirul - Lumenar.mp3")
         val store = MetaStore(File(tmp.root, "meta.json"))
         val asked = mutableListOf<Pair<String?, String>>()
         val repo = MetaRepository(store, { a, t, _ ->
             asked += a to t
-            if (a == "Cargo") MetaResult.Found(ApiMeta("Ploaia", "Cargo", "Spiritus Sancti", 1995, null, "itunes")) else MetaResult.NotFound
+            if (a == "Lumenar") MetaResult.Found(ApiMeta("Zefirul", "Lumenar", "Spiritus Sancti", 1995, null, "itunes")) else MetaResult.NotFound
         }, { _, _ -> false })
-        val info = repo.ensure(Track(audio, "Ploaia - Cargo", null, 1, 0), TitleGuess("Ploaia", "Cargo"))!!
-        assertEquals(listOf<Pair<String?, String>>("Ploaia" to "Cargo", "Cargo" to "Ploaia"), asked)
+        val info = repo.ensure(Track(audio, "Zefirul - Lumenar", null, 1, 0), TitleGuess("Zefirul", "Lumenar"))!!
+        assertEquals(listOf<Pair<String?, String>>("Zefirul" to "Lumenar", "Lumenar" to "Zefirul"), asked)
         assertEquals("Spiritus Sancti", info.album)
     }
 
@@ -154,16 +154,16 @@ class MetaTest {
     fun providerTitleAndArtistAreKeptEvenForATaggedSong() = runTest {
         val audio = song()
         val store = MetaStore(File(tmp.root, "meta.json"))
-        val found = MetaResult.Found(ApiMeta("Ochii tăi", "Holograf", "Undeva departe", 1996, null, "itunes"))
-        val info = repo(store, found).ensure(Track(audio, "Ochii tai", "Holograf", 1, 0, tagged = true), TitleGuess("Holograf", "Ochii tai"))!!
-        assertEquals("Ochii tăi" to "Holograf", info.title to info.artist)
+        val found = MetaResult.Found(ApiMeta("Norii tăi", "Orizont", "Undeva departe", 1996, null, "itunes"))
+        val info = repo(store, found).ensure(Track(audio, "Norii tai", "Orizont", 1, 0, tagged = true), TitleGuess("Orizont", "Norii tai"))!!
+        assertEquals("Norii tăi" to "Orizont", info.title to info.artist)
         assertEquals(Origin.PROVIDER, info.origin)
-        assertEquals("Ochii tăi", Track(audio, "Ochii tai", "Holograf", 1, 0, tagged = true).with(info).title)
+        assertEquals("Norii tăi", Track(audio, "Norii tai", "Orizont", 1, 0, tagged = true).with(info).title)
     }
 
     @Test
     fun anAiReadingNeverRenamesATaggedSong() {
-        val t = Track(File("/x.mp3"), "Ochii tăi", "Holograf", 1, 0, tagged = true)
-        assertEquals("Ochii tăi", t.with(SongInfo(title = "Alt", artist = "Altul", origin = Origin.AI)).title)
+        val t = Track(File("/x.mp3"), "Norii tăi", "Orizont", 1, 0, tagged = true)
+        assertEquals("Norii tăi", t.with(SongInfo(title = "Alt", artist = "Altul", origin = Origin.AI)).title)
     }
 }

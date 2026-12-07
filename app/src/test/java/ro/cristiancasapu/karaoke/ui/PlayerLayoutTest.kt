@@ -54,7 +54,7 @@ class PlayerLayoutTest {
                     onBack = {}, onFontChange = { font = it }, onKaraokeChange = {},
                     onSearchAgain = { searched = true }, onEdit = { edited = true }, onSettings = { settings = true },
                     volume = VolumeLevel(9, 15), lyricsShare = share, onStop = { stopped = true },
-                    manualGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "Ploaia") }, onManualSearch = { _, _ -> asked = true },
+                    manualGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "Zefirul") }, onManualSearch = { _, _ -> asked = true },
                     stars = stars, onRate = { rated.add(it) },
                 )
             }

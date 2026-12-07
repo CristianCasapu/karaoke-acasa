@@ -18,6 +18,12 @@ data class Track(
     val tagged: Boolean = false,
 ) {
     val label: String get() = title?.takeIf { it.isNotBlank() } ?: file.nameWithoutExtension
+
+    /**
+     * The same song under a new file name, as the next scan will show it (plan reparații D1): a title from the tags
+     * stays; a title that was only the file name follows the new name.
+     */
+    fun renamed(to: File): Track = copy(file = to, title = title?.takeIf { it != file.nameWithoutExtension })
 }
 
 enum class Sort { AZ, ZA, NEWEST, OLDEST }

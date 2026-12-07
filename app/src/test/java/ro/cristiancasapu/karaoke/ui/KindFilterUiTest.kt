@@ -28,8 +28,8 @@ class KindFilterUiTest {
     @get:Rule val rule = createComposeRule()
 
     private val dir = File("/s/Music")
-    private val neg = Track(File(dir, "Cargo - Ploaia (negativ).mp3"), "Ploaia (negativ)", "Cargo", 1000, 0)
-    private val song = Track(File(dir, "Cargo - Ploaia.mp3"), "Ploaia", "Cargo", 1000, 0)
+    private val neg = Track(File(dir, "Lumenar - Zefirul (negativ).mp3"), "Zefirul (negativ)", "Lumenar", 1000, 0)
+    private val song = Track(File(dir, "Lumenar - Zefirul.mp3"), "Zefirul", "Lumenar", 1000, 0)
 
     @Test
     fun negativesHaveABadgeTheFilterChangesAndTheKindCanBeSetByHand() {
@@ -53,7 +53,7 @@ class KindFilterUiTest {
         rule.onNodeWithContentDescription("Arată și ordonează").performClick()
         rule.onNodeWithText("Negative").performClick()
         assertEquals(KindFilter.NEGATIVES, filter)
-        rule.onNodeWithText("Ploaia (negativ)").performTouchInput { longClick() }
+        rule.onNodeWithText("Zefirul (negativ)").performTouchInput { longClick() }
         rule.onNodeWithText("Marchează ca melodie").performClick()
         assertEquals(listOf(neg) to Kind.SONG, set)
     }

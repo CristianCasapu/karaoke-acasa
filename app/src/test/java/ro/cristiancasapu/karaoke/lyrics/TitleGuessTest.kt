@@ -6,12 +6,12 @@ import org.junit.Test
 class TitleGuessTest {
     @Test
     fun tagsWin() {
-        assertEquals(TitleGuess("Holograf", "Acasă"), TitleGuess.from("Holograf", "Acasă", "x.mp3"))
+        assertEquals(TitleGuess("Orizont", "Acasă"), TitleGuess.from("Orizont", "Acasă", "x.mp3"))
     }
 
     @Test
     fun fileNameWithArtistAndJunk() {
-        assertEquals(TitleGuess("Holograf", "Sigur"), TitleGuess.from(null, null, "Holograf - Sigur (Official Video).mp3"))
+        assertEquals(TitleGuess("Orizont", "Sigur"), TitleGuess.from(null, null, "Orizont - Sigur (Official Video).mp3"))
         assertEquals(TitleGuess("Smiley", "Vals"), TitleGuess.from("", " ", "Smiley – Vals ft. Cineva [Lyrics].m4a"))
     }
 

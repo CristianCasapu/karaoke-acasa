@@ -21,14 +21,14 @@ class ActivityCenterTest {
         val gate = CompletableDeferred<Unit>()
         val done = async { ActivityCenter.finished.first() }
         val job = async {
-            ActivityCenter.track(TaskKind.LYRICS, "Caut versurile · Cargo - Ploaia") { p ->
+            ActivityCenter.track(TaskKind.LYRICS, "Caut versurile · Lumenar - Zefirul") { p ->
                 p.set(1, 3, "pas 1")
                 gate.await()
                 Outcome(42, "Am găsit versurile")
             }
         }
         val running = ActivityCenter.running.value.single()
-        assertEquals("Caut versurile · Cargo - Ploaia", running.label)
+        assertEquals("Caut versurile · Lumenar - Zefirul", running.label)
         assertEquals(1 to 3, running.done to running.total)
         assertEquals("pas 1", running.detail)
         gate.complete(Unit)

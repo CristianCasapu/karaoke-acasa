@@ -5,7 +5,7 @@ import org.junit.Test
 
 class LrcTest {
     private val src = """
-        [ar:Holograf]
+        [ar:Orizont]
         [ti:Acasă]
         [offset:+500]
 
@@ -18,7 +18,7 @@ class LrcTest {
     @Test
     fun parsesTagsOffsetAndRepeatedTimes() {
         val doc = Lrc.parse(src)
-        assertEquals("Holograf", doc.tags["ar"])
+        assertEquals("Orizont", doc.tags["ar"])
         assertEquals(listOf(500L, 5000L, 5000L, 8623L, 69750L), doc.lines.map { it.timeMs })
         assertEquals(listOf("Primul vers", "Refren repetat", "o linie fără timp", "Al treilea", "Refren repetat"), doc.lines.map { it.text })
     }
@@ -28,7 +28,7 @@ class LrcTest {
         val doc = Lrc.parse(src)
         val again = Lrc.parse(Lrc.write(doc))
         assertEquals(doc.lines, again.lines)
-        assertEquals("Holograf", again.tags["ar"])
+        assertEquals("Orizont", again.tags["ar"])
     }
 
     @Test

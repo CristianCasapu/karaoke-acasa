@@ -47,6 +47,7 @@
     <string name="sort_newest">Cele mai noi</string>
     <string name="sort_oldest">Cele mai vechi</string>
     <string name="empty_folder">Dosarul e gol.</string>
+    <string name="picker_here">În acest dosar: %1$s</string>
     <string name="rating_not_saved">Nu am putut salva nota. Verifică dacă tableta mai are loc liber și încearcă din nou.</string>
     <string name="no_results">Nicio piesă găsită.</string>
     <string name="up">Înapoi</string>
@@ -184,7 +185,7 @@
     <string name="credits_version">Versiunea %1$s</string>
     <string name="credits_lyrics">Versuri: LRCLIB, versuri.org, versmuzica.com, versuri.ro</string>
     <string name="credits_diacritics">Diacritice: dicționar derivat din FrequencyWords/OpenSubtitles (CC-BY-SA-4.0)</string>
-    <string name="credits_code">Cod sursă: github.com/CristianCasapu/karaoke-acasa (MIT)</string>
+    <string name="credits_code">Cod sursă (MIT):\ngithub.com/CristianCasapu/karaoke-acasa</string>
     <string name="share_app">Trimite aplicația</string>
     <string name="share_link">Trimite linkul</string>
     <string name="share_apk">Trimite fișierul APK</string>

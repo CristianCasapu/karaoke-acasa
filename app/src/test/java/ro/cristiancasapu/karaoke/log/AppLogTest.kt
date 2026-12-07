@@ -56,12 +56,12 @@ class AppLogTest {
 
     @Test
     fun secretsNeverWritten() {
-        AppLog.w("api", "cerere", mapOf("token" to "abc123", "nested" to mapOf("Authorization" to "Bearer zz", "ok" to 1), "lyrics" to "vers", "kind" to "Ploaia"))
+        AppLog.w("api", "cerere", mapOf("token" to "abc123", "nested" to mapOf("Authorization" to "Bearer zz", "ok" to 1), "lyrics" to "vers", "kind" to "Zefirul"))
         val text = file().readText()
         assertFalse(text.contains("abc123"))
         assertFalse(text.contains("Bearer zz"))
         assertFalse(text.contains("vers\""))
-        assertTrue(text.contains("Ploaia"))
+        assertTrue(text.contains("Zefirul"))
         assertTrue(text.contains("\"ok\":1"))
     }
 

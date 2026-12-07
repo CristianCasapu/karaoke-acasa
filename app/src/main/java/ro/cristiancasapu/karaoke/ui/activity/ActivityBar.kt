@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.sp
 import ro.cristiancasapu.karaoke.R
 import ro.cristiancasapu.karaoke.ui.TOUCH
 
-/** "Caut versurile · Cargo - Ploaia · 37/412": what runs now; a touch opens the activity panel. */
+/** "Caut versurile · Lumenar - Zefirul · 37/412": what runs now; a touch opens the activity panel. */
 fun Task.line(): String = buildString {
     append(label)
     if (done != null && total != null && total > 0) append(" · $done/$total")
@@ -50,7 +50,10 @@ fun ActivityBar(running: List<Task>, onOpen: () -> Unit) {
     }
 }
 
-/** The spinner on top, the screen under it, the result toast over its bottom edge. */
+/**
+ * The spinner on top, the screen under it, the result toast below it: the toast takes its own room, so it never
+ * covers the player's buttons on a phone (plan reparații D2); the screen gives way while it shows.
+ */
 @Composable
 fun ActivityFrame(
     running: List<Task>,
@@ -66,9 +69,9 @@ fun ActivityFrame(
             // The library shows what runs as a spinner in its own top row (spec 5.5); the other screens keep the bar.
             if (showBar) ActivityBar(running, onOpen)
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-        }
-        if (toast != null) {
-            Box(Modifier.align(Alignment.BottomCenter).padding(12.dp)) { DoneToast(toast, onAction, onDismiss) }
+            if (toast != null) {
+                Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { DoneToast(toast, onAction, onDismiss) }
+            }
         }
     }
 }

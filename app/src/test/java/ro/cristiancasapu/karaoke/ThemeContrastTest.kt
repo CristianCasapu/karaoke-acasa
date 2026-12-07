@@ -34,6 +34,21 @@ class ThemeContrastTest {
         check("dark dimmed line on gradient top", mix(p.onSurface, 0xFF3A1428, 0.72), 0xFF3A1428, 7.0)
     }
 
+    /**
+     * Plan reparații C3, measured 2026-12-07: hearts and stars are drawn in primary; on every background they sit on
+     * (lists, dialogs with Material's default container, the player's dark gradient) they keep 7:1 (8.2 lowest).
+     */
+    @Test
+    fun heartsAndStarsKeep7to1OnEveryBackground() {
+        val l = Palette.Light
+        for ((name, bg) in listOf("background" to l.background, "surface" to l.surface, "surfaceVariant" to l.surfaceVariant, "dialog" to 0xFFECE6F0))
+            check("light stars on $name", l.primary, bg, 7.0)
+        val d = Palette.Dark
+        for ((name, bg) in listOf("background" to d.background, "surface" to d.surface, "surfaceVariant" to d.surfaceVariant,
+            "dialog" to 0xFF2B2930, "gradient top" to 0xFF3A1428, "gradient bottom" to 0xFF12070D))
+            check("dark stars on $name", d.primary, bg, 7.0)
+    }
+
     @Test
     fun formulaMatchesWcagReference() {
         assertTrue(contrast(0xFF000000, 0xFFFFFFFF) in 20.99..21.01)

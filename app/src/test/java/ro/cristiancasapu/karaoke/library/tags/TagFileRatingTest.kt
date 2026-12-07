@@ -150,6 +150,53 @@ class TagFileRatingTest {
         assertArrayEquals(audio, f.readBytes())
     }
 
+    /**
+     * Plan reparații C5: a tag that also holds a frame jaudiotagger does not keep (here an encrypted one) is never
+     * cut away when the app's rating goes: the tag stays, with the other frame, and the rating reads as none.
+     */
+    @Test
+    fun clearKeepsATagWithAFrameJaudiotaggerDropped() {
+        val (f, audio) = onlyOwnRating()
+        val b = f.readBytes()
+        val size = id3Size(b)
+        var end = size
+        while (end > 10 && b[end - 1] == 0.toByte()) end--
+        // ZZZZ, 4 bytes, v2.3 flags: encrypted (0x40 in the second flag byte), method byte then data.
+        val extra = "ZZZZ".toByteArray(Charsets.ISO_8859_1) + byteArrayOf(0, 0, 0, 4, 0, 0x40, 1, 2, 3, 4)
+        val body = b.copyOfRange(10, end) + extra
+        val n = body.size
+        val header = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 3, 0, 0,
+            ((n shr 21) and 0x7F).toByte(), ((n shr 14) and 0x7F).toByte(), ((n shr 7) and 0x7F).toByte(), (n and 0x7F).toByte())
+        f.writeBytes(header + body + audio)
+        assertEquals(5, TagFile.readRating(f))
+        val r = TagFile.writeRating(f, null)
+        assertTrue(r.toString(), r is WriteResult.Ok)
+        assertNull(TagFile.readRating(f))
+        val after = f.readBytes()
+        assertTrue("the other frame is kept", String(after, Charsets.ISO_8859_1).contains("ZZZZ"))
+        assertArrayEquals(audio, after.copyOfRange(after.size - audio.size, after.size))
+    }
+
+    /** Plan reparații C5: with a frame the library would lose and no own frame to change, nothing is written. */
+    @Test
+    fun aFirstRatingIsRefusedWhenTheLibraryWouldLoseAFrame() {
+        val f = fixture("sine.mp3")
+        val af = AudioFileIO.read(f)
+        (af as org.jaudiotagger.audio.mp3.MP3File).iD3v2Tag = org.jaudiotagger.tag.id3.ID3v23Tag()
+        af.iD3v1Tag = null
+        AudioFileIO.write(af)
+        val plain = f.readBytes()
+        val audio = plain.copyOfRange(id3Size(plain), plain.size)
+        val body = "TIT2".toByteArray(Charsets.ISO_8859_1) + byteArrayOf(0, 0, 0, 4, 0, 0, 0) + "Abc".toByteArray(Charsets.ISO_8859_1) +
+            "ZZZZ".toByteArray(Charsets.ISO_8859_1) + byteArrayOf(0, 0, 0, 4, 0, 0x40, 1, 2, 3, 4)
+        val n = body.size
+        f.writeBytes(byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 3, 0, 0, 0, 0, ((n shr 7) and 0x7F).toByte(), (n and 0x7F).toByte()) + body + audio)
+        val before = f.readBytes()
+        val r = TagFile.writeRating(f, 4)
+        assertTrue(r.toString(), r is WriteResult.Failed)
+        assertArrayEquals(before, f.readBytes())
+    }
+
     /** A file whose ID3v2 tag holds only the app's rating, and the audio bytes that follow the tag. */
     private fun onlyOwnRating(): Pair<File, ByteArray> {
         val f = fixture("sine.mp3")
@@ -216,6 +263,46 @@ class TagFileRatingTest {
         assertTrue(TagFile.writeRating(f, 4) is WriteResult.Ok)
         assertArrayEquals(before, f.readBytes())
         assertEquals(stamp, f.lastModified())
+    }
+
+    /**
+     * Plan reparații C2: in m4a, other players keep stars in the freeform "----:com.apple.iTunes:RATING" atom
+     * (0–100, sometimes 0–5); it is read like another player's POPM, and never changed.
+     */
+    @Test
+    fun m4aFreeformRatingOfAnotherPlayerIsRead() {
+        for ((value, stars) in listOf("80" to 4, "100" to 5, "3" to 3)) {
+            val f = fixture("sine.m4a")
+            val af = AudioFileIO.read(f)
+            val tag = af.tagOrCreateAndSetDefault as org.jaudiotagger.tag.mp4.Mp4Tag
+            tag.setField(org.jaudiotagger.tag.mp4.field.Mp4TagReverseDnsField("----:com.apple.iTunes:RATING", "com.apple.iTunes", "RATING", value))
+            AudioFileIO.write(af)
+            assertEquals(value, stars, TagFile.readRating(f))
+            f.parentFile!!.deleteRecursively()
+        }
+    }
+
+    /** Plan reparații C2: the app's stars also go to the freeform RATING (0–100), so other players see them. */
+    @Test
+    fun m4aStarsAreAlsoWrittenForOtherPlayers() {
+        val f = fixture("sine.m4a")
+        assertTrue(TagFile.writeRating(f, 4) is WriteResult.Ok)
+        val tag = AudioFileIO.read(f).tag as org.jaudiotagger.tag.mp4.Mp4Tag
+        assertEquals("80", tag.getFirst("----:com.apple.iTunes:RATING"))
+        assertTrue(TagFile.writeRating(f, null) is WriteResult.Ok)
+        assertEquals("", (AudioFileIO.read(f).tag as org.jaudiotagger.tag.mp4.Mp4Tag).getFirst("----:com.apple.iTunes:RATING"))
+    }
+
+    /** Clearing the app's stars leaves a RATING another player changed since. */
+    @Test
+    fun m4aClearKeepsARatingAnotherPlayerChanged() {
+        val f = fixture("sine.m4a")
+        TagFile.writeRating(f, 4)
+        val af = AudioFileIO.read(f)
+        (af.tag as org.jaudiotagger.tag.mp4.Mp4Tag).setField(org.jaudiotagger.tag.mp4.field.Mp4TagReverseDnsField("----:com.apple.iTunes:RATING", "com.apple.iTunes", "RATING", "40"))
+        AudioFileIO.write(af)
+        assertTrue(TagFile.writeRating(f, null) is WriteResult.Ok)
+        assertEquals(2, TagFile.readRating(f))
     }
 
     private fun id3Size(b: ByteArray): Int =

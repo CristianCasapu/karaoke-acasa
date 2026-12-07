@@ -28,14 +28,14 @@ class LibraryTest {
         t("Music/Tudor.mp3", title = "Tudor", date = 3),
         t("Music/s.mp3", title = "Ștefan", date = 1),
         t("Music/z.mp3", title = "Sorin", date = 2),
-        t("Music/Holograf/Acasa.mp3", title = "Acasă", artist = "Holograf", date = 9),
+        t("Music/Hornel/Acasa.mp3", title = "Acasă", artist = "Hornel", date = 9),
         t("Music/Iris/De vei pleca.mp3", title = null, artist = "Iris", date = 5),
     )
 
     @Test
     fun foldersFirstThenTracksSortedWithRomanianLetters() {
         val items = FolderTree(lib).list(File(vol, "Music"), Sort.AZ)
-        assertEquals(listOf("Holograf", "Iris", "Sorin", "Ștefan", "Tudor"), items.map { it.label })
+        assertEquals(listOf("Hornel", "Iris", "Sorin", "Ștefan", "Tudor"), items.map { it.label })
         assertEquals(listOf(true, true, false, false, false), items.map { it is Entry.Folder })
         assertEquals(1, (items[0] as Entry.Folder).trackCount)
     }
@@ -44,9 +44,9 @@ class LibraryTest {
     fun sortByDateAndReverse() {
         val tree = FolderTree(lib)
         val music = File(vol, "Music")
-        assertEquals(listOf("Holograf", "Iris", "Tudor", "Sorin", "Ștefan"), tree.list(music, Sort.NEWEST).map { it.label })
-        assertEquals(listOf("Iris", "Holograf", "Ștefan", "Sorin", "Tudor"), tree.list(music, Sort.OLDEST).map { it.label })
-        assertEquals(listOf("Iris", "Holograf", "Tudor", "Ștefan", "Sorin"), tree.list(music, Sort.ZA).map { it.label })
+        assertEquals(listOf("Hornel", "Iris", "Tudor", "Sorin", "Ștefan"), tree.list(music, Sort.NEWEST).map { it.label })
+        assertEquals(listOf("Iris", "Hornel", "Ștefan", "Sorin", "Tudor"), tree.list(music, Sort.OLDEST).map { it.label })
+        assertEquals(listOf("Iris", "Hornel", "Tudor", "Ștefan", "Sorin"), tree.list(music, Sort.ZA).map { it.label })
     }
 
     @Test

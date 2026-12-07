@@ -34,10 +34,10 @@ class TagFileTest {
 
     private fun roundTrip(name: String) {
         val f = fixture(name)
-        val r = TagFile.write(f, Tags("Cargo", "Ploaia", "Spiritus Sanctus", 1995, png), all)
+        val r = TagFile.write(f, Tags("Lumenar", "Zefirul", "Spiritus Sanctus", 1995, png), all)
         assertTrue(r.toString(), r is WriteResult.Ok)
         val t = TagFile.read(f)!!
-        assertEquals(listOf("Cargo", "Ploaia", "Spiritus Sanctus", 1995), listOf(t.artist, t.title, t.album, t.year))
+        assertEquals(listOf("Lumenar", "Zefirul", "Spiritus Sanctus", 1995), listOf(t.artist, t.title, t.album, t.year))
         assertArrayEquals(png, t.cover)
         assertTrue(f.parentFile!!.listFiles()!!.none { it.name.contains(".tmp") })
     }
@@ -50,10 +50,10 @@ class TagFileTest {
     fun unsureFillsOnlyEmpty() {
         val f = fixture("sine.mp3")
         TagFile.write(f, Tags(null, "Titlul meu", null, null, null), all)
-        TagFile.write(f, Tags("Cargo", "Alt titlu", "Album", 2001, null), emptySet())
+        TagFile.write(f, Tags("Lumenar", "Alt titlu", "Album", 2001, null), emptySet())
         val t = TagFile.read(f)!!
         assertEquals("Titlul meu", t.title)
-        assertEquals("Cargo", t.artist)
+        assertEquals("Lumenar", t.artist)
         assertEquals("Album", t.album)
         assertEquals(2001, t.year)
     }
@@ -62,9 +62,9 @@ class TagFileTest {
     fun confirmedOverwritesArtistAndTitleOnly() {
         val f = fixture("sine.m4a")
         TagFile.write(f, Tags("Vechi", "Vechi", "Albumul meu", 1990, null), all)
-        TagFile.write(f, Tags("Cargo", "Ploaia", "Alt album", 2000, null), setOf(Field.ARTIST, Field.TITLE))
+        TagFile.write(f, Tags("Lumenar", "Zefirul", "Alt album", 2000, null), setOf(Field.ARTIST, Field.TITLE))
         val t = TagFile.read(f)!!
-        assertEquals(listOf("Cargo", "Ploaia", "Albumul meu", 1990), listOf(t.artist, t.title, t.album, t.year))
+        assertEquals(listOf("Lumenar", "Zefirul", "Albumul meu", 1990), listOf(t.artist, t.title, t.album, t.year))
     }
 
     @Test
@@ -73,7 +73,7 @@ class TagFileTest {
         val before = f.readBytes()
         f.parentFile!!.setWritable(false)
         try {
-            val r = TagFile.write(f, Tags("Cargo", "Ploaia", null, null, null), all)
+            val r = TagFile.write(f, Tags("Lumenar", "Zefirul", null, null, null), all)
             assertTrue(r is WriteResult.Failed)
         } finally {
             f.parentFile!!.setWritable(true)
@@ -86,7 +86,7 @@ class TagFileTest {
     fun beforeHoldsOldValuesForUndo() {
         val f = fixture("sine.mp3")
         TagFile.write(f, Tags("Vechi", "Titlu vechi", null, null, null), all)
-        val r = TagFile.write(f, Tags("Cargo", "Ploaia", "Album", 1995, null), all) as WriteResult.Ok
+        val r = TagFile.write(f, Tags("Lumenar", "Zefirul", "Album", 1995, null), all) as WriteResult.Ok
         assertEquals("Vechi", r.before.artist)
         assertEquals("Titlu vechi", r.before.title)
         assertNull(r.before.album)

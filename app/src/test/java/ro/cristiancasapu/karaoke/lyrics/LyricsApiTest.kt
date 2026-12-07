@@ -23,10 +23,10 @@ class LyricsApiTest {
         server.enqueue(MockResponse().setBody(
             """{"source":"versuri_ro","synced":false,"lines":[],"text":"Ești\nTu","url":"u","diacritics_restored":true,"extra":1}"""
         ))
-        val r = api.fetch("Holograf", "Acasă", 214.5)
+        val r = api.fetch("Orizont", "Acasă", 214.5)
         val req = server.takeRequest()
         assertEquals("Bearer tok", req.getHeader("Authorization"))
-        assertEquals("/api/v1/lyrics?title=Acas%C4%83&artist=Holograf&duration=214.5", req.path)
+        assertEquals("/api/v1/lyrics?title=Acas%C4%83&artist=Orizont&duration=214.5", req.path)
         r as ApiResult.Found
         assertEquals("Ești\nTu", r.lyrics.text)
         assertTrue(r.lyrics.diacritics_restored)
@@ -86,15 +86,15 @@ class LyricsApiTest {
     @Test
     fun versionsByTitleAndTheAiReading() = runTest {
         server.enqueue(MockResponse().setBody(
-            """[{"id":"1","artist":"Cargo","title":"Ploaia","same_artist":true,"preview":"Dacă ploaia","extra":1,
-              "lyrics":{"source":"lrclib","synced":true,"lines":[{"start":1.0,"end":2.0,"text":"Dacă ploaia"}],"text":"Dacă ploaia"}}]"""
+            """[{"id":"1","artist":"Lumenar","title":"Zefirul","same_artist":true,"preview":"Dacă zefirul","extra":1,
+              "lyrics":{"source":"lrclib","synced":true,"lines":[{"start":1.0,"end":2.0,"text":"Dacă zefirul"}],"text":"Dacă zefirul"}}]"""
         ))
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":{"code":"LYRICS_NOT_FOUND"}}"""))
         server.enqueue(MockResponse().setBody("""{"artist":"Constantin Enache","title":"Hora ca la Craiova","source":"ai","provider":"deepseek","model":"deepseek-flash"}"""))
         server.enqueue(MockResponse().setResponseCode(503))
-        val found = api.versions(null, "Ploaia", null) as VersionsResult.Found
-        assertEquals("/api/v1/lyrics/versions?title=Ploaia", server.takeRequest().path)
-        assertEquals("Cargo", found.versions.single().artist)
+        val found = api.versions(null, "Zefirul", null) as VersionsResult.Found
+        assertEquals("/api/v1/lyrics/versions?title=Zefirul", server.takeRequest().path)
+        assertEquals("Lumenar", found.versions.single().artist)
         assertTrue(found.versions.single().lyrics.synced)
         assertEquals(VersionsResult.NotFound, api.versions("A", "B", 10.0))
         assertEquals("/api/v1/lyrics/versions?title=B&artist=A&duration=10.0", server.takeRequest().path)

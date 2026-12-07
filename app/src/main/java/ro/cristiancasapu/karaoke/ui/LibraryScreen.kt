@@ -698,6 +698,10 @@ fun FolderPicker(
     val subdirs = remember(at) {
         if (at == Roots.HOME) roots else at.listFiles { f -> f.isDirectory && !f.isHidden }.orEmpty().sortedBy { it.name.lowercase() }
     }
+    // Plan reparații D3: the songs right in each folder, so a folder of music never looks empty.
+    fun songsIn(d: File) = d.listFiles { f -> f.isFile && ro.cristiancasapu.karaoke.library.AudioFiles.allowed(f) }?.size ?: 0
+    val here = remember(at) { if (at == Roots.HOME) 0 else songsIn(at) }
+    val counts = remember(subdirs) { subdirs.associateWith(::songsIn) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (at == root) stringResource(R.string.library_title) else at.name) },
@@ -710,6 +714,14 @@ fun FolderPicker(
                         }
                     }
                 }
+                if (here > 0) {
+                    item {
+                        Text(
+                            stringResource(R.string.picker_here, pluralStringResource(R.plurals.songs, here, here)),
+                            style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
                 items(subdirs) { d ->
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = TOUCH).clickable { at = d }.padding(8.dp),
@@ -717,7 +729,11 @@ fun FolderPicker(
                     ) {
                         Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
-                        Text(d.name, style = MaterialTheme.typography.titleMedium)
+                        Column(Modifier.weight(1f)) {
+                            Text(d.name, style = MaterialTheme.typography.titleMedium)
+                            val n = counts[d] ?: 0
+                            if (n > 0) Text(pluralStringResource(R.plurals.songs, n, n), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }

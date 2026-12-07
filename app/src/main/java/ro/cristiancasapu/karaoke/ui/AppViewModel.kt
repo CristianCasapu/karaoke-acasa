@@ -608,7 +608,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun renameNow(track: Track, newName: String): String? = when (val r = FileOps.rename(track.file, newName)) {
         is FileOpResult.Ok -> {
-            replaceTracks { all -> all.map { if (it.file == track.file) it.copy(file = r.file, title = null) else it } }
+            replaceTracks { all -> all.map { if (it.file == track.file) it.renamed(r.file) else it } }
             remapMarks(mapOf(track.file to r.file))
             rescan(track.file, r.file)
             ActivityCenter.finish(Done(TaskKind.RENAME, str(R.string.toast_renamed, r.file.name), true, null))

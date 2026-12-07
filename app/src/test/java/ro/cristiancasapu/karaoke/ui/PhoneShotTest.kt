@@ -43,7 +43,7 @@ class PhoneShotTest {
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
         val list = listOf(
             Entry.Folder(File(dir, "Negative"), 12, 0, 0),
-            song("Dacă ploaia s-ar opri", "Cargo", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
+            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
             song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
         )
         rule.setContent {
@@ -51,7 +51,7 @@ class PhoneShotTest {
                 LibraryScreen(
                     root = File("/s/Music"), roots = listOf(File("/s/Music")), sort = Sort.AZ,
                     entriesOf = { _, _, _ -> list },
-                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă zefirul s-ar opri", "Lumenar", true, 237_000),
                     onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
                     onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
                     onSettings = {}, onAbout = {}, refreshKey = 0,
@@ -66,7 +66,7 @@ class PhoneShotTest {
     fun renderLibraryOnAPhoneAtXLarge() {
         val dir = File("/s/Music/Pop românesc")
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
-        val list = listOf(Entry.Folder(File(dir, "Negative"), 12, 0, 0), song("Dacă ploaia s-ar opri", "Cargo", 237), song("Omul din viața mea", "Cătălin Crișan", 162))
+        val list = listOf(Entry.Folder(File(dir, "Negative"), 12, 0, 0), song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Omul din viața mea", "Cătălin Crișan", 162))
         rule.setContent {
             androidx.compose.runtime.CompositionLocalProvider(
                 ro.cristiancasapu.karaoke.ui.theme.LocalUiSize provides ro.cristiancasapu.karaoke.ui.theme.UiSize.of(ro.cristiancasapu.karaoke.ui.theme.UiStep.XLARGE),
@@ -74,7 +74,7 @@ class PhoneShotTest {
                 KaraokeTheme(dark = true) {
                     LibraryScreen(
                         root = dir, roots = listOf(File("/s/Music")), sort = Sort.AZ, entriesOf = { _, _, _ -> list },
-                        nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                        nowPlaying = NowPlaying("/s/x.mp3", "Dacă zefirul s-ar opri", "Lumenar", true, 237_000),
                         onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
                         onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
                         onSettings = {}, onAbout = {}, refreshKey = 0, filter = ro.cristiancasapu.karaoke.library.KindFilter.NEGATIVES,
@@ -92,7 +92,7 @@ class PhoneShotTest {
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
         val list = listOf(
             Entry.Folder(File(dir, "Negative"), 12, 0, 0),
-            song("Dacă ploaia s-ar opri", "Cargo", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
+            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
             song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
         )
         rule.setContent {
@@ -100,7 +100,7 @@ class PhoneShotTest {
                 LibraryScreen(
                     root = File("/s/Music"), roots = listOf(File("/s/Music")), sort = Sort.AZ,
                     entriesOf = { _, _, _ -> list },
-                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă zefirul s-ar opri", "Lumenar", true, 237_000),
                     onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
                     onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
                     onSettings = {}, onAbout = {}, refreshKey = 0,
@@ -117,7 +117,7 @@ class PhoneShotTest {
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
         val list = listOf(
             Entry.Folder(File(dir, "Negative"), 12, 0, 0),
-            song("Dacă ploaia s-ar opri", "Cargo", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
+            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
             song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
         )
         rule.setContent {
@@ -125,7 +125,7 @@ class PhoneShotTest {
                 LibraryScreen(
                     root = File("/s/Music"), roots = listOf(File("/s/Music")), sort = Sort.AZ,
                     entriesOf = { _, _, _ -> list },
-                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă zefirul s-ar opri", "Lumenar", true, 237_000),
                     onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
                     onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
                     onSettings = {}, onAbout = {}, refreshKey = 0,
@@ -142,7 +142,7 @@ class PhoneShotTest {
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
         val list = listOf(
             Entry.Folder(File(dir, "Negative"), 12, 0, 0),
-            song("Dacă ploaia s-ar opri", "Cargo", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
+            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
             song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
         )
         rule.setContent {
@@ -150,7 +150,7 @@ class PhoneShotTest {
                 LibraryScreen(
                     root = File("/s/Music"), roots = listOf(File("/s/Music")), sort = Sort.AZ,
                     entriesOf = { _, _, _ -> list },
-                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă zefirul s-ar opri", "Lumenar", true, 237_000),
                     onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
                     onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
                     onSettings = {}, onAbout = {}, refreshKey = 0,
@@ -167,7 +167,7 @@ class PhoneShotTest {
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
         val list = listOf(
             Entry.Folder(File(dir, "Negative"), 12, 0, 0),
-            song("Dacă ploaia s-ar opri", "Cargo", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
+            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
             song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
         )
         rule.setContent {
@@ -175,7 +175,7 @@ class PhoneShotTest {
                 LibraryScreen(
                     root = File("/s/Music"), roots = listOf(File("/s/Music")), sort = Sort.AZ,
                     entriesOf = { _, _, _ -> list },
-                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                    nowPlaying = NowPlaying("/s/x.mp3", "Dacă zefirul s-ar opri", "Lumenar", true, 237_000),
                     onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
                     onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
                     onSettings = {}, onAbout = {}, refreshKey = 0,
@@ -212,11 +212,11 @@ class PhoneShotTest {
     @Config(qualifiers = "w390dp-h844dp-port-xxhdpi")
     fun renderPlayerOnAPhoneHeldUpright() {
         val player = PlayerConnection(ApplicationProvider.getApplicationContext(), connect = false)
-        val lyrics = ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă ploaia s-ar opri\nși cerul s-ar deschide\n\nAș rămâne lângă tine")
+        val lyrics = ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă zefirul s-ar opri\nși cerul s-ar deschide\n\nAș rămâne lângă tine")
         rule.setContent {
             KaraokeTheme {
                 PlayerScreen(
-                    NowPlaying("/s/a.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                    NowPlaying("/s/a.mp3", "Dacă zefirul s-ar opri", "Lumenar", true, 237_000),
                     player, LyricsUi.Shown(lyrics, false), 32, false,
                     onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
                     volume = ro.cristiancasapu.karaoke.player.VolumeLevel(9, 15),
@@ -230,14 +230,14 @@ class PhoneShotTest {
     @Config(qualifiers = "w390dp-h844dp-port-xxhdpi")
     fun renderPlayerOnAPhoneUprightAtXLarge() {
         val player = PlayerConnection(ApplicationProvider.getApplicationContext(), connect = false)
-        val lyrics = ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă ploaia s-ar opri\nși cerul s-ar deschide\n\nAș rămâne lângă tine")
+        val lyrics = ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă zefirul s-ar opri\nși cerul s-ar deschide\n\nAș rămâne lângă tine")
         rule.setContent {
             androidx.compose.runtime.CompositionLocalProvider(
                 ro.cristiancasapu.karaoke.ui.theme.LocalUiSize provides ro.cristiancasapu.karaoke.ui.theme.UiSize.of(ro.cristiancasapu.karaoke.ui.theme.UiStep.XLARGE),
             ) {
                 KaraokeTheme {
                     PlayerScreen(
-                        NowPlaying("/s/a.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                        NowPlaying("/s/a.mp3", "Dacă zefirul s-ar opri", "Lumenar", true, 237_000),
                         player, LyricsUi.Shown(lyrics, false), 32, false,
                         onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
                         volume = ro.cristiancasapu.karaoke.player.VolumeLevel(9, 15),
@@ -273,10 +273,10 @@ class PhoneShotTest {
     // ---- variante de versuri, propunerea și coperta, pe toate formele de ecran ----
 
     private fun versions() = listOf(
-        ro.cristiancasapu.karaoke.lyrics.ApiVersion("1", "Cargo", "Dacă ploaia s-ar opri", true,
-            "Dacă ploaia s-ar opri\nși cerul s-ar deschide\nAș rămâne lângă tine\nPână dimineața",
+        ro.cristiancasapu.karaoke.lyrics.ApiVersion("1", "Lumenar", "Dacă zefirul s-ar opri", true,
+            "Dacă zefirul s-ar opri\nși cerul s-ar deschide\nAș rămâne lângă tine\nPână dimineața",
             ro.cristiancasapu.karaoke.lyrics.ApiLyrics(source = "lrclib", synced = true, text = "x")),
-        ro.cristiancasapu.karaoke.lyrics.ApiVersion("2", "Formația Trei Parale și Prietenii Lor de la Nuntă", "Dacă ploaia", false,
+        ro.cristiancasapu.karaoke.lyrics.ApiVersion("2", "Formația Trei Parale și Prietenii Lor de la Nuntă", "Dacă zefirul", false,
             "Un vers foarte lung care nu încape pe un singur rând al telefonului mic și trebuie tăiat frumos\nDoi\nTrei\nPatru\nCinci",
             ro.cristiancasapu.karaoke.lyrics.ApiLyrics(source = "versuri_org", synced = false, text = "y")),
         ro.cristiancasapu.karaoke.lyrics.ApiVersion("3", null, null, false, "Fără artist\nDoar versuri",
@@ -286,7 +286,7 @@ class PhoneShotTest {
     /** A song with a cover beside it (an orange-to-blue square), as MetaRepository leaves it. */
     private fun songWithCover(): File {
         val dir = File("build/shots/covers").apply { mkdirs() }
-        val audio = File(dir, "Ploaia.mp3").apply { writeText("AUDIO") }
+        val audio = File(dir, "Zefirul.mp3").apply { writeText("AUDIO") }
         val bmp = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp)
         c.drawColor(android.graphics.Color.rgb(30, 60, 140))
@@ -298,7 +298,7 @@ class PhoneShotTest {
     private fun player(
         state: LyricsUi,
         name: String,
-        title: String = "Dacă ploaia s-ar opri, iar cerul s-ar deschide peste noi doi",
+        title: String = "Dacă zefirul s-ar opri, iar cerul s-ar deschide peste noi doi",
         running: List<ro.cristiancasapu.karaoke.ui.activity.Task> = emptyList(),
         toast: ro.cristiancasapu.karaoke.ui.activity.Done? = null,
     ) {
@@ -308,7 +308,7 @@ class PhoneShotTest {
             KaraokeTheme {
                 ro.cristiancasapu.karaoke.ui.activity.ActivityFrame(running, toast, onOpen = {}, onAction = {}, onDismiss = {}) {
                     PlayerScreen(
-                        NowPlaying(audio.path, title, "Cargo și Prietenii de la Timișoara", true, 237_000),
+                        NowPlaying(audio.path, title, "Lumenar și Prietenii de la Timișoara", true, 237_000),
                         p, state, 32, false,
                         onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
                         info = ro.cristiancasapu.karaoke.meta.SongInfo(album = "Spiritus Sancti", year = 1995),
@@ -320,7 +320,7 @@ class PhoneShotTest {
         shot(name)
     }
 
-    private val shown get() = LyricsUi.Shown(ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă ploaia s-ar opri\nși cerul s-ar deschide"), false)
+    private val shown get() = LyricsUi.Shown(ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă zefirul s-ar opri\nși cerul s-ar deschide"), false)
 
     private fun screenShot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         rule.setContent { KaraokeTheme(dark = true) { content() } }
@@ -337,10 +337,10 @@ class PhoneShotTest {
     private fun xlLibrary() {
         val dir = File("/s/Music")
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
-        val list = listOf(Entry.Folder(File(dir, "Negative"), 12, 0, 0), song("Dacă ploaia s-ar opri", "Cargo", 237), song("Omul din viața mea", "Cătălin Crișan", 162))
+        val list = listOf(Entry.Folder(File(dir, "Negative"), 12, 0, 0), song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Omul din viața mea", "Cătălin Crișan", 162))
         LibraryScreen(
             root = dir, roots = listOf(dir), sort = Sort.AZ, entriesOf = { _, _, _ -> list },
-            nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+            nowPlaying = NowPlaying("/s/x.mp3", "Dacă zefirul s-ar opri", "Lumenar", true, 237_000),
             onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
             onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
             onSettings = {}, onAbout = {}, refreshKey = 0,
@@ -350,9 +350,9 @@ class PhoneShotTest {
 
     @androidx.compose.runtime.Composable
     private fun xlPlayer() = PlayerScreen(
-        NowPlaying("/s/a.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+        NowPlaying("/s/a.mp3", "Dacă zefirul s-ar opri", "Lumenar", true, 237_000),
         PlayerConnection(ApplicationProvider.getApplicationContext(), connect = false),
-        LyricsUi.Shown(ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă ploaia s-ar opri\nși cerul s-ar deschide\n\nAș rămâne lângă tine"), false), 32, false,
+        LyricsUi.Shown(ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă zefirul s-ar opri\nși cerul s-ar deschide\n\nAș rămâne lângă tine"), false), 32, false,
         onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
         volume = ro.cristiancasapu.karaoke.player.VolumeLevel(9, 15),
     )
@@ -391,7 +391,7 @@ class PhoneShotTest {
 
     @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
     fun renderEditorOnASmallPhone() = screenShot("editor-small-phone.png") {
-        EditorScreen(ro.cristiancasapu.karaoke.lyrics.Lyrics(true, listOf(ro.cristiancasapu.karaoke.lyrics.LrcLine(1000, "Dacă ploaia s-ar opri"), ro.cristiancasapu.karaoke.lyrics.LrcLine(4000, "și cerul s-ar deschide")), "x"), 32, {}, {})
+        EditorScreen(ro.cristiancasapu.karaoke.lyrics.Lyrics(true, listOf(ro.cristiancasapu.karaoke.lyrics.LrcLine(1000, "Dacă zefirul s-ar opri"), ro.cristiancasapu.karaoke.lyrics.LrcLine(4000, "și cerul s-ar deschide")), "x"), 32, {}, {})
     }
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
@@ -443,8 +443,8 @@ class PhoneShotTest {
     fun shownOnATinyPhoneSideways() = player(shown, "shown-tiny-land.png")
 
     private val busy = listOf(
-        ro.cristiancasapu.karaoke.ui.activity.Task(1, ro.cristiancasapu.karaoke.ui.activity.TaskKind.CLEANUP, "Organizez librăria", 37, 412, "Cargo - Ploaia - negativ.mp3"),
-        ro.cristiancasapu.karaoke.ui.activity.Task(2, ro.cristiancasapu.karaoke.ui.activity.TaskKind.LYRICS, "Caut versurile · Cargo - Ploaia", null, null, null),
+        ro.cristiancasapu.karaoke.ui.activity.Task(1, ro.cristiancasapu.karaoke.ui.activity.TaskKind.CLEANUP, "Organizez librăria", 37, 412, "Lumenar - Zefirul - negativ.mp3"),
+        ro.cristiancasapu.karaoke.ui.activity.Task(2, ro.cristiancasapu.karaoke.ui.activity.TaskKind.LYRICS, "Caut versurile · Lumenar - Zefirul", null, null, null),
     )
     private val result = ro.cristiancasapu.karaoke.ui.activity.Done(
         ro.cristiancasapu.karaoke.ui.activity.TaskKind.CLEANUP, "Am redenumit 372 · 21 nesigure · 7 neschimbate", true,
@@ -464,7 +464,7 @@ class PhoneShotTest {
         val lines = (1..12).map { n ->
             ro.cristiancasapu.karaoke.library.cleanup.ReportLine(
                 "Track $n (Backing Track) (MDX v2 Voc FT) (transposed).mp3",
-                if (n % 5 == 0) null else "Cargo și Prietenii - Dacă ploaia s-ar opri $n - negativ.mp3",
+                if (n % 5 == 0) null else "Lumenar și Prietenii - Dacă zefirul s-ar opri $n - negativ.mp3",
                 when { n % 5 == 0 -> ro.cristiancasapu.karaoke.library.cleanup.LineStatus.UNCHANGED; n % 3 == 0 -> ro.cristiancasapu.karaoke.library.cleanup.LineStatus.UNSURE; else -> ro.cristiancasapu.karaoke.library.cleanup.LineStatus.RENAMED },
                 if (n % 5 == 0) "numele nu poate fi citit" else null,
                 source = if (n % 3 == 0) "AI" else "PROVIDER",

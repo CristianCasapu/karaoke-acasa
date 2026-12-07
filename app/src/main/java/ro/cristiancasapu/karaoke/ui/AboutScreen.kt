@@ -52,15 +52,17 @@ fun AboutScreen(firstTime: Boolean, onClose: () -> Unit, extra: @Composable () -
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Icon(Icons.Filled.Favorite, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.dedication_title), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
+            // Plan reparații D4: balanced lines, so no word is left alone on a phone.
+            val balanced = androidx.compose.ui.text.style.LineBreak.Heading
+            Text(stringResource(R.string.dedication_title), style = MaterialTheme.typography.displaySmall.copy(lineBreak = balanced), textAlign = TextAlign.Center)
             Text(
                 stringResource(R.string.dedication_body),
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineSmall.copy(lineBreak = balanced),
                 textAlign = TextAlign.Center,
             )
             Text(stringResource(R.string.dedication_sign), style = MaterialTheme.typography.headlineSmall, fontStyle = FontStyle.Italic)
             HorizontalDivider()
-            val small = MaterialTheme.typography.bodyLarge
+            val small = MaterialTheme.typography.bodyLarge.copy(lineBreak = balanced)
             Text(stringResource(R.string.credits_version, BuildConfig.VERSION_NAME), style = small)
             Text(stringResource(R.string.credits_lyrics), style = small, textAlign = TextAlign.Center)
             Text(stringResource(R.string.credits_diacritics), style = small, textAlign = TextAlign.Center)

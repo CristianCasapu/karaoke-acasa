@@ -99,10 +99,57 @@ object TagFile {
         }
     }
 
+    private const val FREEFORM_RATING = "----:com.apple.iTunes:RATING"
+
     /** The app's own POPM frame; frames other players wrote are never changed. */
     const val POPM_EMAIL = "karaoke-acasa"
 
     private fun popms(t: AbstractID3v2Tag): List<TagField> = runCatching { t.getFrame("POPM").orEmpty() }.getOrDefault(emptyList())
+
+    private fun ownFrames(t: AbstractID3v2Tag): Int = popms(t).count { popmBody(it)?.emailToUser == POPM_EMAIL }
+
+    /** A frame of the file's ID3v2 tag as written: its id and where its body starts in the file. */
+    internal data class RawFrame(val id: String, val bodyAt: Int, val size: Int)
+
+    /**
+     * The frames really written in the file's ID3v2 tag (v2.3/v2.4), walked from the bytes; null for an
+     * unsynchronised tag or one that cannot be walked (counted as holding frames the library may lose).
+     */
+    internal fun rawFrames(f: File): List<RawFrame>? = runCatching {
+        f.inputStream().use { input ->
+            val h = ByteArray(10).let { b -> b.copyOf(ro.cristiancasapu.karaoke.library.FileOps.readFull(input, b)) }
+            if (h.size < 10 || h[0] != 'I'.code.toByte() || h[1] != 'D'.code.toByte() || h[2] != '3'.code.toByte()) return emptyList()
+            val v = h[3].toInt(); val flags = h[5].toInt() and 0xFF
+            if (v !in 3..4 || flags and 0x80 != 0) return null
+            fun syncsafe(b: ByteArray, o: Int) = ((b[o].toInt() and 0x7F) shl 21) or ((b[o + 1].toInt() and 0x7F) shl 14) or
+                ((b[o + 2].toInt() and 0x7F) shl 7) or (b[o + 3].toInt() and 0x7F)
+            fun plain(b: ByteArray, o: Int) = ((b[o].toInt() and 0xFF) shl 24) or ((b[o + 1].toInt() and 0xFF) shl 16) or
+                ((b[o + 2].toInt() and 0xFF) shl 8) or (b[o + 3].toInt() and 0xFF)
+            val body = ByteArray(syncsafe(h, 6)).let { b -> b.copyOf(ro.cristiancasapu.karaoke.library.FileOps.readFull(input, b)) }
+            var i = 0
+            if (flags and 0x40 != 0) i = if (v == 4) syncsafe(body, 0) else plain(body, 0) + 4
+            val out = ArrayList<RawFrame>()
+            while (i + 10 <= body.size && body[i] != 0.toByte()) {
+                val size = if (v == 4) syncsafe(body, i + 4) else plain(body, i + 4)
+                if (size < 0 || i + 10 + size > body.size) return null
+                out += RawFrame(String(body, i, 4, Charsets.ISO_8859_1), 10 + i + 10, size)
+                i += 10 + size
+            }
+            out
+        }
+    }.getOrNull()
+
+    /** [to] = [from] with only the rating byte of the app's own POPM frame changed (0: no rating); false without one. */
+    private fun patchOwnPopm(from: File, to: File, stars: Int?): Boolean {
+        val bytes = from.readBytes()
+        val mark = (POPM_EMAIL + "\u0000").toByteArray(Charsets.ISO_8859_1)
+        val own = rawFrames(from)?.firstOrNull { fr ->
+            fr.id == "POPM" && fr.size > mark.size && (mark.indices).all { bytes[fr.bodyAt + it] == mark[it] }
+        } ?: return false
+        bytes[own.bodyAt + mark.size] = (if (stars == null) 0 else RatingScale.toPopm(stars)).toByte()
+        to.writeBytes(bytes)
+        return true
+    }
 
     private fun popmBody(f: TagField): FrameBodyPOPM? = ((f as? AbstractID3v2Frame)?.body as? FrameBodyPOPM)
 
@@ -119,8 +166,22 @@ object TagFile {
         ownStars(t) ?: (t as? AbstractID3v2Tag)?.let { id3 ->
             popms(id3).mapNotNull { popmBody(it) }.filter { it.emailToUser != POPM_EMAIL }
                 .maxOfOrNull { it.rating }?.takeIf { it in 0..255 }?.let { RatingScale.fromPopm(it.toInt()) }
-        }
+        } ?: (t as? Mp4Tag)?.let(::freeformStars)
     }.getOrNull()
+
+    /**
+     * Plan reparații C2: in m4a other players (foobar2000, MusicBee, Mp3tag) keep stars in the freeform
+     * "----:com.apple.iTunes:RATING" atom, 0–100 or 1–5. Read only; the app keeps writing its own score atom.
+     */
+    private fun freeformStars(t: Mp4Tag): Int? {
+        val v = runCatching { t.getFirst(FREEFORM_RATING) }.getOrNull()?.trim()?.toDoubleOrNull() ?: return null
+        val stars = when {
+            v <= 0 || v > 100 -> return null
+            v <= 5 -> kotlin.math.round(v).toInt()
+            else -> kotlin.math.round(v / 20).toInt()
+        }
+        return stars.takeIf { it in 1..5 }
+    }
 
     /**
      * Writes [stars] (null: removes the app's own rating) the same way as [write]: on a copy, read back and checked,
@@ -141,7 +202,19 @@ object TagFile {
             f.copyTo(copy, overwrite = true)
             val af: AudioFile = AudioFileIO.readAs(copy, f.extension.lowercase())
             when (val tag = af.tagOrCreateAndSetDefault) {
-                is Mp4Tag -> if (stars == null) tag.deleteField(Mp4FieldKey.SCORE) else tag.setField(Mp4FieldKey.SCORE, RatingScale.toMp4(stars).toString())
+                is Mp4Tag -> {
+                    // The freeform RATING is shared with other players: it goes only when it still holds the app's stars.
+                    val mine = ownStars(tag)
+                    if (stars == null) {
+                        tag.deleteField(Mp4FieldKey.SCORE)
+                        if (mine != null && freeformStars(tag) == mine) tag.deleteField(FREEFORM_RATING)
+                    } else {
+                        tag.setField(Mp4FieldKey.SCORE, RatingScale.toMp4(stars).toString())
+                        tag.deleteField(FREEFORM_RATING)
+                        tag.setField(org.jaudiotagger.tag.mp4.field.Mp4TagReverseDnsField(FREEFORM_RATING, "com.apple.iTunes", "RATING", RatingScale.toMp4(stars).toString()))
+                    }
+                    Unit
+                }
                 is ID3v22Tag -> return WriteResult.Failed("format").also { copy.delete() }
                 is AbstractID3v2Tag -> {
                     val keep = ArrayList(popms(tag).filter { popmBody(it)?.emailToUser != POPM_EMAIL })
@@ -149,10 +222,23 @@ object TagFile {
                     if (keep.isEmpty()) tag.removeFrame("POPM") else tag.setFrame("POPM", keep)
                     // Emulator test 2026-12-07: an emptied ID3v2 tag is "deleted" by jaudiotagger by blanking only its
                     // header, so the old frames stay in front of the audio. The copy then starts where the audio does.
-                    if (tag.fieldCount == 0) {
+                    // Plan reparații C5: frames jaudiotagger did not keep (encrypted, unreadable) are never lost: when
+                    // the file has more frames than the library holds, only the app's own rating byte is changed.
+                    val rawBefore = rawFrames(f)?.size ?: Int.MAX_VALUE
+                    val ownBefore = (read.tag as? AbstractID3v2Tag)?.let(::ownFrames) ?: 0
+                    if (tag.fieldCount == 0 && rawBefore > ownBefore) {
+                        if (!patchOwnPopm(f, copy, stars)) return WriteResult.Failed("frames").also { copy.delete() }
+                        null
+                    } else if (tag.fieldCount == 0) {
                         stripId3v2(f, copy, audioStart)
                         null
-                    } else Unit
+                    } else {
+                        AudioFileIO.write(af)
+                        val expected = rawBefore.toLong() - ownBefore + (if (stars != null) 1 else 0)
+                        if ((rawFrames(copy)?.size ?: -1).toLong() < expected && !patchOwnPopm(f, copy, stars))
+                            return WriteResult.Failed("frames").also { copy.delete() }
+                        null
+                    }
                 }
                 else -> return WriteResult.Failed("format").also { copy.delete() }
             }?.let { AudioFileIO.write(af) }

@@ -107,11 +107,11 @@ class ScreensTest {
         rule.setContent {
             KaraokeTheme {
                 LyricsPanel(state, 32, false, -1, {}, {}, {}, {},
-                    manualGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "Ploaia") },
+                    manualGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "Zefirul") },
                     onManualSearch = { _, _ -> asked = true }, dialogs = dialogs)
             }
         }
-        val actions = lyricsActions(state, dialogs, {}, {}, { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "Ploaia") }, VersionActions())
+        val actions = lyricsActions(state, dialogs, {}, {}, { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "Zefirul") }, VersionActions())
         rule.runOnIdle { actions.manual!!.invoke() }
         rule.onNodeWithText("Caută").performClick()
         assertTrue(asked) // nothing is replaced yet: the owner still picks a version
@@ -131,19 +131,19 @@ class ScreensTest {
             KaraokeTheme {
                 LyricsPanel(
                     LyricsUi.Message("Nu am găsit versurile acestei melodii."), 32, false, -1, {}, {}, {}, {},
-                    manualGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess("Cargo", "Ploaia (live)") },
+                    manualGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess("Lumenar", "Zefirul (live)") },
                     onManualSearch = { a, t -> asked = a to t },
                 )
             }
         }
         rule.onNodeWithText("Caută manual").performClick()
-        rule.onNodeWithText("Ploaia (live)").performTextReplacement("Daca ploaia s-ar opri")
+        rule.onNodeWithText("Zefirul (live)").performTextReplacement("Daca zefirul s-ar opri")
         rule.onNodeWithText("Caută").performClick()
-        assertEquals("Cargo" to "Daca ploaia s-ar opri", asked)
+        assertEquals("Lumenar" to "Daca zefirul s-ar opri", asked)
     }
 
     private fun version(id: String, artist: String?, synced: Boolean, text: String) = ro.cristiancasapu.karaoke.lyrics.ApiVersion(
-        id = id, artist = artist, title = "Ploaia", same_artist = artist == "Cargo",
+        id = id, artist = artist, title = "Zefirul", same_artist = artist == "Lumenar",
         preview = text.lines().take(4).joinToString("\n"),
         lyrics = ro.cristiancasapu.karaoke.lyrics.ApiLyrics(source = if (synced) "lrclib" else "versuri_org", synced = synced, text = text),
     )
@@ -152,7 +152,7 @@ class ScreensTest {
     fun versionsArePreviewedAndTheChosenOneSaved() {
         var chosen: String? = null
         var closed = false
-        val list = listOf(version("1", "Cargo", true, "Dacă ploaia s-ar opri\nȘi cerul"), version("2", null, false, "Altă variantă\ncântată"))
+        val list = listOf(version("1", "Lumenar", true, "Dacă zefirul s-ar opri\nȘi cerul"), version("2", null, false, "Altă variantă\ncântată"))
         rule.setContent {
             KaraokeTheme {
                 LyricsPanel(
@@ -177,12 +177,12 @@ class ScreensTest {
         rule.setContent {
             KaraokeTheme {
                 LyricsPanel(
-                    LyricsUi.Versions(listOf(version("1", "Cargo", false, "Un vers")), LyricsUi.Shown(plain, true)),
+                    LyricsUi.Versions(listOf(version("1", "Lumenar", false, "Un vers")), LyricsUi.Shown(plain, true)),
                     32, false, -1, {}, {}, {}, {}, versions = VersionActions(choose = { chosen = true }),
                 )
             }
         }
-        rule.onNodeWithText("Cargo").performClick()
+        rule.onNodeWithText("Lumenar").performClick()
         rule.onNodeWithText("Salvează aceste versuri").performClick()
         rule.onNodeWithText("Înlocuiești versurile?").assertIsDisplayed()
         assertEquals(false, chosen)
@@ -249,7 +249,7 @@ class ScreensTest {
         stage = ro.cristiancasapu.karaoke.negative.NegStage.Separating(40)
         rule.onNodeWithText("Scot vocea… 40%").assertIsDisplayed()
         rule.onNodeWithText("Fă negativul").assertIsNotEnabled()
-        stage = ro.cristiancasapu.karaoke.negative.NegStage.Done(java.io.File("/m/Negative/Cargo - Ploaia (negativ).m4a"))
+        stage = ro.cristiancasapu.karaoke.negative.NegStage.Done(java.io.File("/m/Negative/Lumenar - Zefirul (negativ).m4a"))
         rule.onNodeWithText("Cântă acum").assertIsDisplayed()
     }
 
@@ -279,9 +279,9 @@ class ScreensTest {
     @Test
     fun spinnerShowsCurrentTaskText() {
         var opened = false
-        val t = ro.cristiancasapu.karaoke.ui.activity.Task(1, ro.cristiancasapu.karaoke.ui.activity.TaskKind.LYRICS, "Caut versurile · Cargo - Ploaia", null, null, null)
+        val t = ro.cristiancasapu.karaoke.ui.activity.Task(1, ro.cristiancasapu.karaoke.ui.activity.TaskKind.LYRICS, "Caut versurile · Lumenar - Zefirul", null, null, null)
         rule.setContent { KaraokeTheme { ro.cristiancasapu.karaoke.ui.activity.ActivityBar(listOf(t)) { opened = true } } }
-        rule.onNodeWithText("Caut versurile · Cargo - Ploaia").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Caut versurile · Lumenar - Zefirul").assertIsDisplayed().performClick()
         assertTrue(opened)
     }
 
@@ -301,7 +301,7 @@ class ScreensTest {
     private val sampleReport = ro.cristiancasapu.karaoke.library.cleanup.Report(
         renamed = 2, unsure = 1, unchanged = 1, tagFailures = 0,
         lines = listOf(
-            ro.cristiancasapu.karaoke.library.cleanup.ReportLine("track 01.mp3", "Cargo - Ploaia - melodie.mp3", ro.cristiancasapu.karaoke.library.cleanup.LineStatus.RENAMED, source = "PROVIDER"),
+            ro.cristiancasapu.karaoke.library.cleanup.ReportLine("track 01.mp3", "Lumenar - Zefirul - melodie.mp3", ro.cristiancasapu.karaoke.library.cleanup.LineStatus.RENAMED, source = "PROVIDER"),
             ro.cristiancasapu.karaoke.library.cleanup.ReportLine("hora veche.mp3", "Taraf - Hora veche - negativ.mp3", ro.cristiancasapu.karaoke.library.cleanup.LineStatus.UNSURE, source = "AI"),
             ro.cristiancasapu.karaoke.library.cleanup.ReportLine("xyz.mp3", null, ro.cristiancasapu.karaoke.library.cleanup.LineStatus.UNCHANGED, "numele nu poate fi citit"),
         ),
@@ -377,9 +377,9 @@ class ScreensTest {
                     onSave = { a, t -> saved = a to t }, onBack = {})
             }
         }
-        rule.onNodeWithTag("choose_title").performTextReplacement("Ploaia în luna lui marte")
+        rule.onNodeWithTag("choose_title").performTextReplacement("Zefirul în luna lui marte")
         rule.onNodeWithText("Salvează").performClick()
-        assertEquals("Zdob" to "Ploaia în luna lui marte", saved)
+        assertEquals("Zdob" to "Zefirul în luna lui marte", saved)
     }
 
     @Test

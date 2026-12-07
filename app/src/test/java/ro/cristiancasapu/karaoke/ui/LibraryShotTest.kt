@@ -33,7 +33,7 @@ class LibraryShotTest {
         Roots.HOME to listOf(Entry.Folder(music, 57, 0, 0), Entry.Folder(File("/s/Download"), 12, 0, 0)),
         music to listOf(Entry.Folder(File("/s/Music/Muzică populară"), 20, 0, 0), Entry.Folder(File("/s/Music/Pop românesc"), 25, 0, 0), Entry.Folder(File("/s/Music/Negative"), 12, 0, 0)),
         File("/s/Music/Pop românesc") to listOf(
-            song("/s/Music/Pop românesc", "Dacă ploaia s-ar opri", "Cargo", 237),
+            song("/s/Music/Pop românesc", "Dacă zefirul s-ar opri", "Lumenar", 237),
             song("/s/Music/Pop românesc", "Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
             song("/s/Music/Pop românesc", "Pentru un prieten (negativ)", "Mihai Constantinescu", 181),
             song("/s/Music/Pop românesc", "Omul din viața mea", "Cătălin Crișan", 162),
@@ -47,7 +47,7 @@ class LibraryShotTest {
                 LibraryScreen(
                     root = Roots.HOME, roots = listOf(music, File("/s/Download")), sort = Sort.AZ,
                     entriesOf = { d, _, _ -> if (d == Roots.HOME || d == music) tree[d].orEmpty() else tree[File("/s/Music/Pop românesc")].orEmpty() },
-                    nowPlaying = NowPlaying("/s/Music/Pop românesc/Dacă ploaia s-ar opri.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                    nowPlaying = NowPlaying("/s/Music/Pop românesc/Dacă zefirul s-ar opri.mp3", "Dacă zefirul s-ar opri", "Lumenar", true, 237_000),
                     onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
                     onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
                     onSettings = {}, onAbout = {}, refreshKey = 0,

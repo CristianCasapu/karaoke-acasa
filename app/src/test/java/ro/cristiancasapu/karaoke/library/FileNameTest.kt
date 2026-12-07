@@ -8,36 +8,36 @@ class FileNameTest {
 
     @Test
     fun artistDashTitle() {
-        assertEquals("Cargo" to "Dacă ploaia s-ar opri", p("Cargo - Dacă ploaia s-ar opri"))
-        assertEquals("Holograf" to "Ochii tăi", p("Holograf – Ochii tăi"))
+        assertEquals("Lumenar" to "Dacă zefirul s-ar opri", p("Lumenar - Dacă zefirul s-ar opri"))
+        assertEquals("Orizont" to "Norii tăi", p("Orizont – Norii tăi"))
         assertEquals("Phoenix" to "Andrii Popa", p("Phoenix-Andrii Popa".replace("-", " - ")))
     }
 
     @Test
     fun trackNumbersAndJunkAreDropped() {
-        assertEquals("Cargo" to "Ploaia", p("03 - Cargo - Ploaia"))
-        assertEquals("Cargo" to "Ploaia", p("03. Cargo - Ploaia (Official Video)"))
-        assertEquals("Cargo" to "Ploaia", p("Cargo - Ploaia [Lyric Video] (HD)"))
-        assertEquals("Cargo" to "Ploaia", p("Cargo_-_Ploaia"))
+        assertEquals("Lumenar" to "Zefirul", p("03 - Lumenar - Zefirul"))
+        assertEquals("Lumenar" to "Zefirul", p("03. Lumenar - Zefirul (Official Video)"))
+        assertEquals("Lumenar" to "Zefirul", p("Lumenar - Zefirul [Lyric Video] (HD)"))
+        assertEquals("Lumenar" to "Zefirul", p("Lumenar_-_Zefirul"))
         // brackets never hold the title; a negative shows its own badge in the list
-        assertEquals("Cargo" to "Ploaia", p("Cargo - Ploaia (negativ)"))
-        assertEquals("Cargo" to "Ploaia", p("Cargo - Ploaia (Live)"))
-        assertEquals("Cargo" to "Ploaia", p("Cargo - Ploaia (Videoclip Oficial)"))
+        assertEquals("Lumenar" to "Zefirul", p("Lumenar - Zefirul (negativ)"))
+        assertEquals("Lumenar" to "Zefirul", p("Lumenar - Zefirul (Live)"))
+        assertEquals("Lumenar" to "Zefirul", p("Lumenar - Zefirul (Videoclip Oficial)"))
     }
 
     @Test
     fun noDashMeansTitleOnly() {
-        assertEquals(null to "Ploaia", p("Ploaia"))
+        assertEquals(null to "Zefirul", p("Zefirul"))
         assertEquals(null to "Track 05", p("Track 05"))
         assertEquals(null to "Ce frumoasă e iubirea", p("07 Ce frumoasă e iubirea"))
     }
 
     @Test
     fun missingMetadataIsFilledFromTheFileName() {
-        val f = java.io.File("/m/Cargo - Ploaia.mp3")
-        assertEquals("Cargo" to "Ploaia", FileName.complete(f, null, null))
-        assertEquals("Cargo" to "Ploaia", FileName.complete(f, "<unknown>", "Cargo - Ploaia"))
+        val f = java.io.File("/m/Lumenar - Zefirul.mp3")
+        assertEquals("Lumenar" to "Zefirul", FileName.complete(f, null, null))
+        assertEquals("Lumenar" to "Zefirul", FileName.complete(f, "<unknown>", "Lumenar - Zefirul"))
         assertEquals("Iris" to "Floare de nu-mă-uita", FileName.complete(f, "Iris", "Floare de nu-mă-uita"))
-        assertEquals("Cargo" to "Ploaia", FileName.complete(f, "Cargo", null))
+        assertEquals("Lumenar" to "Zefirul", FileName.complete(f, "Lumenar", null))
     }
 }

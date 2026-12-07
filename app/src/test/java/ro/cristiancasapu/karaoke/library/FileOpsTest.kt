@@ -21,13 +21,13 @@ class FileOpsTest {
     @Test
     fun moveTakesLyricsAlong() {
         val src = tmp.newFolder("Music")
-        val a = song(src, "Holograf - Acasă.mp3")
-        val dest = File(src, "Holograf").apply { mkdirs() }
+        val a = song(src, "Orizont - Acasă.mp3")
+        val dest = File(src, "Orizont").apply { mkdirs() }
         val r = FileOps.move(listOf(a), dest)
         assertEquals(MoveResult.Done(listOf(File(dest, a.name))), r)
-        assertTrue(File(dest, "Holograf - Acasă.lrc").isFile)
+        assertTrue(File(dest, "Orizont - Acasă.lrc").isFile)
         assertFalse(a.exists())
-        assertEquals("audio-Holograf - Acasă.mp3", File(dest, a.name).readText())
+        assertEquals("audio-Orizont - Acasă.mp3", File(dest, a.name).readText())
     }
 
     @Test
@@ -89,18 +89,44 @@ class FileOpsTest {
     @Test
     fun oldNegativesBecomeMp4AndKeepTheirLyricsAndCover() {
         val d = tmp.newFolder("Negative")
-        val old = File(d, "Cargo - Ploaia (negativ).m4a").apply { writeText("audio") }
-        val lyrics = File(d, "Cargo - Ploaia (negativ).lrc").apply { writeText("[00:01]a") }
-        val cover = File(d, ".Cargo - Ploaia (negativ).jpg").apply { writeText("img") }
+        val old = File(d, "Lumenar - Zefirul (negativ).m4a").apply { writeText("audio") }
+        val lyrics = File(d, "Lumenar - Zefirul (negativ).lrc").apply { writeText("[00:01]a") }
+        val cover = File(d, ".Lumenar - Zefirul (negativ).jpg").apply { writeText("img") }
         val r = FileOps.toMp4(old)
-        assertEquals(FileOpResult.Ok(File(d, "Cargo - Ploaia (negativ).mp4")), r)
+        assertEquals(FileOpResult.Ok(File(d, "Lumenar - Zefirul (negativ).mp4")), r)
         assertFalse(old.exists())
-        assertEquals("audio", File(d, "Cargo - Ploaia (negativ).mp4").readText())
+        assertEquals("audio", File(d, "Lumenar - Zefirul (negativ).mp4").readText())
         assertTrue(lyrics.isFile && cover.isFile)
         // only the app's own negatives are touched, and nothing is overwritten
-        assertEquals(null, FileOps.legacyNegativeTarget(File(d, "Cargo - Ploaia.m4a")))
-        val again = File(d, "Cargo - Ploaia (negativ).m4a").apply { writeText("x") }
+        assertEquals(null, FileOps.legacyNegativeTarget(File(d, "Lumenar - Zefirul.m4a")))
+        val again = File(d, "Lumenar - Zefirul (negativ).m4a").apply { writeText("x") }
         assertEquals(FileOpResult.Exists, FileOps.toMp4(again))
         assertTrue(again.exists())
+    }
+
+    /**
+     * Plan reparații C1: moving to another volume removes the source only when the copy is identical byte for byte;
+     * a copy of the same size with other bytes leaves the source in place and the bad copy is removed.
+     */
+    @Test
+    fun aCopyWithOtherBytesKeepsTheSource() {
+        val src = tmp.newFolder("A"); val dst = tmp.newFolder("B")
+        val a = File(src, "Melodia Unu.mp3").apply { writeText("audio-bun") }
+        val to = File(dst, a.name)
+        val r = runCatching { FileOps.copyThenRemove(a, to) { f, t -> t.writeText("audio-rău") } }
+        assertTrue(r.isFailure)
+        assertEquals("audio-bun", a.readText())
+        assertFalse(to.exists())
+    }
+
+    @Test
+    fun anIdenticalCopyRemovesTheSource() {
+        val src = tmp.newFolder("A"); val dst = tmp.newFolder("B")
+        val a = File(src, "Melodia Unu.mp3").apply { writeBytes(ByteArray(300_000) { (it % 251).toByte() }) }
+        val bytes = a.readBytes()
+        val to = File(dst, a.name)
+        FileOps.copyThenRemove(a, to) { f, t -> f.copyTo(t) }
+        assertFalse(a.exists())
+        assertTrue(bytes.contentEquals(to.readBytes()))
     }
 }

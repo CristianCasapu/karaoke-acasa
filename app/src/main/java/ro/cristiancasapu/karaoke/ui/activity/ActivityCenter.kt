@@ -13,7 +13,7 @@ enum class TaskKind(val cat: String) {
     CLEANUP("cleanup"), LYRICS("lyrics"), VERSIONS("lyrics"), META("meta"), NEGATIVE("negative"), UPDATE("update"), MOVE("files"), RENAME("files")
 }
 
-/** A background operation on screen: "Caut versurile · Cargo - Ploaia", optionally 37/412 and the current file. */
+/** A background operation on screen: "Caut versurile · Lumenar - Zefirul", optionally 37/412 and the current file. */
 data class Task(val id: Long, val kind: TaskKind, val label: String, val done: Int?, val total: Int?, val detail: String?)
 
 /** What the toast's button does. */

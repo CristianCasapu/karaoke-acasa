@@ -24,7 +24,7 @@ class NegativeClientTest {
     @After fun stop() = server.shutdown()
 
     private fun job(status: String, extra: String = "") =
-        MockResponse().setBody("""{"id":"j1","status":"$status","progress":50,"meta":{"title":"Ploaia","artist":"Cargo"}$extra}""")
+        MockResponse().setBody("""{"id":"j1","status":"$status","progress":50,"meta":{"title":"Zefirul","artist":"Lumenar"}$extra}""")
 
     private val lyrics = ""","lyrics":{"source":"lrclib","synced":true,"lines":[{"start":1.0,"end":2.0,"text":"Unu"},{"start":3.5,"end":4.0,"text":"Doi"}],"text":"Unu\nDoi"}"""
 
@@ -38,14 +38,14 @@ class NegativeClientTest {
         server.enqueue(job("done", lyrics + ""","instrumental":{"status":"done","progress":100}"""))
         server.enqueue(
             MockResponse().setBody("AUDIO")
-                .setHeader("Content-Disposition", "attachment; filename*=UTF-8''Cargo%20-%20Ploaia%20%28negativ%29.m4a"),
+                .setHeader("Content-Disposition", "attachment; filename*=UTF-8''Lumenar%20-%20Zefirul%20%28negativ%29.m4a"),
         )
         val stages = mutableListOf<NegStage>()
         val r = neg.create(link, tmp.root) { stages += it }
         r as NegStage.Done
-        assertEquals("Cargo - Ploaia (negativ).m4a", r.file.name)
+        assertEquals("Lumenar - Zefirul (negativ).m4a", r.file.name)
         assertEquals("AUDIO", r.file.readText())
-        val lrc = File(tmp.root, "Cargo - Ploaia (negativ).lrc")
+        val lrc = File(tmp.root, "Lumenar - Zefirul (negativ).lrc")
         assertEquals(listOf(1000L, 3500L), Lrc.parse(lrc.readText()).lines.map { it.timeMs })
         assertTrue(NegStage.Separating(40) in stages)
         assertTrue(stages.first() is NegStage.Downloading)
@@ -89,7 +89,7 @@ class NegativeClientTest {
 
     @Test
     fun linkIsFoundInSharedText() {
-        assertEquals("https://youtu.be/abcdefghijk?si=1", Links.youtube("Uite: Cargo https://youtu.be/abcdefghijk?si=1 !"))
+        assertEquals("https://youtu.be/abcdefghijk?si=1", Links.youtube("Uite: Lumenar https://youtu.be/abcdefghijk?si=1 !"))
         assertEquals("https://music.youtube.com/watch?v=abc", Links.youtube("https://music.youtube.com/watch?v=abc"))
         assertEquals("https://www.youtube.com/shorts/abc", Links.youtube("x https://www.youtube.com/shorts/abc"))
         assertNull(Links.youtube("https://vimeo.com/1"))
