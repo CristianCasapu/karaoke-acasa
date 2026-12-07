@@ -52,6 +52,10 @@ data class Prefs(
     val ratings: Map<String, Int> = emptyMap(),
     /** Files whose tag still has to get the rating (spec „Favorite și stele”). */
     val ratingPending: List<ro.cristiancasapu.karaoke.library.PendingWrites.Entry> = emptyList(),
+    /** #41: a song's own step (path -> −4…+4), set from the player; first over [transposeGeneral]. */
+    val transpose: Map<String, Int> = emptyMap(),
+    /** #41: the step every song plays at unless it has its own. */
+    val transposeGeneral: Int = 0,
 ) {
     companion object {
         const val FONT_MIN = 18
@@ -81,6 +85,8 @@ class Settings(
         val roots = stringPreferencesKey("music_roots")
         val edited = stringSetPreferencesKey("edited_txt")
         val kinds = stringSetPreferencesKey("kind_marks")
+        val transpose = stringSetPreferencesKey("transpose")
+        val transposeGeneral = androidx.datastore.preferences.core.intPreferencesKey("transpose_general")
         val playMode = stringPreferencesKey("play_mode")
         val about = booleanPreferencesKey("about_shown")
         val autoUpdate = booleanPreferencesKey("auto_update")
@@ -104,6 +110,8 @@ class Settings(
         musicRoots = p[K.roots]?.split("\n")?.filter { it.isNotBlank() } ?: listOfNotNull(p[K.root]),
         editedTxt = p[K.edited].orEmpty(),
         kindMarks = KindMarks.decode(p[K.kinds].orEmpty()),
+        transpose = Transpose.decode(p[K.transpose].orEmpty()),
+        transposeGeneral = Transpose.clamp(p[K.transposeGeneral] ?: 0),
         playMode = PlayMode.parse(p[K.playMode]),
         aboutShown = p[K.about] ?: false,
         autoUpdate = p[K.autoUpdate] ?: true,
@@ -146,6 +154,16 @@ class Settings(
     }
     suspend fun remapKinds(moves: Map<String, String>) = context.store.edit {
         it[K.kinds] = KindMarks.remap(it[K.kinds].orEmpty(), moves)
+    }
+    /** A song's own step; null, or the general step, removes it (the song follows the general step again). */
+    suspend fun setTranspose(path: String, n: Int?) = context.store.edit {
+        val general = it[K.transposeGeneral] ?: 0
+        val m = Transpose.decode(it[K.transpose].orEmpty()) - path
+        it[K.transpose] = Transpose.encode(if (n == null || Transpose.clamp(n) == general) m else m + (path to Transpose.clamp(n)))
+    }
+    suspend fun setTransposeGeneral(n: Int) = context.store.edit { it[K.transposeGeneral] = Transpose.clamp(n) }
+    suspend fun remapTranspose(moves: Map<String, String>) = context.store.edit {
+        it[K.transpose] = Transpose.remap(it[K.transpose].orEmpty(), moves)
     }
     suspend fun setPlayMode(m: PlayMode) = context.store.edit { it[K.playMode] = m.name }
     suspend fun setAboutShown() = context.store.edit { it[K.about] = true }
