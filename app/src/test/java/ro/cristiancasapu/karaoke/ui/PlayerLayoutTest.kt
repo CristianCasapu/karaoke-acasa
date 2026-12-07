@@ -2,6 +2,7 @@ package ro.cristiancasapu.karaoke.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -108,6 +109,22 @@ class PlayerLayoutTest {
         rule.assertAllClickablesAtLeast()
         rule.onNodeWithText("Editează versurile").performClick()
         assertTrue(edited)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun karaokeIsOffByDefaultAndOnlyForSyncedLyrics() {
+        // Replaces ScreensTest.syncedLyricsOfferKaraokeOffByDefault, from before the switch moved into ⋮.
+        assertEquals(false, ro.cristiancasapu.karaoke.settings.Prefs().karaoke)
+        player()
+        rule.onNodeWithContentDescription("Meniu").performClick()
+        rule.onNodeWithTag("karaoke").assertIsOff()
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun plainLyricsHaveNoKaraokeInTheMenu() {
+        player(LyricsUi.Shown(Lyrics(false, emptyList(), "Primul vers"), false))
+        rule.onNodeWithContentDescription("Meniu").performClick()
+        rule.onNodeWithText("Activare mod karaoke").assertDoesNotExist()
     }
 
     @Test @Config(qualifiers = "w360dp-h640dp-port")
