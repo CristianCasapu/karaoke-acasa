@@ -262,6 +262,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _library.value = Library.Ready(withMeta, MusicRoot.guess(withMeta, volumeRoots()))
             cleanNewFiles(withMeta)
             countToClean(withMeta)
+            importRatings(withMeta)
+        }
+    }
+
+    private var ratingImport: kotlinx.coroutines.Job? = null
+
+    /**
+     * Ratings already in the tags of files the app has not seen (new songs, a reinstall), in the background and in
+     * small batches; a song rated or un-rated in the app, or still queued, keeps the app's choice.
+     */
+    private fun importRatings(tracks: List<Track>) {
+        if (ratingImport?.isActive == true) return
+        ratingImport = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val seen = ro.cristiancasapu.karaoke.library.tags.RatingSeen(File(getApplication<Application>().filesDir, "ratings-seen.txt"))
+                val roots = Roots.normalize(settings.current().musicRoots)
+                val fresh = seen.fresh(Roots.within(roots, tracks).map { it.file.path })
+                for (chunk in fresh.chunked(50)) {
+                    val p = settings.current()
+                    val known = p.ratings + p.ratingPending.associate { it.path to 0 }
+                    val found = ro.cristiancasapu.karaoke.library.tags.RatingImport.run(chunk, known)
+                    if (found.isNotEmpty()) settings.adoptRatings(found)
+                    seen.add(chunk)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w("rating", "import eșuat", mapOf("type" to e.javaClass.simpleName))
+            }
         }
     }
 

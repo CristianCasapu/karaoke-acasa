@@ -1,0 +1,65 @@
+package ro.cristiancasapu.karaoke.library.tags
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+
+/** Spec „Favorite și stele”: ratings found in files the app has not seen yet come back (new files, reinstall). */
+class RatingImportTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    @Test
+    fun firstRunReturnsAll() {
+        val seen = RatingSeen(File(tmp.root, "ratings-seen.txt"))
+        assertEquals(listOf("/m/a.mp3", "/m/b.mp3"), seen.fresh(listOf("/m/a.mp3", "/m/b.mp3")))
+    }
+
+    @Test
+    fun secondRunOnlyNew() {
+        val seen = RatingSeen(File(tmp.root, "ratings-seen.txt"))
+        seen.add(listOf("/m/a.mp3"))
+        assertEquals(listOf("/m/b.mp3"), seen.fresh(listOf("/m/a.mp3", "/m/b.mp3")))
+        assertEquals(listOf("/m/b.mp3"), RatingSeen(File(tmp.root, "ratings-seen.txt")).fresh(listOf("/m/a.mp3", "/m/b.mp3")))
+    }
+
+    @Test
+    fun importAdoptsOnlyUnknown() = runBlocking {
+        val found = RatingImport.run(listOf("/m/a.mp3", "/m/b.mp3"), mapOf("/m/a.mp3" to 2), read = { 5 })
+        assertEquals(mapOf("/m/b.mp3" to 5), found)
+    }
+
+    @Test
+    fun importSkipsSlowFile() = runBlocking {
+        val t0 = System.currentTimeMillis()
+        val found = RatingImport.run(listOf("/m/a.mp3", "/m/b.mp3"), emptyMap(), perFileMs = 100, read = { f ->
+            if (f.name == "a.mp3") { Thread.sleep(5_000); 3 } else 4
+        })
+        assertEquals(mapOf("/m/b.mp3" to 4), found)
+        assertTrue(System.currentTimeMillis() - t0 < 2_000)
+    }
+
+    @Test
+    fun importStopsOnCancel() = runBlocking {
+        val reads = AtomicInteger()
+        val job = async(Dispatchers.Default) {
+            RatingImport.run((1..100).map { "/m/$it.mp3" }, emptyMap(), read = { reads.incrementAndGet(); Thread.sleep(20); 4 })
+        }
+        delay(150)
+        job.cancel()
+        val r = runCatching { job.await() }
+        assertTrue(r.exceptionOrNull() is CancellationException)
+        val after = reads.get()
+        delay(200)
+        assertTrue("reads went on after cancel: $after -> ${reads.get()}", reads.get() <= after + 1)
+        assertTrue(after < 100)
+    }
+}
