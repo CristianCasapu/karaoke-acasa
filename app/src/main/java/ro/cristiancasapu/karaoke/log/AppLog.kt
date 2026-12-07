@@ -42,6 +42,8 @@ object AppLog {
     private var sinceFlush = 0
     private var crashInstalled = false
 
+    val ready: Boolean get() = synchronized(lock) { file != null }
+
     fun init(ctx: Context, send: suspend (List<LogEvent>) -> Boolean) = init(ctx.filesDir, true, send)
 
     internal fun init(dir: File, autoFlush: Boolean = true, send: suspend (List<LogEvent>) -> Boolean) {

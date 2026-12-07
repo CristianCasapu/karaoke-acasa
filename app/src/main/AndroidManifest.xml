@@ -56,6 +56,9 @@
             </intent-filter>
         </service>
         <receiver
+            android:name=".library.cleanup.CleanupStopReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".update.InstallReceiver"
             android:exported="false" />
         <provider

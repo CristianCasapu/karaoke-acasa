@@ -9,7 +9,8 @@ object TargetName {
     private const val MAX_BASE_BYTES = 170
     private val FORBIDDEN = Regex("""[/\\:*?"<>|\x00-\x1F\x7F]""")
     private val SPACES = Regex("""\s+""")
-    private val SHAPE = Regex("""^(.+?) - (.+) - (melodie|negativ)$""")
+    private val SHAPE = Regex("""^(.+?) - (.+) - (melodie|negativ)(?: \(\d+\))?$""")
+    private val SUFFIX = Regex(""" \(\d+\)$""")
     private val BRACKETS = Regex("""[()\[\]\{\}]""")
 
     fun word(kind: Kind): String = if (kind == Kind.NEGATIVE) "negativ" else "melodie"
@@ -50,6 +51,9 @@ object TargetName {
         val (a, t) = m.groupValues[1].trim() to m.groupValues[2].trim()
         return a.isNotEmpty() && t.isNotEmpty() && !BRACKETS.containsMatchIn(a + t) && !FORBIDDEN.containsMatchIn(a + t)
     }
+
+    /** True when [current] is [wanted] or a numbered copy of it ("[wanted] (2)"): nothing to rename. */
+    fun sameAs(current: String, wanted: String): Boolean = current == wanted || SUFFIX.replace(current, "") == wanted
 
     /** [base], or "[base] (n)" when a file with that name exists in [dir] or is [taken] by this batch. */
     fun free(dir: File, base: String, ext: String, taken: Set<String>): String {

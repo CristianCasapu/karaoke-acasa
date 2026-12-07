@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import ro.cristiancasapu.karaoke.R
 import ro.cristiancasapu.karaoke.library.Kind
 import ro.cristiancasapu.karaoke.library.Track
 import ro.cristiancasapu.karaoke.library.tags.TagFile
@@ -109,6 +110,7 @@ object Cleanup {
     }
 
     private fun enqueue(ctx: Context, id: String, manual: Boolean) {
+        stopFile(ctx).delete() // a stop asked for an earlier batch does not stop this one
         val req = OneTimeWorkRequestBuilder<CleanupWorker>()
             .setInputData(input(id, manual))
             .setConstraints(constraints)
@@ -125,7 +127,25 @@ object Cleanup {
         enqueue(ctx, id, manual = id.contains("-m"))
     }
 
-    fun cancel(ctx: Context) { WorkManager.getInstance(ctx).cancelUniqueWork(WORK) }
+    /** "Oprește": the batch ends here; what was done is kept, reported and can be undone. */
+    fun closeStopped(ctx: Context, id: String, partial: Report?) {
+        val journal = CleanupJournal(dir(ctx))
+        if (journal.steps(id).isNotEmpty() || journal.pending() == id) journal.done(id)
+        partial?.let { saveReport(ctx, id, it) }
+        queueFile(ctx, id).delete()
+        stopFile(ctx).delete()
+    }
+
+    private fun stopFile(ctx: Context) = File(dir(ctx), "stop-requested")
+
+    /** The owner pressed "Oprește" (here or in the notification): set before the work is cancelled. */
+    fun stopRequested(ctx: Context) = stopFile(ctx).exists()
+
+    fun cancel(ctx: Context) {
+        dir(ctx).mkdirs()
+        stopFile(ctx).writeText("1")
+        WorkManager.getInstance(ctx).cancelUniqueWork(WORK)
+    }
 
     internal fun saveReport(ctx: Context, id: String, r: Report) =
         reportFile(ctx, id).writeText(json.encodeToString(Report.serializer(), r))
@@ -164,7 +184,7 @@ object Cleanup {
             },
             scan = { paths -> MediaScannerConnection.scanFile(ctx, paths.toTypedArray(), null, null) },
         )
-        val planner = CleanupPlanner(meta, { names -> lyrics.parseBatch(names) }, TagFile::read)
+        val planner = CleanupPlanner(meta, { names -> lyrics.parseBatch(names) }, TagFile::read) { n -> ctx.getString(R.string.cleanup_ai_reading, n) }
         return CleanupDeps(planner, runner, journal, dir(ctx), { store.all() }, { settings.current().kindMarks })
     }
 }

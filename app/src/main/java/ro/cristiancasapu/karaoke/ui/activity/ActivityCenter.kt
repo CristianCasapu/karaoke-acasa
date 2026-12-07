@@ -63,12 +63,15 @@ object ActivityCenter {
             throw e
         } catch (e: Exception) {
             AppLog.e(kind.cat, "eroare", mapOf("label" to label, "ms" to System.currentTimeMillis() - t0, "error" to e.toString()))
-            finish(Done(kind, e.message ?: e.javaClass.simpleName, false, null))
+            finish(Done(kind, failText, false, null)) // the details are in the log
             throw e
         } finally {
             _running.update { list -> list.filterNot { it.id == id } }
         }
     }
+
+    /** The toast after a failure (set from the app's texts); what failed is in the log. */
+    @Volatile var failText: String = ""
 
     /** A quick operation that did not need a spinner (moving, renaming): only its result. */
     fun finish(d: Done) {

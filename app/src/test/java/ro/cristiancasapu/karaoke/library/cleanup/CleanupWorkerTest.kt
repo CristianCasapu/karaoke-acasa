@@ -99,7 +99,7 @@ class CleanupWorkerTest {
         assertEquals(2, d.journal.steps("c1").count { it.state == JournalStep.DONE })
         assertTrue(files.drop(2).all { it.exists() })
         val r = d.runner.run("c1", items, manual = true) { _, _, _ -> }
-        assertEquals(3, r.renamed)
+        assertEquals(5, r.renamed) // the files done before the stop count too
         assertEquals(null, d.journal.pending())
     }
 
@@ -113,5 +113,35 @@ class CleanupWorkerTest {
         assertFalse(Cleanup.autoBatch(listOf("/m/c.mp3"), enabled = false, firstDone = true))
         assertFalse(Cleanup.autoBatch(listOf("/m/c.mp3"), enabled = true, firstDone = false))
         assertFalse(Cleanup.autoBatch(emptyList(), enabled = true, firstDone = true))
+    }
+
+    @Test
+    fun stoppedBatchIsClosedNotResumed() = runTest {
+        val d = deps()
+        val files = (1..4).map { song("s$it.mp3") }
+        val id = Cleanup.queue(ctx, manual = true, files.map { Track(it, null, null, 1, 0) })
+        val items = files.mapIndexed { n, f -> PlanItem(f, Identity("Artist", "Titlu $n", Source.AI), Kind.SONG, false, null, null) }
+        val job = async { d.runner.run(id, items, manual = true) { done, _, _ -> if (done == 2) this.cancel() } }
+        try { job.await() } catch (_: CancellationException) { }
+        assertTrue(!Cleanup.stopRequested(ctx))
+        Cleanup.cancel(ctx)
+        assertTrue(Cleanup.stopRequested(ctx))
+        Cleanup.closeStopped(ctx, id, d.runner.partial)
+        assertFalse(Cleanup.stopRequested(ctx))
+        assertEquals(null, d.journal.pending()) // "Oprește" means stop: nothing restarts at the next start
+        assertFalse(Cleanup.queueFile(ctx, id).exists())
+        assertEquals(2, Cleanup.report(ctx, id)!!.renamed)
+        assertTrue(d.journal.list().single { it.id == id }.finished) // and it can be undone from Settings
+    }
+
+    @Test
+    fun workerWritesTheAppLogWithoutTheScreen() = runTest {
+        ro.cristiancasapu.karaoke.log.AppLog.reset()
+        File(ctx.filesDir, "log/events.jsonl").delete()
+        val f = song("Holograf - Ochii tai.mp3")
+        val id = Cleanup.queue(ctx, manual = true, listOf(Track(f, "Ochii tai", null, 200_000, 0)))
+        TestListenableWorkerBuilder<CleanupWorker>(ctx).setInputData(Cleanup.input(id, manual = true)).build().doWork()
+        val log = File(ctx.filesDir, "log/events.jsonl")
+        assertTrue(log.isFile && log.readText().contains("\"cat\":\"cleanup\""))
     }
 }

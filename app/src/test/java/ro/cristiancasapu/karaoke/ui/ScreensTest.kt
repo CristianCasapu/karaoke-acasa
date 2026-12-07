@@ -269,6 +269,21 @@ class ScreensTest {
     }
 
     @Test
+    fun reportReasonsAreInRomanianNotCodes() {
+        val C = ro.cristiancasapu.karaoke.library.cleanup.Reasons
+        val lines = listOf(
+            ro.cristiancasapu.karaoke.library.cleanup.ReportLine("lipsa.mp3", null, ro.cristiancasapu.karaoke.library.cleanup.LineStatus.UNCHANGED, C.MISSING, "AI", error = C.MISSING),
+            ro.cristiancasapu.karaoke.library.cleanup.ReportLine("x.mp3", "A - B - melodie.mp3", ro.cristiancasapu.karaoke.library.cleanup.LineStatus.RENAMED, C.TAGS_FAILED, "AI", error = "tags: CannotReadException: boom"),
+        )
+        val r = ro.cristiancasapu.karaoke.library.cleanup.Report(1, 0, 1, 1, lines)
+        rule.setContent { KaraokeTheme { ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen(r, onUndo = {}, onBack = {}) } }
+        rule.onNodeWithText("Fișierul nu mai există", substring = true).assertExists()
+        rule.onNodeWithText("Tag-urile nu au putut fi scrise", substring = true).assertExists()
+        rule.onNodeWithText("CannotReadException", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("missing", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun undoAsksFirstThenUndoes() {
         var undone = 0
         rule.setContent { KaraokeTheme { ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen(sampleReport, onUndo = { undone++ }, onBack = {}) } }

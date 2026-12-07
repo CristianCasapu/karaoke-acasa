@@ -28,6 +28,7 @@ import java.util.UUID
 import ro.cristiancasapu.karaoke.log.TelemetryApi
 import ro.cristiancasapu.karaoke.log.Device
 import ro.cristiancasapu.karaoke.log.AppLog
+import ro.cristiancasapu.karaoke.log.LogSetup
 import ro.cristiancasapu.karaoke.meta.ownedBy
 import ro.cristiancasapu.karaoke.meta.with
 import ro.cristiancasapu.karaoke.meta.Covers
@@ -150,6 +151,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        ActivityCenter.failText = str(R.string.activity_failed)
         viewModelScope.launch { vol.changes().collect { _volume.value = it } }
         startLog()
         watchCleanup()
@@ -325,11 +327,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** "Anulează": old tags and names back, last file first; the app's marks and metadata follow. */
     fun undoCleanup(id: String) = viewModelScope.launch {
         if (_cleanup.value.running) { _notice.value = str(R.string.busy_cleanup); return@launch }
-        val n = ActivityCenter.track(TaskKind.CLEANUP, str(R.string.undo_running)) { _ ->
-            val count = CleanupJournal(Cleanup.dir(getApplication())).undo(id, metaStore) { m -> remapMarks(m) }
-            Outcome(count, str(R.string.toast_undone, count))
+        val u = ActivityCenter.track(TaskKind.CLEANUP, str(R.string.undo_running)) { _ ->
+            val r = CleanupJournal(Cleanup.dir(getApplication())).undo(id, metaStore) { m -> remapMarks(m) }
+            Outcome(r, if (r.failed == 0) str(R.string.toast_undone, r.restored) else str(R.string.toast_undone_partial, r.restored, r.failed), r.failed == 0)
         }
-        AppLog.i("cleanup", "anulată", mapOf("id" to id, "files" to n))
+        AppLog.i("cleanup", "anulată", mapOf("id" to id, "files" to u.restored, "failed" to u.failed))
         reportOpen.value = null
         _meta.value = withContext(Dispatchers.IO) { metaStore.all() }
         CoverCache.changed()
@@ -472,14 +474,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- jurnalul aplicației (trimis la server pentru depanare, proprietarul 2026-12-06) ----
 
     private fun startLog() {
-        val app = getApplication<Application>()
-        AppLog.init(app) { events ->
-            val p = settings.current()
-            val token = settings.token()
-            if (p.apiUrl.isBlank() || token.isNullOrBlank()) false
-            else TelemetryApi(p.apiUrl, token, http).send(device(app), events)
-        }
-        AppLog.crashHandler()
+        LogSetup.ensure(getApplication())
         AppLog.i("app", "pornire", mapOf("version" to BuildConfig.VERSION_NAME))
         viewModelScope.launch {
             while (true) {
@@ -487,13 +482,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 delay(60_000)
             }
         }
-    }
-
-    private fun device(app: Application): Device {
-        val f = File(app.filesDir, "log/install_id")
-        val id = runCatching { f.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
-            ?: UUID.randomUUID().toString().also { runCatching { f.parentFile?.mkdirs(); f.writeText(it) } }
-        return Device(Build.MODEL ?: "", Build.VERSION.RELEASE ?: "", BuildConfig.VERSION_NAME, id)
     }
 
     // ---- versuri ----

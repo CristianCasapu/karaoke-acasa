@@ -41,6 +41,7 @@ import ro.cristiancasapu.karaoke.library.cleanup.JournalSummary
 import ro.cristiancasapu.karaoke.library.cleanup.LineStatus
 import ro.cristiancasapu.karaoke.library.cleanup.Report
 import ro.cristiancasapu.karaoke.library.cleanup.ReportLine
+import ro.cristiancasapu.karaoke.library.cleanup.Reasons
 import ro.cristiancasapu.karaoke.ui.TOUCH
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -111,6 +112,18 @@ fun CleanupReportScreen(report: Report, onUndo: () -> Unit, onBack: () -> Unit) 
     }
 }
 
+/** The report keeps codes (it is saved); the screen shows the app's texts. Technical details go to the log only. */
+private fun reasonText(code: String?): Int? = when (code) {
+    null -> null
+    Reasons.DEFERRED -> R.string.reason_deferred
+    Reasons.NO_ARTIST -> R.string.reason_no_artist
+    Reasons.UNREADABLE -> R.string.reason_unreadable
+    Reasons.MISSING -> R.string.reason_missing
+    Reasons.RENAME_FAILED -> R.string.reason_rename_failed
+    Reasons.TAGS_FAILED -> R.string.reason_tags_failed
+    else -> R.string.reason_error
+}
+
 @Composable
 private fun Line(l: ReportLine) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -120,8 +133,7 @@ private fun Line(l: ReportLine) {
             sourceLabel(l.source)?.let { stringResource(it) },
             if (l.status == LineStatus.UNSURE) stringResource(R.string.report_badge_unsure) else null,
             if (l.status == LineStatus.DEFERRED) stringResource(R.string.report_badge_deferred) else null,
-            l.reason?.takeIf { l.error == null },
-            l.error,
+            reasonText(l.reason)?.let { stringResource(it) },
         )
         if (bits.isNotEmpty()) {
             Text(bits.joinToString(" · "), fontSize = 16.sp,

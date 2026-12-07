@@ -254,4 +254,15 @@
     <string name="volume_down">Mai încet</string>
     <string name="volume_up">Mai tare</string>
     <string name="volume_percent">%1$d la sută</string>
+    <!-- De ce un fișier a rămas cum era -->
+    <string name="reason_deferred">AI-ul nu a răspuns acum; se reia data viitoare</string>
+    <string name="reason_no_artist">Nu am găsit artistul</string>
+    <string name="reason_unreadable">Numele nu poate fi citit</string>
+    <string name="reason_missing">Fișierul nu mai există</string>
+    <string name="reason_rename_failed">Nu am putut redenumi fișierul</string>
+    <string name="reason_tags_failed">Tag-urile nu au putut fi scrise</string>
+    <string name="reason_error">A apărut o eroare la acest fișier</string>
+    <string name="cleanup_ai_reading">AI-ul citește %1$d nume</string>
+    <string name="activity_failed">Nu a reușit. Detaliile sunt în jurnalul aplicației.</string>
+    <string name="toast_undone_partial">Am anulat curățenia pentru %1$d fișiere. %2$d nu au putut fi puse înapoi (numele vechi e ocupat sau fișierul lipsește); le poți anula din nou din Setări.</string>
 </resources>

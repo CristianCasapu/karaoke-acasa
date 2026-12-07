@@ -3,7 +3,10 @@ package ro.cristiancasapu.karaoke.library.cleanup
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -12,7 +15,11 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import ro.cristiancasapu.karaoke.log.LogSetup
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -30,6 +37,7 @@ class CleanupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
         val ctx = applicationContext
         val id = inputData.getString("id") ?: return@coroutineScope Result.failure()
         val manual = inputData.getBoolean("manual", true)
+        LogSetup.ensure(ctx) // also when WorkManager runs the batch without the app on screen
         val d = Cleanup.deps(ctx)
         if (d == null) {
             AppLog.w("cleanup", "fără server sau token", mapOf("id" to id))
@@ -46,9 +54,22 @@ class CleanupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
         }
         val planning = ctx.getString(R.string.cleanup_phase_plan)
         val renaming = ctx.getString(R.string.cleanup_phase_run)
-        val items = d.planner.plan(tracks, d.infos(), d.marks()) { done, total, what -> now.set(Progress(planning, done, total, what)) }
-        val report = d.runner.run(id, items, manual) { done, total, what -> now.set(Progress(renaming, done, total, what)) }
-        ticker.cancel()
+        val report = try {
+            val items = d.planner.plan(tracks, d.infos(), d.marks()) { done, total, what -> now.set(Progress(planning, done, total, what)) }
+            d.runner.run(id, items, manual) { done, total, what -> now.set(Progress(renaming, done, total, what)) }
+        } catch (e: CancellationException) {
+            // "Oprește" (the app or the notification): the batch ends; a stop by the system resumes later.
+            if (Cleanup.stopRequested(ctx)) {
+                withContext(NonCancellable) {
+                    Cleanup.closeStopped(ctx, id, d.runner.partial)
+                    AppLog.i("cleanup", "oprită", mapOf("id" to id, "renamed" to d.runner.partial?.renamed))
+                    AppLog.flush()
+                }
+            }
+            throw e
+        } finally {
+            ticker.cancel()
+        }
         Cleanup.saveReport(ctx, id, report)
         Cleanup.seen(ctx).add(report.lines.mapNotNull { l -> l.to?.let { to -> tracks.firstOrNull { it.file.name == l.from }?.file?.resolveSibling(to)?.path } })
         Cleanup.queueFile(ctx, id).delete()
@@ -95,7 +116,9 @@ class CleanupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
             .setProgress(p.total, p.done, p.total == 0)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .addAction(0, ctx.getString(R.string.cleanup_stop), WorkManager.getInstance(ctx).createCancelPendingIntent(id))
+            .addAction(0, ctx.getString(R.string.cleanup_stop), PendingIntent.getBroadcast(
+                ctx, 0, Intent(ctx, CleanupStopReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ))
             .build()
     }
 
@@ -125,4 +148,9 @@ class CleanupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
             if (r.deferred > 0) append(ctx.getString(R.string.cleanup_summary_deferred, r.deferred))
         }
     }
+}
+
+/** "Oprește" in the progress notification: the same stop as in the app (the batch ends, it does not resume). */
+class CleanupStopReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) = Cleanup.cancel(ctx)
 }

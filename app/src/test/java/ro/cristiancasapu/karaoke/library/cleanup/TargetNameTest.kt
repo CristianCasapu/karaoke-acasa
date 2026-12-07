@@ -59,4 +59,11 @@ class TargetNameTest {
         assertEquals("Cargo - Ploaia - negativ (3)", TargetName.free(dir, "Cargo - Ploaia - negativ", "mp3", emptySet()))
         assertEquals("Cargo - Ploaia - negativ", TargetName.free(dir, "Cargo - Ploaia - negativ", "mp4", emptySet()))
     }
+
+    @Test
+    fun aSuffixedDuplicateIsAlreadyInFormat() {
+        assertTrue(TargetName.isTarget("Cargo - Ploaia - melodie (2)", Kind.SONG))
+        assertTrue(TargetName.isTarget("Cargo - Ploaia - negativ (13)", Kind.NEGATIVE))
+        assertFalse(TargetName.isTarget("Cargo - Ploaia (Live) - melodie (2)", Kind.SONG))
+    }
 }

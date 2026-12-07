@@ -9,6 +9,7 @@ import ro.cristiancasapu.karaoke.library.FileOpResult
 import ro.cristiancasapu.karaoke.lyrics.Sidecar
 import ro.cristiancasapu.karaoke.library.tags.TagFile
 import ro.cristiancasapu.karaoke.library.tags.Tags
+import ro.cristiancasapu.karaoke.library.tags.WriteResult
 import ro.cristiancasapu.karaoke.meta.MetaStore
 import ro.cristiancasapu.karaoke.meta.SongInfo
 import java.io.File
@@ -26,6 +27,8 @@ data class JournalStep(
     val before: SavedTags? = null,
     val hadCover: Boolean = false,
     val info: SongInfo? = null,
+    /** The file's report line, once it is done: a resumed batch reports the files done before the stop too. */
+    val line: ReportLine? = null,
 ) {
     companion object {
         const val PLANNED = "planned"
@@ -37,6 +40,9 @@ data class JournalStep(
 
 @Serializable
 private data class JournalFile(val id: String, val manual: Boolean, val started: Long, val finished: Boolean = false, val steps: List<JournalStep> = emptyList())
+
+/** What "Anulează" managed: files put back, and files that could not be (their steps stay in the journal). */
+data class UndoResult(val restored: Int, val failed: Int)
 
 data class JournalSummary(val id: String, val manual: Boolean, val started: Long, val files: Int, val finished: Boolean)
 
@@ -67,7 +73,8 @@ class CleanupJournal(private val dir: File) {
 
     @Synchronized fun record(id: String, step: JournalStep) {
         val j = load(id) ?: return
-        save(j.copy(steps = j.steps.filter { it.n != step.n } + step))
+        // Keyed by the file, not by its place in the plan: a resumed batch re-plans and the places can shift.
+        save(j.copy(steps = j.steps.filter { it.from != step.from } + step))
     }
 
     @Synchronized fun steps(id: String): List<JournalStep> = load(id)?.steps.orEmpty()
@@ -98,34 +105,51 @@ class CleanupJournal(private val dir: File) {
         File(dir, id).deleteRecursively()
     }
 
-    /** Old tags back, then old names, last file first. Returns how many files were restored. */
-    suspend fun undo(id: String, store: MetaStore?, onMoved: (Map<File, File>) -> Unit): Int = withContext(Dispatchers.IO) {
-        val j = synchronized(this@CleanupJournal) { load(id) } ?: return@withContext 0
+    /**
+     * Old tags back, then old names, last file first; the app's metadata as it was before. Steps that cannot be
+     * undone (the old name is taken, the file is gone) stay in the journal, so they can be tried again.
+     */
+    suspend fun undo(id: String, store: MetaStore?, onMoved: (Map<File, File>) -> Unit): UndoResult = withContext(Dispatchers.IO) {
+        val j = synchronized(this@CleanupJournal) { load(id) } ?: return@withContext UndoResult(0, 0)
         var restored = 0
+        val failed = mutableListOf<JournalStep>()
         for (s in j.steps.sortedByDescending { it.n }) {
-            if (s.state == JournalStep.PLANNED) continue
             val from = File(s.from)
-            var current = File(s.to ?: s.from)
+            val to = s.to?.let(::File)
+            if (s.state == JournalStep.PLANNED) {
+                // The process died around the rename: put it back only if it happened.
+                if (to != null && to != from && to.isFile && !from.exists()) {
+                    val r = FileOps.rename(to, Sidecar.base(from))
+                    if (r is FileOpResult.Ok) { onMoved(mapOf(to to r.file)); store?.remap(mapOf(to.path to r.file.path)); restored++ }
+                    else failed += s
+                }
+                continue
+            }
+            var current = to ?: from
+            var ok = current.isFile
             var changed = false
-            if (s.before != null && current.isFile) {
+            if (ok && s.before != null) {
                 val cover = coverFile(id, s.n).takeIf { s.hadCover && it.isFile }?.readBytes()
                 val b = s.before
-                TagFile.restore(current, Tags(b.artist, b.title, b.album, b.year, cover))
-                changed = true
+                if (TagFile.restore(current, Tags(b.artist, b.title, b.album, b.year, cover)) is WriteResult.Ok) changed = true else ok = false
             }
-            if (current != from && current.isFile && !from.exists()) {
-                val r = FileOps.rename(current, Sidecar.base(from))
+            if (ok && current != from) {
+                val r = if (from.exists()) null else FileOps.rename(current, Sidecar.base(from))
                 if (r is FileOpResult.Ok) {
                     onMoved(mapOf(current to r.file))
                     store?.remap(mapOf(current.path to r.file.path))
                     current = r.file
                     changed = true
-                }
+                } else ok = false
             }
-            if (s.info != null && current == from) store?.put(from.path, s.info)
+            if (!ok) { failed += s; continue }
+            // What the cleanup wrote in the app's metadata goes too: the next look-up starts from the old state.
+            if (s.info != null) store?.put(from.path, s.info) else store?.remove(from.path, s.to ?: s.from)
             if (changed) restored++
         }
-        synchronized(this@CleanupJournal) { delete(id) }
-        restored
+        synchronized(this@CleanupJournal) {
+            if (failed.isEmpty()) delete(id) else save(j.copy(steps = failed))
+        }
+        UndoResult(restored, failed.size)
     }
 }

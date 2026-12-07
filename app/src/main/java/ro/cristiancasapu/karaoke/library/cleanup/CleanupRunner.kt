@@ -1,11 +1,13 @@
 package ro.cristiancasapu.karaoke.library.cleanup
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import ro.cristiancasapu.karaoke.library.FileOpResult
 import ro.cristiancasapu.karaoke.library.FileOps
+import ro.cristiancasapu.karaoke.library.Identity
 import ro.cristiancasapu.karaoke.library.Source
 import ro.cristiancasapu.karaoke.library.tags.Field
 import ro.cristiancasapu.karaoke.library.tags.TagFile
@@ -17,6 +19,17 @@ import ro.cristiancasapu.karaoke.meta.MetaStore
 import ro.cristiancasapu.karaoke.meta.Origin
 import ro.cristiancasapu.karaoke.meta.SongInfo
 import java.io.File
+
+/** Why a line is as it is: codes in the saved report, shown with the app's texts. */
+object Reasons {
+    const val DEFERRED = "deferred"
+    const val NO_ARTIST = "no_artist"
+    const val UNREADABLE = "unreadable"
+    const val MISSING = "missing"
+    const val RENAME_FAILED = "rename_failed"
+    const val TAGS_FAILED = "tags_failed"
+    const val ERROR = "error"
+}
 
 @Serializable
 enum class LineStatus { RENAMED, UNSURE, UNCHANGED, DEFERRED }
@@ -55,99 +68,140 @@ class CleanupRunner(
     private val onMoved: (Map<File, File>) -> Unit,
     private val scan: (List<String>) -> Unit = {},
 ) {
+    /** The report so far, when the last run was stopped ("Oprește"). */
+    var partial: Report? = null
+        private set
+
     suspend fun run(
         batchId: String,
         items: List<PlanItem>,
         manual: Boolean,
         progress: (done: Int, total: Int, what: String) -> Unit,
     ): Report = withContext(Dispatchers.IO) {
+        partial = null
         journal.begin(batchId, manual)
-        val finished = journal.steps(batchId).filter { it.state == JournalStep.DONE }.map { it.from }.toSet()
+        val prior = journal.steps(batchId).associateBy { it.from }
+        var next = (prior.values.maxOfOrNull { it.n } ?: -1) + 1
         val taken = HashMap<File, MutableSet<String>>()
-        val lines = mutableListOf<ReportLine>()
-        var renamed = 0
-        var unsure = 0
-        var tagFailures = 0
-        items.forEachIndexed { n, it ->
-            progress(n, items.size, it.from.name)
-            ensureActive() // "Oprește": stops between files; the journal says what was done
-            if (it.from.path in finished) return@forEachIndexed
-            val id = it.identity
-            if (id == null || it.skipReason != null) {
-                val deferred = it.skipReason == CleanupPlanner.DEFERRED
-                lines += ReportLine(it.from.name, null, if (deferred) LineStatus.DEFERRED else LineStatus.UNCHANGED, it.skipReason)
-                return@forEachIndexed
+        // Files finished before a stop or a kill keep their line in the report.
+        val lines = prior.values.filter { it.state == JournalStep.DONE }.sortedBy { it.n }.mapTo(mutableListOf()) { s ->
+            s.line ?: ReportLine(File(s.from).name, s.to?.let { File(it).name },
+                if (s.to != null && s.to != s.from) LineStatus.RENAMED else LineStatus.UNCHANGED)
+        }
+        try {
+            items.forEachIndexed { i, it ->
+                progress(i, items.size, it.from.name)
+                ensureActive() // "Oprește": stops between files; the journal says what was done
+                val prev = prior[it.from.path]
+                if (prev?.state == JournalStep.DONE) return@forEachIndexed
+                val id = it.identity
+                if (id == null || it.skipReason != null) {
+                    val deferred = it.skipReason == Reasons.DEFERRED
+                    lines += ReportLine(it.from.name, null, if (deferred) LineStatus.DEFERRED else LineStatus.UNCHANGED, it.skipReason)
+                    return@forEachIndexed
+                }
+                val n = prev?.n ?: next++
+                lines += try {
+                    one(batchId, n, it, id, prev, taken)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    // One file must not stop the batch (a library class missing on this phone, no memory, a full disk).
+                    val line = ReportLine(it.from.name, null, LineStatus.UNCHANGED, Reasons.ERROR, id.source.name, error = e.toString())
+                    runCatching {
+                        val last = journal.steps(batchId).firstOrNull { s -> s.from == it.from.path }
+                        val to = last?.to?.takeIf { p -> File(p).isFile } ?: it.from.path
+                        journal.record(batchId, (last ?: JournalStep(n, it.from.path, to, JournalStep.DONE))
+                            .copy(to = to, state = JournalStep.DONE, line = line.copy(to = if (to != it.from.path) File(to).name else null)))
+                    }
+                    line
+                }
             }
-            if (!it.from.isFile) {
-                lines += ReportLine(it.from.name, null, LineStatus.UNCHANGED, "fișierul nu mai există", id.source.name, error = "fișierul nu mai există")
-                return@forEachIndexed
-            }
-            val dir = it.from.parentFile!!
-            val ext = it.from.extension
+        } catch (e: CancellationException) {
+            partial = report(lines)
+            throw e
+        }
+        journal.done(batchId)
+        progress(items.size, items.size, "")
+        report(lines)
+    }
+
+    private fun report(lines: List<ReportLine>) = Report(
+        renamed = lines.count { it.status != LineStatus.UNCHANGED && it.status != LineStatus.DEFERRED && it.to != null && it.to != it.from },
+        unsure = lines.count { it.status == LineStatus.UNSURE },
+        unchanged = lines.count { it.status == LineStatus.UNCHANGED },
+        tagFailures = lines.count { it.reason == Reasons.TAGS_FAILED },
+        lines = lines.toList(),
+        deferred = lines.count { it.status == LineStatus.DEFERRED },
+    )
+
+    private suspend fun one(batchId: String, n: Int, it: PlanItem, id: Identity, prev: JournalStep?, taken: HashMap<File, MutableSet<String>>): ReportLine {
+        val dir = it.from.parentFile!!
+        val ext = it.from.extension
+        // Resumed after a kill: the file may already carry its new name.
+        val resumed = prev?.to?.let(::File)?.takeIf { f -> f.path != it.from.path && !it.from.exists() && f.isFile }
+        if (!it.from.isFile && resumed == null) {
+            return ReportLine(it.from.name, null, LineStatus.UNCHANGED, Reasons.MISSING, id.source.name, error = Reasons.MISSING)
+        }
+        val infoBefore = if (prev != null) prev.info else store.get(it.from.path)
+        var file = it.from
+        if (resumed != null) {
+            file = resumed
+            taken.getOrPut(dir) { HashSet() } += file.name
+            onMoved(mapOf(it.from to file))
+            store.remap(mapOf(it.from.path to file.path))
+        } else {
             val current = it.from.nameWithoutExtension
             val wanted = TargetName.base(id.artist, id.title, it.kind)
-            val base = if (current == wanted) current else TargetName.free(dir, wanted, ext, taken[dir].orEmpty())
+            val base = if (TargetName.sameAs(current, wanted)) current else TargetName.free(dir, wanted, ext, taken[dir].orEmpty())
             taken.getOrPut(dir) { HashSet() } += "$base.$ext"
-            val infoBefore = store.get(it.from.path)
-            journal.record(batchId, JournalStep(n, it.from.path, null, JournalStep.PLANNED, info = infoBefore))
-
-            var file = it.from
+            // The intended name goes in first: a kill right after the rename can still be undone.
+            journal.record(batchId, JournalStep(n, it.from.path, File(dir, "$base.$ext").path, JournalStep.PLANNED, info = infoBefore))
             if (base != current) {
                 when (val r = FileOps.rename(it.from, base)) {
                     is FileOpResult.Ok -> file = r.file
                     else -> {
-                        lines += ReportLine(it.from.name, null, LineStatus.UNCHANGED, "nu pot redenumi", id.source.name, error = "nu pot redenumi: $r")
-                        journal.record(batchId, JournalStep(n, it.from.path, it.from.path, JournalStep.DONE, info = infoBefore))
-                        return@forEachIndexed
+                        val line = ReportLine(it.from.name, null, LineStatus.UNCHANGED, Reasons.RENAME_FAILED, id.source.name, error = r.toString())
+                        journal.record(batchId, JournalStep(n, it.from.path, it.from.path, JournalStep.DONE, info = infoBefore, line = line))
+                        return line
                     }
                 }
                 onMoved(mapOf(it.from to file))
                 store.remap(mapOf(it.from.path to file.path))
             }
-            journal.record(batchId, JournalStep(n, it.from.path, file.path, JournalStep.RENAMED, info = infoBefore))
+        }
+        journal.record(batchId, JournalStep(n, it.from.path, file.path, JournalStep.RENAMED, prev?.before, prev?.hadCover ?: false, infoBefore))
 
-            val m = it.meta
-            val cover = coverFor(file, m?.cover_url)
-            val overwrite = if (it.unsure) emptySet() else setOf(Field.ARTIST, Field.TITLE)
-            val before = TagFile.read(file)
-            var saved: SavedTags? = null
-            var hadCover = false
-            if (before != null) {
+        val m = it.meta
+        val cover = coverFor(file, m?.cover_url)
+        // Spec 5.5: artist and title are overwritten only when a provider confirmed them or the owner chose them.
+        val confirmed = m != null || (id.source == Source.APP && infoBefore?.trusted == true)
+        val overwrite = if (confirmed && !it.unsure) setOf(Field.ARTIST, Field.TITLE) else emptySet()
+        var saved: SavedTags? = prev?.before
+        var hadCover = prev?.hadCover ?: false
+        if (saved == null) {
+            TagFile.read(file)?.let { before ->
                 saved = SavedTags(before.artist, before.title, before.album, before.year)
                 before.cover?.let { c -> journal.coverFile(batchId, n).apply { parentFile?.mkdirs(); writeBytes(c) }; hadCover = true }
                 journal.record(batchId, JournalStep(n, it.from.path, file.path, JournalStep.RENAMED, saved, hadCover, infoBefore))
             }
-            val wrote = TagFile.write(file, Tags(id.artist, id.title, m?.album, m?.year, cover), overwrite)
-            if (wrote !is WriteResult.Ok) {
-                tagFailures++
-                saved = null
-            }
-            journal.record(batchId, JournalStep(n, it.from.path, file.path, JournalStep.TAGGED, saved, hadCover && saved != null, infoBefore))
-
-            val origin = when {
-                id.source == Source.APP -> infoBefore?.effectiveOrigin ?: Origin.PROVIDER
-                m != null -> Origin.PROVIDER
-                else -> Origin.AI
-            }
-            store.put(file.path, SongInfo(id.title, id.artist, m?.album ?: infoBefore?.album, m?.year ?: infoBefore?.year, true, origin))
-            scan(listOf(it.from.path, file.path).distinct())
-            journal.record(batchId, JournalStep(n, it.from.path, file.path, JournalStep.DONE, saved, hadCover && saved != null, infoBefore))
-
-            if (file != it.from) renamed++
-            if (it.unsure) unsure++
-            lines += ReportLine(it.from.name, file.name, if (it.unsure) LineStatus.UNSURE else LineStatus.RENAMED, null, id.source.name,
-                error = (wrote as? WriteResult.Failed)?.let { "tag-uri nescrise: ${it.why}" })
         }
-        journal.done(batchId)
-        progress(items.size, items.size, "")
-        Report(
-            renamed = renamed,
-            unsure = unsure,
-            unchanged = lines.count { l -> l.status == LineStatus.UNCHANGED },
-            tagFailures = tagFailures,
-            lines = lines,
-            deferred = lines.count { l -> l.status == LineStatus.DEFERRED },
-        )
+        val wrote = TagFile.write(file, Tags(id.artist, id.title, m?.album, m?.year, cover), overwrite)
+        if (wrote !is WriteResult.Ok) saved = null
+        journal.record(batchId, JournalStep(n, it.from.path, file.path, JournalStep.TAGGED, saved, hadCover && saved != null, infoBefore))
+
+        val origin = when {
+            id.source == Source.APP -> infoBefore?.effectiveOrigin ?: Origin.PROVIDER
+            m != null -> Origin.PROVIDER
+            else -> Origin.AI
+        }
+        store.put(file.path, SongInfo(id.title, id.artist, m?.album ?: infoBefore?.album, m?.year ?: infoBefore?.year, true, origin))
+        scan(listOf(it.from.path, file.path).distinct())
+        val failed = wrote as? WriteResult.Failed
+        val line = ReportLine(it.from.name, file.name, if (it.unsure) LineStatus.UNSURE else LineStatus.RENAMED,
+            failed?.let { Reasons.TAGS_FAILED }, id.source.name, error = failed?.let { f -> "tags: ${f.why}" })
+        journal.record(batchId, JournalStep(n, it.from.path, file.path, JournalStep.DONE, saved, hadCover && saved != null, infoBefore, line))
+        return line
     }
 
     /** The cover already next to the song (".Song.jpg"), or the provider's, downloaded there. */

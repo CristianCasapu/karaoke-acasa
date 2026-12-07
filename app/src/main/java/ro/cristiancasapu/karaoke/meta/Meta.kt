@@ -148,6 +148,10 @@ class MetaStore(private val file: File) {
         save()
     }
 
+    @Synchronized fun remove(vararg paths: String) {
+        if (paths.count { map.remove(it) != null } > 0) save()
+    }
+
     @Synchronized fun remap(moves: Map<String, String>) {
         val moved = moves.filterKeys { it in map }
         if (moved.isEmpty()) return

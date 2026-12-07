@@ -41,6 +41,7 @@ class ActivityCenterTest {
 
     @Test
     fun failureEmitsDoneWithError() = runTest(UnconfinedTestDispatcher()) {
+        ActivityCenter.failText = "Nu a reușit."
         val done = async { ActivityCenter.finished.first() }
         var thrown: Throwable? = null
         launch {
@@ -52,7 +53,7 @@ class ActivityCenterTest {
         }.join()
         val d = done.await()
         assertFalse(d.ok)
-        assertTrue(d.message.contains("fără rețea"))
+        assertEquals("Nu a reușit.", d.message) // the app's text; "fără rețea" goes to the log
         assertTrue(thrown is IOException)
         assertTrue(ActivityCenter.running.value.isEmpty())
     }

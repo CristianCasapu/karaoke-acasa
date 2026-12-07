@@ -33,7 +33,7 @@ class CleanupPlannerTest {
         if (unavailable) BatchResult.Unavailable else BatchResult.Items(names.map(answer))
     }
     private val tagMap = mutableMapOf<String, Tags>()
-    private val planner get() = CleanupPlanner(meta, ai) { f -> tagMap[f.name] }
+    private val planner get() = CleanupPlanner(meta, ai, tags = { f -> tagMap[f.name] })
 
     private fun track(name: String, ms: Long = 200_000) = Track(File("/m/$name"), File(name).nameWithoutExtension, null, ms, 0)
 

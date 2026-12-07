@@ -16,6 +16,7 @@ import ro.cristiancasapu.karaoke.library.tags.TagFile
 import ro.cristiancasapu.karaoke.library.tags.Tags
 import ro.cristiancasapu.karaoke.meta.ApiMeta
 import ro.cristiancasapu.karaoke.meta.MetaStore
+import kotlinx.coroutines.CancellationException
 import java.io.File
 
 class CleanupRunnerTest {
@@ -98,12 +99,134 @@ class CleanupRunnerTest {
         runner.run("b6", listOf(item(f, "Cargo", "Ploaia", meta = ApiMeta("Ploaia", "Cargo", "Album", 1995, null, "itunes"))), manual = true) { _, _, _ -> }
         assertFalse(f.exists())
         moves.clear()
-        assertEquals(1, journal.undo("b6", store) { m -> moves += m })
+        assertEquals(1, journal.undo("b6", store) { m -> moves += m }.restored)
         assertTrue(f.isFile)
         assertFalse(File(music, "Cargo - Ploaia - melodie.mp3").exists())
         val t = TagFile.read(f)!!
         assertEquals(listOf("Vechi", "Titlu vechi", null, null), listOf(t.artist, t.title, t.album, t.year))
         assertEquals(f, moves[File(music, "Cargo - Ploaia - melodie.mp3")])
         assertTrue(journal.list().none { it.id == "b6" })
+    }
+
+    private fun stopAt(at: Int): (Int, Int, String) -> Unit = { n, _, _ -> if (n == at) throw CancellationException("Oprește") }
+
+    @Test
+    fun resumedReportCountsTheFilesDoneBeforeTheStop() = runTest {
+        val files = (1..5).map { song("s$it.mp3") }
+        val items = files.mapIndexed { n, f -> item(f, "Artist", "Titlu $n") }
+        runCatching { runner.run("r1", items, manual = true, progress = stopAt(3)) }
+        val r = runner.run("r1", items, manual = true) { _, _, _ -> }
+        assertEquals(5, r.renamed)
+        assertEquals(5, r.lines.size)
+    }
+
+    @Test
+    fun replanThatDropsAFileOverwritesNoOtherStep() = runTest {
+        val files = (1..3).map { song("s$it.mp3") }
+        runCatching { runner.run("r2", files.mapIndexed { n, f -> item(f, "Artist", "Titlu $n") }, manual = true, progress = stopAt(2)) }
+        // On resume the plan no longer has the first file (it already looks right).
+        val renamedFirst = File(music, "Artist - Titlu 0 - melodie.mp3")
+        runner.run("r2", listOf(item(files[1], "Artist", "Titlu 1"), item(files[2], "Artist", "Titlu 2")), manual = true) { _, _, _ -> }
+        assertEquals(3, journal.steps("r2").map { it.from }.toSet().size)
+        assertEquals(3, journal.undo("r2", store) {}.restored)
+        assertTrue(files.all { it.isFile })
+        assertFalse(renamedFirst.exists())
+    }
+
+    @Test
+    fun killBetweenRenameAndJournalIsStillUndoable() = runTest {
+        val f = song("vechi.mp3")
+        val target = File(music, "Cargo - Ploaia - melodie.mp3")
+        journal.begin("r3", manual = true)
+        journal.record("r3", JournalStep(0, f.path, target.path, JournalStep.PLANNED))
+        f.renameTo(target) // the process died right after the rename
+        assertEquals(1, journal.undo("r3", store) {}.restored)
+        assertTrue(f.isFile && !target.exists())
+    }
+
+    @Test
+    fun resumeAfterAKillFinishesTheRenamedFile() = runTest {
+        val f = song("vechi.mp3")
+        val target = File(music, "Cargo - Ploaia - melodie.mp3")
+        journal.begin("r4", manual = true)
+        journal.record("r4", JournalStep(0, f.path, target.path, JournalStep.PLANNED))
+        f.renameTo(target)
+        val r = runner.run("r4", listOf(item(f, "Cargo", "Ploaia", meta = ApiMeta("Ploaia", "Cargo", "Album", 1995, null, "itunes"))), manual = true) { _, _, _ -> }
+        assertEquals(1, r.renamed)
+        assertNull(r.lines.single().error)
+        assertEquals("Album", TagFile.read(target)!!.album)
+        assertEquals("Album", store.get(target.path)!!.album)
+    }
+
+    @Test
+    fun undoForgetsTheMetadataTheCleanupWrote() = runTest {
+        val f = song("vechi.mp3")
+        runner.run("r5", listOf(item(f, "Cargo", "Ploaia", meta = ApiMeta("Ploaia", "Cargo", "Album", 1995, null, "itunes"))), manual = true) { _, _, _ -> }
+        journal.undo("r5", store) {}
+        assertNull(store.get(f.path))
+        assertNull(store.get(File(music, "Cargo - Ploaia - melodie.mp3").path))
+    }
+
+    @Test
+    fun undoKeepsWhatItCouldNotRestore() = runTest {
+        val f = song("vechi.mp3")
+        runner.run("r6", listOf(item(f, "Cargo", "Ploaia")), manual = true) { _, _, _ -> }
+        song("vechi.mp3") // a new file took the old name: the renamed one cannot go back
+        val u = journal.undo("r6", store) {}
+        assertEquals(0, u.restored)
+        assertEquals(1, u.failed)
+        assertTrue(journal.list().any { it.id == "r6" })
+    }
+
+    @Test
+    fun secondCleanupLeavesSuffixedDuplicatesAlone() = runTest {
+        val a = song("a.mp3")
+        val b = song("b.mp3")
+        runner.run("r7", listOf(item(a, "Cargo", "Ploaia"), item(b, "Cargo", "Ploaia")), manual = true) { _, _, _ -> }
+        val one = File(music, "Cargo - Ploaia - melodie.mp3")
+        val two = File(music, "Cargo - Ploaia - melodie (2).mp3")
+        val r = runner.run("r8", listOf(item(one, "Cargo", "Ploaia"), item(two, "Cargo", "Ploaia")), manual = true) { _, _, _ -> }
+        assertTrue(one.isFile && two.isFile)
+        assertEquals(0, r.renamed)
+    }
+
+    @Test
+    fun oneFileThatThrowsDoesNotStopTheBatch() = runTest {
+        val a = song("a.mp3")
+        val b = song("b.mp3")
+        var first = true
+        val r = CleanupRunner(journal, store, { _, _ -> false }, {}, {
+            if (first) { first = false; throw NoClassDefFoundError("java/awt/Image") }
+        }).run("r9", listOf(item(a, "Cargo", "Ploaia"), item(b, "Holograf", "Ochii tai")), manual = true) { _, _, _ -> }
+        assertTrue(File(music, "Holograf - Ochii tai - melodie.mp3").isFile)
+        assertEquals(1, r.lines.count { it.error != null })
+        assertNull(journal.pending())
+    }
+
+    @Test
+    fun unconfirmedIdentityOnlyFillsEmptyTags() = runTest {
+        val f = song("vechi.mp3")
+        TagFile.write(f, Tags("Vechi", null, null, null, null), setOf(Field.ARTIST))
+        runner.run("r10", listOf(item(f, "Cargo", "Ploaia")), manual = true) { _, _, _ -> }
+        val t = TagFile.read(File(music, "Cargo - Ploaia - melodie.mp3"))!!
+        assertEquals("Vechi", t.artist)
+        assertEquals("Ploaia", t.title)
+    }
+
+    @Test
+    fun reasonsAreCodesNotText() = runTest {
+        val r = runner.run("r11", listOf(item(File(music, "lipsa.mp3"), "X", "Y")), manual = true) { _, _, _ -> }
+        assertEquals(Reasons.MISSING, r.lines.single().reason)
+    }
+
+    @Test
+    fun stoppedBatchCanBeClosedAndUndone() = runTest {
+        val files = (1..3).map { song("s$it.mp3") }
+        runCatching { runner.run("r12", files.mapIndexed { n, f -> item(f, "Artist", "Titlu $n") }, manual = true, progress = stopAt(2)) }
+        val partial = runner.partial!!
+        assertEquals(2, partial.renamed)
+        journal.done("r12")
+        assertNull(journal.pending())
+        assertEquals(2, journal.list().single { it.id == "r12" }.files)
     }
 }

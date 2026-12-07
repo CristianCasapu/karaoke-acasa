@@ -41,11 +41,13 @@ class CleanupPlanner(
     private val meta: MetaFetcher,
     private val ai: suspend (List<String>) -> BatchResult,
     private val tags: (File) -> Tags?,
+    /** "AI-ul citește 50 de nume", from the app's texts. */
+    private val aiLabel: (Int) -> String = { "" },
 ) {
     companion object {
-        const val DEFERRED = "AI indisponibil, se reia"
-        const val NO_ARTIST = "AI-ul n-a găsit artistul"
-        const val UNREADABLE = "numele nu poate fi citit"
+        const val DEFERRED = Reasons.DEFERRED
+        const val NO_ARTIST = Reasons.NO_ARTIST
+        const val UNREADABLE = Reasons.UNREADABLE
         private const val BATCH = 50
     }
 
@@ -94,7 +96,7 @@ class CleanupPlanner(
         }.awaitAll()
 
         for (batch in waiting.filterNotNull().chunked(BATCH)) {
-            progress(done.get(), total, "AI citește ${batch.size} nume")
+            progress(done.get(), total, aiLabel(batch.size))
             val answers: List<ApiBatchItem?> = when (val r = runCatching { ai(batch.map { it.t.file.nameWithoutExtension }) }.getOrNull()) {
                 is BatchResult.Items -> batch.mapIndexed { n, w ->
                     r.items.getOrNull(n)?.takeIf { it.name == w.t.file.nameWithoutExtension }
