@@ -127,9 +127,29 @@ object Cleanup {
     }
 
     /** At start: a batch the system stopped (journal not finished) goes on from where it was. */
-    fun resume(ctx: Context) {
+    /**
+     * The new files for an automatic batch: only those inside the chosen [roots] are marked seen, so a folder added
+     * later still has its files organized (spec 5.7).
+     */
+    fun autoNew(ctx: Context, roots: List<File>, tracks: List<Track>, enabled: Boolean, firstDone: Boolean): List<Track> {
+        val mine = ro.cristiancasapu.karaoke.library.Roots.within(roots, tracks)
+        val fresh = seen(ctx).update(mine.map { it.file.path })
+        if (!autoBatch(fresh, enabled, firstDone)) return emptyList()
+        val set = fresh.toHashSet()
+        return mine.filter { it.file.path in set }
+    }
+
+    /** A batch left pending resumes, with only the files inside the chosen [roots] (a queue may predate the scoping). */
+    fun resume(ctx: Context, roots: List<File>) {
         val id = CleanupJournal(dir(ctx)).pending() ?: return
         if (!queueFile(ctx, id).exists() || running(ctx)) return
+        val queued = readQueue(ctx, id) ?: return
+        val mine = ro.cristiancasapu.karaoke.library.Roots.within(roots, queued)
+        if (mine.isEmpty()) { closeStopped(ctx, id, null); return }
+        if (mine.size < queued.size) {
+            val q = mine.map { QueuedTrack(it.file.path, it.title, it.artist, it.durationMs, it.dateAddedSec, it.tagged) }
+            queueFile(ctx, id).writeText(json.encodeToString(ListSerializer(QueuedTrack.serializer()), q))
+        }
         enqueue(ctx, id, manual = id.contains("-m"))
     }
 

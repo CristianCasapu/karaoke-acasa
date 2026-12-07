@@ -184,11 +184,13 @@ fun OrganizeScreen(
     progress: Pair<Int, Int>? = null,
 ) {
     var asking by remember { mutableStateOf<String?>(null) }
+    // One tap starts one batch: the button waits for the batch to show as running (or the count to change).
+    var tapped by remember(running, toClean) { mutableStateOf(false) }
     ro.cristiancasapu.karaoke.ui.ScreenColumn(
         title = stringResource(R.string.organize_title),
         onBack = onBack,
         bottom = if (toClean > 0 || running) { {
-            Button(onClick = onStart, enabled = !running, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.organize_start)) }
+            Button(onClick = { tapped = true; onStart() }, enabled = !running && !tapped, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.organize_start)) }
         } } else null,
     ) {
         // The owner's worry (2026-12-07): only the chosen folders are touched, and every batch can be undone.

@@ -63,6 +63,40 @@ class CleanupWorkerTest {
         Cleanup.constraints = Constraints.NONE
     }
 
+    /** Deferred minor #7: a batch queued by the old, unscoped code resumes only with the files in the chosen folders. */
+    @Test
+    fun resumeKeepsOnlyFilesInsideTheChosenFolders() {
+        Cleanup.constraints = Constraints.Builder().setRequiresCharging(true).build()
+        val inside = File(music, "Artistul unu - Melodia unu.mp3")
+        val outside = File("/s/Alt dosar/Artistul doi - Melodia doi.mp3")
+        val id = Cleanup.queue(ctx, manual = true, listOf(Track(inside, "", null, 1000, 0), Track(outside, "", null, 1000, 0)))
+        CleanupJournal(dir).begin(id, true)
+        Cleanup.resume(ctx, listOf(music))
+        assertEquals(listOf(inside.path), Cleanup.readQueue(ctx, id)!!.map { it.file.path })
+    }
+
+    @Test
+    fun resumeClosesABatchWithNothingInsideTheChosenFolders() {
+        val outside = File("/s/Alt dosar/Artistul doi - Melodia doi.mp3")
+        val id = Cleanup.queue(ctx, manual = true, listOf(Track(outside, "", null, 1000, 0)))
+        CleanupJournal(dir).begin(id, true)
+        Cleanup.resume(ctx, listOf(music))
+        assertEquals(null, CleanupJournal(dir).pending())
+        assertFalse(Cleanup.queueFile(ctx, id).exists())
+    }
+
+    /** Deferred minor #8: files outside the chosen folders are not marked seen, so adding their folder later organizes them. */
+    @Test
+    fun autoNewIgnoresFilesOutsideTheChosenFoldersUntilTheirFolderIsAdded() {
+        val other = File(ctx.cacheDir, "alt").apply { mkdirs() }
+        val a = Track(File(music, "Artistul unu - Melodia unu.mp3"), "", null, 1000, 0)
+        val b = Track(File(other, "Artistul doi - Melodia doi.mp3"), "", null, 1000, 0)
+        // The first scan only records what is there; files that appear after it are new.
+        assertEquals(emptyList<Track>(), Cleanup.autoNew(ctx, listOf(music), emptyList(), enabled = true, firstDone = true))
+        assertEquals(listOf(a), Cleanup.autoNew(ctx, listOf(music), listOf(a, b), enabled = true, firstDone = true))
+        assertEquals(listOf(b), Cleanup.autoNew(ctx, listOf(music, other), listOf(a, b), enabled = true, firstDone = true))
+    }
+
     @Test
     fun workerRunsPlannerThenRunner() = runTest {
         val f = song("Holograf - Ochii tai.mp3")

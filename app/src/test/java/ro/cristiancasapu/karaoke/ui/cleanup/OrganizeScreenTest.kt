@@ -29,6 +29,7 @@ class OrganizeScreenTest {
     private val batches = listOf(JournalSummary("a", true, t, 12, true), JournalSummary("b", false, t, 3, true))
 
     private var started = false
+    private var starts = 0
     private var auto: Boolean? = null
     private var report: String? = null
     private var undone: String? = null
@@ -36,7 +37,7 @@ class OrganizeScreenTest {
     private fun screen(toClean: Int = 240, running: Boolean = false, list: List<JournalSummary> = batches, progress: Pair<Int, Int>? = null) = rule.setContent {
         KaraokeTheme {
             OrganizeScreen(
-                toClean = toClean, running = running, auto = true, onAuto = { auto = it }, onStart = { started = true },
+                toClean = toClean, running = running, auto = true, onAuto = { auto = it }, onStart = { started = true; starts++ },
                 batches = list, onReport = { report = it }, onUndo = { undone = it }, onBack = {}, progress = progress,
             )
         }
@@ -81,6 +82,15 @@ class OrganizeScreenTest {
         rule.onNodeWithText("Da, anulează").performClick()
         assertEquals("b", undone)
         rule.assertAllClickablesAtLeast()
+    }
+
+    /** Deferred minor #12: a quick double tap on "Pornește" starts one batch, not two. */
+    @Test
+    fun doubleTapOnStartStartsOnce() {
+        screen()
+        rule.onNodeWithText("Pornește").performClick()
+        rule.onNodeWithText("Pornește").performClick()
+        assertEquals(1, starts)
     }
 
     /** Final review #6 (Review Focus 4): while a batch runs, the screen shows how far it got. */

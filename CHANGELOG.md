@@ -4,6 +4,10 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+### Reparat
+- O organizare rămasă neterminată de la o versiune mai veche se reia doar cu fișierele din dosarele alese în Setări.
+- Fișierele din afara dosarelor alese nu mai sunt notate ca „văzute”: dacă adaugi mai târziu dosarul lor, ele se organizează automat.
+- O apăsare dublă pe „Pornește” pornește o singură organizare.
 
 ## [0.7.0] - 2026-12-07
 ### Schimbat

@@ -240,7 +240,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun watchCleanup() {
         val app = getApplication<Application>()
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { runCatching { Cleanup.resume(app) } }
+            withContext(Dispatchers.IO) { runCatching { Cleanup.resume(app, Roots.normalize(settings.current().musicRoots)) } }
             val states = runCatching { Cleanup.state(app) }.getOrNull() ?: return@launch
             states.collect { s ->
                 val was = _cleanup.value.running
@@ -269,13 +269,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun cleanNewFiles(tracks: List<Track>) = viewModelScope.launch(Dispatchers.IO) {
         val app = getApplication<Application>()
         runCatching {
-            val fresh = Cleanup.seen(app).update(tracks.map { it.file.path })
-            if (Cleanup.autoBatch(fresh, settings.current().autoCleanup, Cleanup.firstDone(app))) {
-                val set = fresh.toHashSet()
-                val batch = chosen(tracks).filter { it.file.path in set }
-                if (batch.isNotEmpty() && Cleanup.start(app, manual = false, batch)) {
-                    AppLog.i("cleanup", "lot automat", mapOf("files" to fresh.size))
-                }
+            val batch = Cleanup.autoNew(app, Roots.normalize(settings.current().musicRoots), tracks, settings.current().autoCleanup, Cleanup.firstDone(app))
+            if (batch.isNotEmpty() && Cleanup.start(app, manual = false, batch)) {
+                AppLog.i("cleanup", "lot automat", mapOf("files" to batch.size))
             }
         }.onFailure { AppLog.w("cleanup", "lot automat nepornit", mapOf("error" to it.toString())) }
     }
