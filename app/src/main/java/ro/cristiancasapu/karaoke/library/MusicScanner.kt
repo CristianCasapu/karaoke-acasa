@@ -11,6 +11,33 @@ object AudioFiles {
     fun allowed(f: File) = f.extension.lowercase() in EXTENSIONS
 }
 
+/**
+ * Songs copied to the device can sit in Android's media index unfinished ("pending") or not at all, and then the
+ * scan never shows them (bug 2026-12-07). Before "Caută din nou" and after a folder is chosen, the app asks Android
+ * to index the song files it finds on disk.
+ */
+object MusicIndex {
+    /** The mp3/mp4 files under [dir], its subfolders included; hidden folders and Android/ are skipped. */
+    fun files(dir: File): List<File> {
+        if (!dir.isDirectory) return emptyList()
+        return dir.walkTopDown()
+            .onEnter { it == dir || (!it.name.startsWith(".") && it.name != "Android") }
+            .filter { it.isFile && AudioFiles.allowed(it) }
+            .toList()
+    }
+
+    /** Asks Android to index [files]; returns once it answered for every file (or the caller's timeout ends it). */
+    suspend fun index(context: Context, files: List<File>) {
+        if (files.isEmpty()) return
+        kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            val left = java.util.concurrent.atomic.AtomicInteger(files.size)
+            android.media.MediaScannerConnection.scanFile(context, files.map { it.path }.toTypedArray(), null) { _, _ ->
+                if (left.decrementAndGet() == 0 && cont.isActive) cont.resume(Unit) {}
+            }
+        }
+    }
+}
+
 /** Thin MediaStore reader (checked on the tablet; the logic on top is tested on the JVM). */
 class MusicScanner(private val context: Context) {
     fun scan(): List<Track> {

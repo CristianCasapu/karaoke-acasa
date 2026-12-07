@@ -62,6 +62,7 @@ import ro.cristiancasapu.karaoke.library.MusicRoot
 import ro.cristiancasapu.karaoke.library.MusicScanner
 import ro.cristiancasapu.karaoke.library.FileName
 import ro.cristiancasapu.karaoke.player.ExternalAudio
+import ro.cristiancasapu.karaoke.library.MusicIndex
 import ro.cristiancasapu.karaoke.library.Roots
 import ro.cristiancasapu.karaoke.library.Sort
 import ro.cristiancasapu.karaoke.library.Track
@@ -847,7 +848,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setPlayMode(m: ro.cristiancasapu.karaoke.player.PlayMode) = viewModelScope.launch { settings.setPlayMode(m) }
     fun setKaraoke(v: Boolean) = viewModelScope.launch { settings.setKaraoke(v) }
     fun setSort(v: Sort) = viewModelScope.launch { settings.setSort(v) }
-    fun setRoot(v: File) = viewModelScope.launch { settings.addMusicRoot(v.path); recount() }
+    /** A folder chosen: Android indexes its songs first, so the ones copied just now show up (bug 2026-12-07). */
+    fun setRoot(v: File) = viewModelScope.launch {
+        settings.addMusicRoot(v.path)
+        indexThenScan(listOf(v))
+    }
+
+    /** "Caută din nou": Android indexes the songs on disk under the chosen folders (or the whole storage), then a scan. */
+    fun rescan() = viewModelScope.launch {
+        val roots = Roots.normalize(settings.current().musicRoots).filter { it.isDirectory }
+        indexThenScan(roots.ifEmpty { volumeRoots().toList() })
+    }
+
+    private suspend fun indexThenScan(dirs: List<File>) {
+        _library.value = Library.Scanning
+        withContext(Dispatchers.IO) {
+            val files = dirs.flatMap { MusicIndex.files(it) }.distinct()
+            withTimeoutOrNull(60_000) { MusicIndex.index(getApplication(), files) }
+            AppLog.i("library", "indexare cerută", mapOf("files" to files.size))
+        }
+        scan()
+    }
     fun removeRoot(v: String) = viewModelScope.launch { settings.removeMusicRoot(v); recount() }
     fun setAboutShown() = viewModelScope.launch { settings.setAboutShown() }
 

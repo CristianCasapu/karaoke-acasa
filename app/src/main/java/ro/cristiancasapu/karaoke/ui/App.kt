@@ -129,11 +129,26 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
     }
     lib as Library.Ready
     val roots = Roots.normalize(prefs.musicRoots).filter { it.isDirectory }
+    var earlySettings by remember { mutableStateOf(false) }
+    if (roots.isEmpty() && earlySettings) {
+        // Reached from the "no music" screen: Settings work before any folder is chosen (bug 2026-12-07).
+        SettingsScreen(
+            prefs, onBack = { earlySettings = false },
+            onPlayMode = { vm.setPlayMode(it) },
+            onSaveServer = { u, t -> vm.saveServer(u, t) }, onCheck = vm::checkConnection,
+            onFont = { vm.setFont(it) }, onAddRoot = { earlySettings = false; choosingRoot = true },
+            onRemoveRoot = { vm.removeRoot(it) },
+            onUiSize = { vm.setUiSize(it) }, onLyricsShare = { vm.setLyricsShare(it) },
+            extra = { extraSettings() },
+        )
+        return
+    }
     if (roots.isEmpty() || choosingRoot) {
         RootChooser(
             lib, vm.volumeRoots(), adding = roots.isNotEmpty(),
-            onPick = { vm.setRoot(it); choosingRoot = false }, onRescan = { vm.scan() },
+            onPick = { vm.setRoot(it); choosingRoot = false }, onRescan = { vm.rescan() },
             onCancel = { choosingRoot = false },
+            onSettings = { earlySettings = true },
         )
         return
     }
@@ -282,6 +297,23 @@ private fun Centered(content: @Composable () -> Unit) {
     }
 }
 
+/** No music found on the device: never a dead end (bug 2026-12-07). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun EmptyLibrary(onRescan: () -> Unit, onPickFolder: () -> Unit, onSettings: () -> Unit) {
+    Centered {
+        Text(stringResource(R.string.root_none), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Button(onClick = onRescan, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.scan_again), style = MaterialTheme.typography.titleMedium) }
+            OutlinedButton(onClick = onPickFolder, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.root_pick), style = MaterialTheme.typography.titleMedium) }
+            OutlinedButton(onClick = onSettings, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleMedium) }
+        }
+    }
+}
+
 /** First start (or "Schimbă"): confirm the guessed music folder or pick a folder that holds music. */
 @Composable
 private fun RootChooser(
@@ -291,14 +323,12 @@ private fun RootChooser(
     onPick: (File) -> Unit,
     onRescan: () -> Unit,
     onCancel: () -> Unit,
+    onSettings: () -> Unit = {},
 ) {
     var other by remember { mutableStateOf(adding) }
     val suggested = lib.suggestedRoot
-    if (lib.tracks.isEmpty()) {
-        Centered {
-            Text(stringResource(R.string.root_none), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-            Button(onClick = onRescan, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.scan_again)) }
-        }
+    if (lib.tracks.isEmpty() && !other) {
+        EmptyLibrary(onRescan = onRescan, onPickFolder = { other = true }, onSettings = onSettings)
         return
     }
     if (other || suggested == null) {
