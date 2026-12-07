@@ -179,7 +179,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         retry = { p, stamp -> settings.pendingRetry(p, stamp) },
         // The copy renamed over a song takes it out of Android's index: ask for it again, or it leaves the library.
         index = { files -> withTimeoutOrNull(15_000) { MusicIndex.index(getApplication(), files) } },
-        written = { p, stars, stamp -> settings.pendingWritten(p, stars, stamp) },
+        written = { p, stars, stamp ->
+            // Android dates the rewritten song "now": keep the date it had, for "Cele mai noi".
+            (_library.value as? Library.Ready)?.tracks?.firstOrNull { it.file.path == p }?.let { t ->
+                withContext(Dispatchers.IO) { ro.cristiancasapu.karaoke.library.AddedDates.of(getApplication<Application>().filesDir).keep(p, t.dateAddedSec) }
+            }
+            settings.pendingWritten(p, stars, stamp)
+        },
     )
 
     /** Writes the queued ratings, except the [loaded] song's; one pass at a time, and never a crash. */
@@ -270,7 +276,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             val known = _meta.value
-            val withMeta = tracks.map { t -> t.with(known[t.file.path]) }
+            val dated = withContext(Dispatchers.IO) { ro.cristiancasapu.karaoke.library.AddedDates.of(getApplication<Application>().filesDir).apply(tracks) }
+            val withMeta = dated.map { t -> t.with(known[t.file.path]) }
             _library.value = Library.Ready(withMeta, MusicRoot.guess(withMeta, volumeRoots()))
             cleanNewFiles(withMeta)
             countToClean(withMeta)
