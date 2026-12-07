@@ -28,6 +28,9 @@ data class NowPlaying(
 class PlayerConnection(context: Context, connect: Boolean = true) {
     private val _state = MutableStateFlow(NowPlaying())
     val state: StateFlow<NowPlaying> = _state
+    private val _connected = MutableStateFlow(false)
+    /** True once the playback session answered: from then on [state] tells which song is loaded. */
+    val connected: StateFlow<Boolean> = _connected
     private var controller: MediaController? = null
     private var mode = PlayMode.NEXT
 
@@ -56,6 +59,7 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
                 override fun onEvents(player: Player, events: Player.Events) = refresh()
             })
             refresh()
+            _connected.value = true
         }, ContextCompat.getMainExecutor(context))
     }
 

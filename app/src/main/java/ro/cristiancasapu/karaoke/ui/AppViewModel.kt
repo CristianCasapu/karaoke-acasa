@@ -29,6 +29,7 @@ import java.util.UUID
 import ro.cristiancasapu.karaoke.log.TelemetryApi
 import ro.cristiancasapu.karaoke.log.Device
 import ro.cristiancasapu.karaoke.log.AppLog
+import kotlinx.coroutines.sync.withLock
 import ro.cristiancasapu.karaoke.log.LogSetup
 import ro.cristiancasapu.karaoke.meta.ownedBy
 import ro.cristiancasapu.karaoke.meta.with
@@ -163,6 +164,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // Looked up when a song starts: by the time the owner opens the player the cover is usually there.
             player.state.map { it.path }.distinctUntilChanged().collect { p -> if (p != null) launch { metaFor(p) } }
         }
+        // A rating reaches the file once its song is no longer the one loaded (spec „Favorite și stele”).
+        viewModelScope.launch {
+            ro.cristiancasapu.karaoke.library.tags.RatingTriggers.loadedPaths(player.connected, player.state.map { it.path })
+                .collect { flushRatings(it) }
+        }
+    }
+
+    // ---- favorite și stele (spec 2026-12-07) ----
+
+    private val ratingFlush = kotlinx.coroutines.sync.Mutex()
+    private val ratingWriter = ro.cristiancasapu.karaoke.library.tags.RatingWriter(
+        pending = { settings.current().ratingPending },
+        ratings = { settings.current().ratings },
+        done = { settings.pendingDone(it) },
+        retry = { p, stamp -> settings.pendingRetry(p, stamp) },
+    )
+
+    /** Writes the queued ratings, except the [loaded] song's; one pass at a time, and never a crash. */
+    private fun flushRatings(loaded: String?) = viewModelScope.launch {
+        try {
+            ratingFlush.withLock { ratingWriter.flush(loaded) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w("rating", "scriere eșuată", mapOf("type" to e.javaClass.simpleName))
+        }
+    }
+
+    /** [stars] 1–5, or null to remove the rating; saved at once, written to the files later. */
+    fun rate(paths: List<String>, stars: Int?) = viewModelScope.launch {
+        withContext(Dispatchers.IO) { settings.setRating(paths, stars) { p -> File(p).let { it.length() to it.lastModified() } } }
+        if (player.connected.value) flushRatings(player.state.value.path)
     }
 
     /** The song's metadata, asked of the server once (concurrent callers share the same request). */
