@@ -152,7 +152,7 @@ class ScreensTest {
     fun nothingFoundSuggestsAnArtistAndATitle() {
         var searched: ro.cristiancasapu.karaoke.lyrics.TitleGuess? = null
         var asked: Pair<String?, String>? = null
-        val g = ro.cristiancasapu.karaoke.lyrics.TitleGuess("Fadubibi Vepuvisi", "Sazi ca la Volorafi")
+        val g = ro.cristiancasapu.karaoke.lyrics.TitleGuess("Constantin Enache", "Hora ca la Craiova")
         rule.setContent {
             KaraokeTheme {
                 LyricsPanel(
@@ -162,13 +162,13 @@ class ScreensTest {
                 )
             }
         }
-        rule.onNodeWithText("Fadubibi Vepuvisi – Sazi ca la Volorafi").assertIsDisplayed()
+        rule.onNodeWithText("Constantin Enache – Hora ca la Craiova").assertIsDisplayed()
         rule.onNodeWithText("Caută versurile").performClick()
         assertEquals(g, searched)
         rule.onNodeWithText("Corectează").performClick()
-        rule.onNodeWithText("Sazi ca la Volorafi").performTextReplacement("Hora de la Romanati")
+        rule.onNodeWithText("Hora ca la Craiova").performTextReplacement("Hora de la Romanati")
         rule.onNodeWithText("Caută").performClick()
-        assertEquals("Constantin Enceanu" to "Hora de la Romanati", asked)
+        assertEquals("Constantin Enache" to "Hora de la Romanati", asked)
     }
 
     @Test

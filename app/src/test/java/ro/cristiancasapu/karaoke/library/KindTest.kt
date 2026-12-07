@@ -18,11 +18,11 @@ class KindTest {
         assertEquals(Kind.NEGATIVE, Kinds.guess(t("negative/Vechi/Cargo.mp3")))
         assertEquals(Kind.NEGATIVE, Kinds.guess(t("Pop/Cargo_Ploaia_negativ.mp3", title = "Ploaia")))
         // Names as the owner's negatives really look (vocal removal tools add these).
-        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Paul/Zocatibu Rotubipi - Fibadece-ma pocidi (Backing Track) (MDX v2 Voc FT) (transposed).mp3")))
-        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Paul/Ligucuga Venapica - Pima, besopa pima (Acompaniament) (Mel-RoFormer by Gabox Fv7).mp3")))
-        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Paul/Andrei Heresanu - Nu-ti cer (Backing Track) (Mel-RoFormer by unwa).mp3")))
-        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Paul/Te nadidi rozanave ludeba - KARAOKE.mp3")))
-        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Paul/Ploaia (playback).mp3")))
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Muzica/Niculina Stanciu - Iubeste-ma dragut (Backing Track) (MDX v2 Voc FT) (transposed).mp3")))
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Muzica/Nicolae Cojocaru - Viata, draga viata (Acompaniament) (Mel-RoFormer by Gabox Fv7).mp3")))
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Muzica/Andrei Herescu - Nu-ti dau (Backing Track) (Mel-RoFormer by unwa).mp3")))
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Muzica/Te sarut surioara dulce - KARAOKE.mp3")))
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Muzica/Ploaia (playback).mp3")))
     }
 
     @Test

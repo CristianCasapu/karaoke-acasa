@@ -4,8 +4,6 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
-
-## [0.5.1] - 2026-12-07
 ### Reparat
 - Aplicația se închidea singură la pornire pe telefon (0.5.0): o regulă de citire a numelor nu era acceptată de Android. Toate regulile sunt acum verificate la build după regulile Android.
 

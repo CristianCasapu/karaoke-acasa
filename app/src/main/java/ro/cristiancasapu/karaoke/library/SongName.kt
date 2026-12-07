@@ -40,12 +40,12 @@ object SongName {
     // One-sided only before a capital letter, so "De- ar fi" stays one title.
     private val DASH = Regex("""\s+[-–—|]+\s+|\s*[–—|]+\s*|(?<=\S)-\s+(?=\p{Lu})|\s+-(?=\p{Lu})""")
     private val WIDE_GAP = Regex("""\s{2,}""")
-    // "Sisize Dolone-Un an berala": two or three capitalised words, a hyphen without spaces, a capital letter.
+    // "Florin Zarnea-Un an trece": two or three capitalised words, a hyphen without spaces, a capital letter.
     private val GLUED = Regex("""^((?:\p{Lu}[\p{L}.']*\s+){1,2}\p{Lu}[\p{L}.']*)-(\p{Lu}.*)$""")
 
     fun parse(fileBase: String): Parsed {
         var s = PREFIX.replace(fileBase.trim(), "")
-        // "@SandicaFilipescu - Pentru bani…": the channel is the artist.
+        // "@SanduFilimon - Pentru bani…": the channel is the artist.
         var handleArtist: String? = null
         LEAD_HANDLE.find(s)?.let { m ->
             handleArtist = m.groupValues[1].replace(Regex("""[._]+"""), " ").replace(Regex("""(?<=\p{Ll})(?=\p{Lu})"""), " ").trim()

@@ -78,7 +78,7 @@ class LyricsApiTest {
               "lyrics":{"source":"lrclib","synced":true,"lines":[{"start":1.0,"end":2.0,"text":"Dacă ploaia"}],"text":"Dacă ploaia"}}]"""
         ))
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":{"code":"LYRICS_NOT_FOUND"}}"""))
-        server.enqueue(MockResponse().setBody("""{"artist":"Constantin Enceanu","title":"Sazi ca la Volorafi","source":"ai","provider":"deepseek","model":"deepseek-flash"}"""))
+        server.enqueue(MockResponse().setBody("""{"artist":"Constantin Enache","title":"Hora ca la Craiova","source":"ai","provider":"deepseek","model":"deepseek-flash"}"""))
         server.enqueue(MockResponse().setResponseCode(503))
         val found = api.versions(null, "Ploaia", null) as VersionsResult.Found
         assertEquals("/api/v1/lyrics/versions?title=Ploaia", server.takeRequest().path)
@@ -86,8 +86,8 @@ class LyricsApiTest {
         assertTrue(found.versions.single().lyrics.synced)
         assertEquals(VersionsResult.NotFound, api.versions("A", "B", 10.0))
         assertEquals("/api/v1/lyrics/versions?title=B&artist=A&duration=10.0", server.takeRequest().path)
-        assertEquals(ApiGuess("Fadubibi Vepuvisi", "Sazi ca la Volorafi", "deepseek", "deepseek-flash"), api.parse("Fadubibi Vepuvisi Sazi ca la Volorafi (Backing Track)"))
-        assertTrue(server.takeRequest().path!!.startsWith("/api/v1/parse?name=Constantin%20Enceanu"))
+        assertEquals(ApiGuess("Constantin Enache", "Hora ca la Craiova", "deepseek", "deepseek-flash"), api.parse("Constantin Enache Hora ca la Craiova (Backing Track)"))
+        assertTrue(server.takeRequest().path!!.startsWith("/api/v1/parse?name=Constantin%20Enache"))
         assertEquals(null, api.parse("YouTube"))
     }
 }

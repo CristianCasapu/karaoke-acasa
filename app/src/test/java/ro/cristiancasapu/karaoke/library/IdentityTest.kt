@@ -49,6 +49,6 @@ class IdentityTest {
     fun rulesComeLast() {
         val id = SongIdentity.resolve(track("07 Cargo - Ploaia (Backing Track) (MDX v2 Voc FT)"), null, null, null)!!
         assertEquals(Identity("Cargo", "Ploaia", Source.RULES), id)
-        assertNull(SongIdentity.resolve(track("Sazi ca la Volorafi Constantin Enceanu"), null, null, null))
+        assertNull(SongIdentity.resolve(track("Hora ca la Craiova Constantin Enache"), null, null, null))
     }
 }
