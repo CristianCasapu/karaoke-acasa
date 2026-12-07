@@ -109,8 +109,14 @@ fun PlayerScreen(
     onStop: () -> Unit = {},
     activity: String? = null,
     onActivity: () -> Unit = {},
+    stars: Int? = null,
+    onRate: ((Int?) -> Unit)? = {},
 ) {
     var position by remember { mutableLongStateOf(0L) }
+    var starsDialog by remember { mutableStateOf(false) }
+    if (starsDialog && onRate != null) {
+        StarsDialog(stringResource(R.string.stars_title, now.title), stars, onSave = { onRate(it); starsDialog = false }, onDismiss = { starsDialog = false })
+    }
     LaunchedEffect(now.path) {
         while (true) {
             position = player.positionMs
@@ -136,7 +142,10 @@ fun PlayerScreen(
             val dialogs = rememberLyricsDialogs()
             val actions = lyricsActions(lyrics, dialogs, onSearchAgain, onEdit, manualGuess, versions)
             val menu: @Composable () -> Unit = {
-                PlayerMenu(fontSp, onFontChange, karaoke, synced != null, onKaraokeChange, actions, onSettings, onStop, activity, onActivity)
+                PlayerMenu(
+                    fontSp, onFontChange, karaoke, synced != null, onKaraokeChange, actions, onSettings, onStop, activity, onActivity,
+                    onStars = onRate?.let { { starsDialog = true } },
+                )
             }
             val panel: @Composable (Modifier) -> Unit = { m ->
                 LyricsPanel(
@@ -144,8 +153,14 @@ fun PlayerScreen(
                     m.testTag("lyrics-area"), manualGuess, onManualSearch, versions, dialogs,
                 )
             }
+            // The two rating buttons with text get a row only where it costs the lyrics nothing (spec „Favorite și stele”).
+            val ratingRow = onRate != null && (big || (!wide && maxHeight * (1f - playerShare(lyricsShare, btn, maxWidth, maxHeight, volume != null)) -
+                uprightControlsNeed(btn, maxWidth - CONTROLS_PAD * 2, volume != null) >= RATING_ROW))
             val controls: @Composable (Modifier) -> Unit = { m ->
-                Controls(now, player, position, { position = it }, onBack, menu, m, big = big, info = info, volume = volume, onVolume = onVolume)
+                Controls(
+                    now, player, position, { position = it }, onBack, menu, m, big = big, info = info, volume = volume, onVolume = onVolume,
+                    rating = RatingUi(stars, onRate, ratingRow),
+                )
             }
             if (wide) {
                 // Sideways the player needs a width: three buttons in a row plus the room around them.
@@ -168,6 +183,12 @@ fun PlayerScreen(
 }
 
 private val CONTROLS_PAD = 12.dp
+
+/** The rating buttons' row and the stars above them, with the gaps. */
+private val RATING_ROW = TOUCH + 24.dp + 16.dp
+
+/** How the player shows the rating: a row of buttons where it fits, else the „O iubesc” heart; null: no rating. */
+private class RatingUi(val stars: Int?, val onRate: ((Int?) -> Unit)?, val row: Boolean)
 private val TRANSPORT_GAP = 8.dp
 
 /** The five transport buttons (play is 1.25×) fit in one row of [width]. */
@@ -192,6 +213,7 @@ private fun Controls(
     info: ro.cristiancasapu.karaoke.meta.SongInfo? = null,
     volume: ro.cristiancasapu.karaoke.player.VolumeLevel? = null,
     onVolume: (Int) -> Unit = {},
+    rating: RatingUi = RatingUi(null, null, false),
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
@@ -202,6 +224,7 @@ private fun Controls(
     val gap = TRANSPORT_GAP
     // Five buttons in a row when they fit; otherwise previous/play/next above and the 10-second jumps below.
     val oneRow = transportInOneRow(btn, maxWidth - pad * 2)
+    val topRoom = maxWidth - pad * 2
     Column(
         // Big: nothing scrolls, the cover takes what is left; otherwise the column scrolls if it must.
         (if (big) Modifier.fillMaxSize() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
@@ -230,11 +253,19 @@ private fun Controls(
             )
             Text(now.artist ?: stringResource(R.string.unknown_artist), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             albumLine?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+            rating.onRate?.let { r ->
+                StarsLine(rating.stars)
+                RatingButtons(rating.stars, Modifier.fillMaxWidth(), r)
+            }
         } else {
             // One row: back, a small cover with the title, the menu. The lyrics keep their room.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TouchIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up), onBack)
-                CoverArt(now.path?.let { java.io.File(it) }, Modifier.size(ui.button), 12.dp, ui.icon, maxPx = 192)
+                val heart = rating.onRate != null && !rating.row
+                // The small cover gives way to the heart where the title would be left too little room.
+                if (!heart || topRoom >= btn * 4 + 10.dp + 120.dp) {
+                    CoverArt(now.path?.let { java.io.File(it) }, Modifier.size(ui.button), 12.dp, ui.icon, maxPx = 192)
+                }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(now.title, fontSize = ui.listTitle, lineHeight = ui.listTitle * 1.25f, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -244,7 +275,12 @@ private fun Controls(
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (heart) LoveToggle(rating.stars, rating.onRate!!)
                 menu()
+            }
+            if (rating.row) rating.onRate?.let { r ->
+                StarsLine(rating.stars)
+                RatingButtons(rating.stars, Modifier.fillMaxWidth(), r)
             }
         }
         val dur = now.durationMs.coerceAtLeast(1)

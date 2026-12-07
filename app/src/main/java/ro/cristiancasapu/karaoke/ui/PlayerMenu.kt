@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TextDecrease
 import androidx.compose.material.icons.filled.TextIncrease
@@ -91,6 +92,7 @@ fun PlayerMenu(
     onStop: () -> Unit,
     activity: String? = null,
     onActivity: () -> Unit = {},
+    onStars: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -142,6 +144,7 @@ fun PlayerMenu(
             item(R.string.lyrics_search_manual, Icons.Filled.Search, lyricsActions.manual)
             item(R.string.lyrics_edit, Icons.Filled.Edit, lyricsActions.edit)
             HorizontalDivider()
+            item(R.string.stars_menu, Icons.Filled.Star, onStars)
             item(R.string.settings, Icons.Filled.Settings, onSettings)
             item(R.string.stop_playback, Icons.Filled.Stop, onStop)
         }

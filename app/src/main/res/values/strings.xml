@@ -318,4 +318,20 @@
     <!-- Favorite și stele (spec 2026-12-07) -->
     <string name="favorites_folder">Muzică favorită</string>
     <string name="favorite_mark">Favorită</string>
+    <string name="rate_like">Îmi place</string>
+    <string name="rate_love">O iubesc</string>
+    <string name="stars_menu">Stele…</string>
+    <string name="stars_title">Câte stele are „%1$s”?</string>
+    <string name="stars_none">Fără stele</string>
+    <string name="stars_fav_hint">Apare în „Muzică favorită”</string>
+    <plurals name="stars_label">
+        <item quantity="one">o stea din 5</item>
+        <item quantity="few">%d stele din 5</item>
+        <item quantity="other">%d de stele din 5</item>
+    </plurals>
+    <plurals name="stars_title_many">
+        <item quantity="one">Câte stele are piesa?</item>
+        <item quantity="few">Câte stele au cele %1$d piese?</item>
+        <item quantity="other">Câte stele au cele %1$d de piese?</item>
+    </plurals>
 </resources>

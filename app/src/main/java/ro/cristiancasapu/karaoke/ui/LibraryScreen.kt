@@ -148,6 +148,7 @@ fun LibraryScreen(
     running: List<ro.cristiancasapu.karaoke.ui.activity.Task> = emptyList(),
     onActivity: () -> Unit = {},
     ratings: Map<String, Int> = emptyMap(),
+    onRate: (List<Track>, Int?) -> Unit = { _, _ -> },
 ) {
     // Opens on the first music folder, so songs are visible right away (the tree shows the others).
     var dir by remember(root) { mutableStateOf(if (root == Roots.HOME) roots.firstOrNull() ?: root else root) }
@@ -159,6 +160,7 @@ fun LibraryScreen(
     var newFolder by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Track?>(null) }
     var moving by remember { mutableStateOf(false) }
+    var rating by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableStateOf(0) }
 
@@ -298,6 +300,7 @@ fun LibraryScreen(
                         TouchIconButton(Icons.Filled.Clear, stringResource(R.string.cancel), { selected = emptySet() })
                         Text(pluralStringResource(R.plurals.selected, selected.size, selected.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(end = 8.dp))
                         FilledTonalButton(onClick = { moving = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.move_to), fontSize = ui.label) }
+                        FilledTonalButton(onClick = { rating = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.stars_menu), fontSize = ui.label) }
                         val allNeg = selected.all { Kinds.of(it, marks) == Kind.NEGATIVE }
                         FilledTonalButton(
                             onClick = { onSetKind(selected.toList(), if (allNeg) Kind.SONG else Kind.NEGATIVE); selected = emptySet() },
@@ -423,6 +426,14 @@ fun LibraryScreen(
         NameDialog(stringResource(R.string.rename), stringResource(R.string.new_name), t.file.nameWithoutExtension, { renaming = null }) { name ->
             onRename(t, name).also { if (it == null) { selected = emptySet(); tick++ } }
         }
+    }
+    if (rating && selected.isNotEmpty()) {
+        val chosen = selected.toList()
+        val title = if (chosen.size == 1) stringResource(R.string.stars_title, chosen[0].label)
+        else pluralStringResource(R.plurals.stars_title_many, chosen.size, chosen.size)
+        // The current rating only when all the chosen songs share it.
+        val initial = chosen.map { ratings[it.file.path] }.distinct().singleOrNull()
+        StarsDialog(title, initial, onSave = { s -> onRate(chosen, s); selected = emptySet(); rating = false }, onDismiss = { rating = false })
     }
     if (moving) {
         FolderPicker(root, selected.size, roots = roots, onDismiss = { moving = false }, onPick = { dest ->

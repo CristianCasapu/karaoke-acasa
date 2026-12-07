@@ -265,4 +265,27 @@ class LibraryLayoutTest {
         rule.onNodeWithText("Melodia numărul 6").assertDoesNotExist()
         rule.assertAllClickablesAtLeast()
     }
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun selectionHasStars() {
+        var rated: Pair<List<String>, Int?>? = null
+        rule.setContent {
+            KaraokeTheme(dark = false) {
+                LibraryScreen(
+                    root = pop, roots = listOf(music), sort = Sort.AZ, entriesOf = { _, _, _ -> songs }, nowPlaying = NowPlaying(),
+                    onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                    onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                    onSettings = {}, onAbout = {}, refreshKey = 0,
+                    onRate = { ts, s -> rated = ts.map { it.file.name } to s },
+                )
+            }
+        }
+        rule.onNodeWithText("Melodia numărul 2").performTouchInput { longClick() }
+        rule.onNodeWithText("Stele…").performClick()
+        rule.onNodeWithText("Câte stele are „Melodia numărul 2”?").assertExists()
+        rule.onNodeWithContentDescription("4 stele din 5").performClick()
+        rule.onNodeWithText("Salvează").performClick()
+        assertEquals(listOf("Melodia numărul 2.mp3") to 4, rated)
+        rule.onNodeWithText("Stele…").assertDoesNotExist()
+    }
 }

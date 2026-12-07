@@ -44,7 +44,9 @@ class PlayerLayoutTest {
     private var settings = false
     private var asked = false
 
-    private fun player(state: LyricsUi = LyricsUi.Shown(synced, false), step: UiStep = UiStep.SMALL, share: Int = 60) = rule.setContent {
+    private var rated = mutableListOf<Int?>()
+
+    private fun player(state: LyricsUi = LyricsUi.Shown(synced, false), step: UiStep = UiStep.SMALL, share: Int = 60, stars: Int? = null) = rule.setContent {
         CompositionLocalProvider(LocalUiSize provides UiSize.of(step)) {
             KaraokeTheme {
                 PlayerScreen(
@@ -53,6 +55,7 @@ class PlayerLayoutTest {
                     onSearchAgain = { searched = true }, onEdit = { edited = true }, onSettings = { settings = true },
                     volume = VolumeLevel(9, 15), lyricsShare = share, onStop = { stopped = true },
                     manualGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "Ploaia") }, onManualSearch = { _, _ -> asked = true },
+                    stars = stars, onRate = { rated.add(it) },
                 )
             }
         }
@@ -246,5 +249,63 @@ class PlayerLayoutTest {
     fun seekBarHasALabel() {
         player()
         rule.onNodeWithContentDescription("Poziția în piesă").assertExists()
+    }
+
+    // ---- Favorite și stele (spec 2026-12-07) ----
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun ratingButtonsShowUnderTitleOnTablet() {
+        player(stars = 4)
+        rule.onNodeWithText("Îmi place").assertIsDisplayed()
+        rule.onNodeWithText("O iubesc").performClick()
+        assertEquals(listOf<Int?>(5), rated)
+        rule.onNodeWithContentDescription("4 stele din 5").assertExists()
+        assertLyricsShare(Axis.Horizontal)
+        rule.assertAllClickablesAtLeast()
+    }
+
+    @Test @Config(qualifiers = "w800dp-h1280dp-port")
+    fun ratingButtonsShowOnTabletUpright() {
+        player()
+        rule.onNodeWithText("Îmi place").assertIsDisplayed()
+        rule.onNodeWithText("O iubesc").assertIsDisplayed()
+        assertLyricsShare(Axis.Vertical)
+        rule.assertAllClickablesAtLeast()
+    }
+
+    /** No room for a row of buttons without taking the lyrics' 60 %: the heart sits in the top row. */
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun ratingHeartOnSmallPhoneKeepsTheLyricsShare() {
+        player(stars = 5)
+        rule.onNodeWithContentDescription("O iubesc").performClick()
+        assertEquals(listOf<Int?>(null), rated)
+        assertLyricsShare(Axis.Vertical)
+        rule.assertAllClickablesAtLeast()
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun ratingHeartFitsSmallPhoneXLarge() {
+        player(step = UiStep.XLARGE)
+        rule.onNodeWithContentDescription("O iubesc").assertIsDisplayed()
+        rule.onNodeWithText("Melodia numărul 1").assertIsDisplayed()
+        rule.assertAllClickablesAtLeast()
+    }
+
+    @Test @Config(qualifiers = "w640dp-h360dp-land")
+    fun ratingHeartFitsPhoneSideways() {
+        player()
+        rule.onNodeWithContentDescription("O iubesc").assertIsDisplayed()
+        rule.assertAllClickablesAtLeast()
+    }
+
+    @Test @Config(qualifiers = "ro-w360dp-h640dp-port")
+    fun starsMenuOpensTheDialog() {
+        player(stars = 3)
+        rule.onNodeWithContentDescription("Meniu").performClick()
+        rule.onNodeWithText("Stele…").performClick()
+        rule.onNodeWithText("Câte stele are „Melodia numărul 1”?").assertExists()
+        rule.onNodeWithContentDescription("5 stele din 5").performClick()
+        rule.onNodeWithText("Salvează").performClick()
+        assertEquals(listOf<Int?>(5), rated)
     }
 }
