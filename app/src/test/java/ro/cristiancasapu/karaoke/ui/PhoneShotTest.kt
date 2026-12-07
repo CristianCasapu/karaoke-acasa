@@ -227,6 +227,28 @@ class PhoneShotTest {
     }
 
     @Test
+    @Config(qualifiers = "w390dp-h844dp-port-xxhdpi")
+    fun renderPlayerOnAPhoneUprightAtXLarge() {
+        val player = PlayerConnection(ApplicationProvider.getApplicationContext(), connect = false)
+        val lyrics = ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă ploaia s-ar opri\nși cerul s-ar deschide\n\nAș rămâne lângă tine")
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                ro.cristiancasapu.karaoke.ui.theme.LocalUiSize provides ro.cristiancasapu.karaoke.ui.theme.UiSize.of(ro.cristiancasapu.karaoke.ui.theme.UiStep.XLARGE),
+            ) {
+                KaraokeTheme {
+                    PlayerScreen(
+                        NowPlaying("/s/a.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                        player, LyricsUi.Shown(lyrics, false), 32, false,
+                        onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
+                        volume = ro.cristiancasapu.karaoke.player.VolumeLevel(9, 15),
+                    )
+                }
+            }
+        }
+        shot("player-phone-upright-xlarge.png")
+    }
+
+    @Test
     fun renderPlayerOnAPhoneHeldSideways() {
         val player = PlayerConnection(ApplicationProvider.getApplicationContext(), connect = false)
         rule.setContent {

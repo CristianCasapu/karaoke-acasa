@@ -185,6 +185,8 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
                 info = now.path?.let { meta[it] },
                 volume = vm.volume.collectAsState().value,
                 onVolume = vm::setVolume,
+                lyricsShare = prefs.lyricsShare,
+                onStop = { vm.stopPlayback(); vm.screen.value = Screen.Library },
                 versions = VersionActions(
                     search = { g -> vm.searchVersions(now.path, g) },
                     choose = { v -> vm.chooseVersion(now.path, v) },

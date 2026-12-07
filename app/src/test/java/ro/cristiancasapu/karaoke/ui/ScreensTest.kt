@@ -39,40 +39,18 @@ class ScreensTest {
         }
 
     @Test
-    fun lyricsButtonsHideWhenTheScreenIsNotTouchedAndComeBackOnATouch() {
-        rule.mainClock.autoAdvance = false
+    fun shownLyricsHaveTheWholePanelWithoutButtons() {
         panel(plain)
-        rule.mainClock.advanceTimeByFrame()
-        rule.onNodeWithText("Caută din nou versurile").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Text mai mare").assertIsDisplayed()
-        rule.mainClock.advanceTimeBy(LYRICS_CONTROLS_HIDE_MS + 1_000)
+        rule.onNodeWithText("Primul vers").assertIsDisplayed()
         rule.onNodeWithText("Caută din nou versurile").assertDoesNotExist()
         rule.onNodeWithContentDescription("Text mai mare").assertDoesNotExist()
-        rule.onNodeWithText("Primul vers").assertIsDisplayed()
-        rule.onNodeWithText("Primul vers").performTouchInput { click() }
-        rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.onNodeWithText("Caută din nou versurile").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Text mai mare").assertIsDisplayed()
-    }
-
-    @Test
-    fun aTouchKeepsTheLyricsButtonsUp() {
-        rule.mainClock.autoAdvance = false
-        panel(plain)
-        rule.mainClock.advanceTimeBy(LYRICS_CONTROLS_HIDE_MS - 1_000)
-        rule.onNodeWithText("Primul vers").performTouchInput { click() }
-        rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(LYRICS_CONTROLS_HIDE_MS - 1_000)
-        rule.onNodeWithText("Caută din nou versurile").assertIsDisplayed()
     }
 
     @Test
     fun buttonsStayWhenTheLyricsWereNotFound() {
-        rule.mainClock.autoAdvance = false
         rule.setContent { KaraokeTheme { LyricsPanel(LyricsUi.Message("Nu am găsit versurile acestei melodii."), 32, false, -1, {}, {}, {}, {}) } }
-        rule.mainClock.advanceTimeBy(LYRICS_CONTROLS_HIDE_MS + 1_000)
         rule.onNodeWithText("Caută manual").assertIsDisplayed()
+        rule.onNodeWithText("Caută din nou versurile").assertIsDisplayed()
     }
 
     @Test
@@ -120,36 +98,30 @@ class ScreensTest {
     }
 
     @Test
+    fun manualSearchFromTheMenuOnEditedLyricsOnlyOpensTheVersions() {
+        // The ⋮ menu's "Caută manual" opens the panel's dialog through the shared LyricsDialogs. (A text field in a
+        // dialog over the whole player never idles under Robolectric, before this change too: tested at panel level.)
+        var asked = false
+        val dialogs = LyricsDialogs()
+        val state = LyricsUi.Shown(plain, true)
+        rule.setContent {
+            KaraokeTheme {
+                LyricsPanel(state, 32, false, -1, {}, {}, {}, {},
+                    manualGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "Ploaia") },
+                    onManualSearch = { _, _ -> asked = true }, dialogs = dialogs)
+            }
+        }
+        val actions = lyricsActions(state, dialogs, {}, {}, { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "Ploaia") }, VersionActions())
+        rule.runOnIdle { actions.manual!!.invoke() }
+        rule.onNodeWithText("Caută").performClick()
+        assertTrue(asked) // nothing is replaced yet: the owner still picks a version
+    }
+
+    @Test
     fun plainLyricsHaveNoKaraokeSwitch() {
         panel(plain)
         rule.onNodeWithText("Primul vers").assertIsDisplayed()
         rule.onNodeWithText("Activare mod karaoke").assertDoesNotExist()
-    }
-
-    @Test
-    fun syncedLyricsOfferKaraokeOffByDefault() {
-        panel(synced)
-        rule.onNodeWithText("Activare mod karaoke").assertIsDisplayed()
-        rule.onNodeWithTag("karaoke").assertIsDisplayed()
-    }
-
-    @Test
-    fun biggerTextButtonStepsByFour() {
-        var font = 0
-        panel(plain, font = 32, onFont = { font = it })
-        rule.onNodeWithContentDescription("Text mai mare").performClick()
-        assertEquals(36, font)
-    }
-
-    @Test
-    fun searchAgainOnEditedLyricsAsksFirst() {
-        var searched = false
-        panel(plain, onSearch = { searched = true }, edited = true)
-        rule.onNodeWithText("Caută din nou versurile").performClick()
-        rule.onNodeWithText("Înlocuiești versurile?").assertIsDisplayed()
-        assertEquals(false, searched)
-        rule.onNodeWithText("Înlocuiește").performClick()
-        assertTrue(searched)
     }
 
     @Test
@@ -168,21 +140,6 @@ class ScreensTest {
         rule.onNodeWithText("Ploaia (live)").performTextReplacement("Daca ploaia s-ar opri")
         rule.onNodeWithText("Caută").performClick()
         assertEquals("Cargo" to "Daca ploaia s-ar opri", asked)
-    }
-
-    @Test
-    fun manualSearchOnEditedLyricsOnlyOpensTheVersions() {
-        var asked = false
-        rule.setContent {
-            KaraokeTheme {
-                LyricsPanel(LyricsUi.Shown(plain, true), 32, false, -1, {}, {}, {}, {},
-                    manualGuess = { ro.cristiancasapu.karaoke.lyrics.TitleGuess(null, "Ploaia") },
-                    onManualSearch = { _, _ -> asked = true })
-            }
-        }
-        rule.onNodeWithText("Caută manual").performClick()
-        rule.onNodeWithText("Caută").performClick()
-        assertTrue(asked) // nothing is replaced yet: the owner still picks a version
     }
 
     private fun version(id: String, artist: String?, synced: Boolean, text: String) = ro.cristiancasapu.karaoke.lyrics.ApiVersion(

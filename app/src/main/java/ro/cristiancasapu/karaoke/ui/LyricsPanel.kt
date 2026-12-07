@@ -94,9 +94,6 @@ sealed interface LyricsUi {
     data class Suggest(val guess: TitleGuess) : LyricsUi
 }
 
-/** The lyrics buttons go away after this long without a touch, so the verses have the screen; a touch brings them back. */
-const val LYRICS_CONTROLS_HIDE_MS = 6_000L
-
 /** Right side of the player: all verses, one per line, scrolled by hand; karaoke mode is optional. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -113,66 +110,18 @@ fun LyricsPanel(
     manualGuess: () -> TitleGuess = { TitleGuess(null, "") },
     onManualSearch: (String?, String) -> Unit = { _, _ -> },
     versions: VersionActions = VersionActions(),
+    dialogs: LyricsDialogs = rememberLyricsDialogs(),
 ) {
     var preview by remember { mutableStateOf<ApiVersion?>(null) }
     var pendingChoice by remember { mutableStateOf<ApiVersion?>(null) }
     val replacesEdited = ((state as? LyricsUi.Versions)?.back as? LyricsUi.Shown)?.edited == true
-    var confirmRefresh by remember { mutableStateOf(false) }
-    var manual by remember { mutableStateOf<TitleGuess?>(null) }
     var pendingManual by remember { mutableStateOf<TitleGuess?>(null) }
-    val edited = (state as? LyricsUi.Shown)?.edited == true
-    // The buttons step aside while the verses are read and come back on any touch. Only over shown lyrics: when the
-    // lyrics were not found, or a list or a dialog is open, the buttons are the way on.
-    var touches by remember { mutableIntStateOf(0) }
-    var controlsUp by remember { mutableStateOf(true) }
-    val dialogOpen = preview != null || pendingChoice != null || confirmRefresh || manual != null || pendingManual != null
-    val canHide = state is LyricsUi.Shown && !dialogOpen
-    LaunchedEffect(touches, canHide) {
-        controlsUp = true
-        if (canHide) {
-            delay(LYRICS_CONTROLS_HIDE_MS)
-            controlsUp = false
-        }
-    }
-    BoxWithConstraints(
-        modifier.fillMaxSize().pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) {
-                    // Initial pass: see the touch without taking it from the button or the verses under it.
-                    val e = awaitPointerEvent(PointerEventPass.Initial)
-                    if (e.type == PointerEventType.Press) touches++
-                }
-            }
-        },
-    ) {
+    val actions = lyricsActions(state, dialogs, onSearchAgain, onEdit, manualGuess, versions)
+    // Shown lyrics have the whole area: their actions, the text size and karaoke are in the player's ⋮ (spec 5.3).
+    // When there are no lyrics to read, the buttons that lead on stay here, where the owner is looking.
+    BoxWithConstraints(modifier.fillMaxSize()) {
     val short = maxHeight < 440.dp
     Column(Modifier.fillMaxSize()) {
-        // Text size and karaoke only matter while lyrics are shown; the versions list needs the room.
-        AnimatedVisibility(controlsUp && state !is LyricsUi.Versions && state !is LyricsUi.Suggest) { Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilledTonalIconButton(
-                onClick = { onFontChange((fontSp - Prefs.FONT_STEP).coerceAtLeast(Prefs.FONT_MIN)) },
-                enabled = fontSp > Prefs.FONT_MIN,
-                modifier = Modifier.size(56.dp),
-            ) { Icon(Icons.Filled.TextDecrease, stringResource(R.string.text_smaller), Modifier.size(32.dp)) }
-            FilledTonalIconButton(
-                onClick = { onFontChange((fontSp + Prefs.FONT_STEP).coerceAtMost(Prefs.FONT_MAX)) },
-                enabled = fontSp < Prefs.FONT_MAX,
-                modifier = Modifier.size(56.dp),
-            ) { Icon(Icons.Filled.TextIncrease, stringResource(R.string.text_bigger), Modifier.size(32.dp)) }
-            Spacer(Modifier.weight(1f))
-            if (state is LyricsUi.Shown && state.lyrics.synced) {
-                Text(stringResource(R.string.karaoke_mode), style = MaterialTheme.typography.titleMedium)
-                Switch(
-                    checked = karaoke,
-                    onCheckedChange = onKaraokeChange,
-                    modifier = Modifier.testTag("karaoke").semantics { contentDescription = "karaoke" },
-                )
-            }
-        } }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (state) {
                 LyricsUi.Loading -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -186,7 +135,7 @@ fun LyricsPanel(
                 is LyricsUi.Suggest -> Suggestion(
                     state.guess,
                     onSearch = { versions.search(state.guess) },
-                    onFix = { manual = state.guess },
+                    onFix = { dialogs.manual = state.guess },
                 )
             }
         }
@@ -199,73 +148,56 @@ fun LyricsPanel(
             )
         }
         // Wrap to a second line on narrow screens instead of squeezing a button into a tall sliver; on a short
-        // panel (phone held sideways) one line that scrolls sideways, so the lyrics keep their room.
-        val actions: @Composable () -> Unit = {
+        // panel (phone held sideways) one line that scrolls sideways, so the text keeps its room.
+        val buttons: @Composable () -> Unit = {
             if (state is LyricsUi.Versions) {
-                OutlinedButton(onClick = versions.close, modifier = Modifier.heightIn(min = 56.dp)) {
+                OutlinedButton(onClick = versions.close, modifier = Modifier.heightIn(min = TOUCH)) {
                     Text(stringResource(R.string.cancel))
                 }
             }
-            if (state !is LyricsUi.Loading && state !is LyricsUi.Versions && state !is LyricsUi.Suggest) {
-                OutlinedButton(
-                    onClick = { if (edited) confirmRefresh = true else onSearchAgain() },
-                    modifier = Modifier.heightIn(min = 56.dp),
-                ) {
+            actions.searchAgain?.let { a ->
+                OutlinedButton(onClick = a, modifier = Modifier.heightIn(min = TOUCH)) {
                     Icon(Icons.Filled.Refresh, null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.lyrics_search_again))
                 }
             }
-            if (state is LyricsUi.Shown) {
-                OutlinedButton(onClick = { versions.search(null) }, modifier = Modifier.heightIn(min = 56.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.List, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.lyrics_other_versions))
-                }
-            }
-            if (state !is LyricsUi.Loading && state !is LyricsUi.Suggest) {
-                OutlinedButton(onClick = { manual = manualGuess() }, modifier = Modifier.heightIn(min = 56.dp)) {
+            actions.manual?.let { a ->
+                OutlinedButton(onClick = a, modifier = Modifier.heightIn(min = TOUCH)) {
                     Icon(Icons.Filled.Search, null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.lyrics_search_manual))
                 }
             }
-            if (state is LyricsUi.Shown) {
-                OutlinedButton(onClick = onEdit, modifier = Modifier.heightIn(min = 56.dp)) {
-                    Icon(Icons.Filled.Edit, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.lyrics_edit))
-                }
-            }
         }
-        AnimatedVisibility(controlsUp) {
+        if (state !is LyricsUi.Shown && state !is LyricsUi.Loading && state !is LyricsUi.Suggest) {
             if (short) {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) { actions() }
+                ) { buttons() }
             } else {
                 FlowRow(
                     Modifier.fillMaxWidth().padding(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) { actions() }
+                ) { buttons() }
             }
         }
     }
     }
-    if (confirmRefresh) {
+    if (dialogs.confirmRefresh) {
         AlertDialog(
-            onDismissRequest = { confirmRefresh = false },
+            onDismissRequest = { dialogs.confirmRefresh = false },
             title = { Text(stringResource(R.string.refresh_edited_title)) },
             text = { Text(stringResource(R.string.refresh_edited_body)) },
-            confirmButton = { TextButton({ confirmRefresh = false; onSearchAgain() }) { Text(stringResource(R.string.replace)) } },
-            dismissButton = { TextButton({ confirmRefresh = false }) { Text(stringResource(R.string.keep)) } },
+            confirmButton = { TextButton({ dialogs.confirmRefresh = false; onSearchAgain() }, Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.replace)) } },
+            dismissButton = { TextButton({ dialogs.confirmRefresh = false }, Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.keep)) } },
         )
     }
-    manual?.let { g ->
-        ManualSearchDialog(g, onDismiss = { manual = null }) { found ->
-            manual = null
+    dialogs.manual?.let { g ->
+        ManualSearchDialog(g, onDismiss = { dialogs.manual = null }) { found ->
+            dialogs.manual = null
             onManualSearch(found.artist, found.title) // nothing is replaced until a version is chosen
         }
     }
