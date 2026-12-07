@@ -58,8 +58,10 @@ fun SongMenuButton(t: Track, negative: Boolean, playing: Boolean, onAction: (Son
     }
 }
 
-/** Size in MB with one decimal, the Romanian way ("1,5 MB"). */
-internal fun sizeLabel(bytes: Long): String = String.format(Locale.forLanguageTag("ro"), "%.1f MB", bytes / 1_048_576.0)
+/** Size in MB with one decimal, the Romanian way ("1,5 MB"); under 0,1 MB in whole KB. */
+internal fun sizeLabel(bytes: Long): String =
+    if (bytes < 104_858) "${(bytes + 512) / 1024} KB"
+    else String.format(Locale.forLanguageTag("ro"), "%.1f MB", bytes / 1_048_576.0)
 
 /** "Detalii": read-only facts about one song; the album and the year only when the server found them. */
 @Composable
