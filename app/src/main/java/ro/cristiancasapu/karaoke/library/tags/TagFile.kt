@@ -4,7 +4,16 @@ import org.jaudiotagger.audio.AudioFile
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.Tag
+import org.jaudiotagger.tag.TagField
 import org.jaudiotagger.tag.TagOptionSingleton
+import org.jaudiotagger.tag.id3.AbstractID3v2Frame
+import org.jaudiotagger.tag.id3.AbstractID3v2Tag
+import org.jaudiotagger.tag.id3.ID3v22Tag
+import org.jaudiotagger.tag.id3.framebody.FrameBodyPOPM
+import org.jaudiotagger.tag.mp4.Mp4FieldKey
+import org.jaudiotagger.tag.mp4.Mp4Tag
+import ro.cristiancasapu.karaoke.library.RatingScale
+import ro.cristiancasapu.karaoke.library.Stars
 import org.jaudiotagger.tag.images.ArtworkFactory
 import java.io.File
 import java.nio.file.Files
@@ -78,6 +87,60 @@ object TagFile {
             AudioFileIO.write(af)
             val back = tagsOf(AudioFileIO.readAs(copy, f.extension.lowercase()).tag)
             if (!same(back, want, clear)) return WriteResult.Failed("verify").also { copy.delete() }
+            Files.move(copy.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            return WriteResult.Ok(before)
+        } catch (e: Exception) {
+            copy.delete()
+            return WriteResult.Failed(e.javaClass.simpleName + ": " + (e.message ?: ""))
+        }
+    }
+
+    /** The app's own POPM frame; frames other players wrote are never changed. */
+    const val POPM_EMAIL = "karaoke-acasa"
+
+    private fun popms(t: AbstractID3v2Tag): List<TagField> = runCatching { t.getFrame("POPM").orEmpty() }.getOrDefault(emptyList())
+
+    private fun popmBody(f: TagField): FrameBodyPOPM? = ((f as? AbstractID3v2Frame)?.body as? FrameBodyPOPM)
+
+    private fun ownStars(t: Tag?): Int? = when (t) {
+        is Mp4Tag -> runCatching { t.getFirst(Mp4FieldKey.SCORE) }.getOrNull()?.trim()?.toIntOrNull()?.let { RatingScale.fromMp4(it) }
+        is AbstractID3v2Tag -> popms(t).mapNotNull { popmBody(it) }.firstOrNull { it.emailToUser == POPM_EMAIL }
+            ?.let { RatingScale.fromPopm(it.rating.toInt()) }
+        else -> null
+    }
+
+    /** Stars in the file: the app's own frame first, else the highest frame of another player; anything odd is null. */
+    fun readRating(f: File): Int? = runCatching {
+        val t = AudioFileIO.read(f).tag
+        ownStars(t) ?: (t as? AbstractID3v2Tag)?.let { id3 ->
+            popms(id3).mapNotNull { popmBody(it) }.filter { it.emailToUser != POPM_EMAIL }
+                .maxOfOrNull { it.rating }?.takeIf { it in 0..255 }?.let { RatingScale.fromPopm(it.toInt()) }
+        }
+    }.getOrNull()
+
+    /**
+     * Writes [stars] (null: removes the app's own rating) the same way as [write]: on a copy, read back and checked,
+     * then swapped in; the original is untouched on any failure.
+     */
+    fun writeRating(f: File, stars: Int?): WriteResult {
+        if (!supports(f) || (stars != null && !Stars.valid(stars))) return WriteResult.Failed("format")
+        val copy = File(f.parentFile, ".${f.name}.tmp")
+        try {
+            val before = tagsOf(AudioFileIO.read(f).tag)
+            f.copyTo(copy, overwrite = true)
+            val af: AudioFile = AudioFileIO.readAs(copy, f.extension.lowercase())
+            when (val tag = af.tagOrCreateAndSetDefault) {
+                is Mp4Tag -> if (stars == null) tag.deleteField(Mp4FieldKey.SCORE) else tag.setField(Mp4FieldKey.SCORE, RatingScale.toMp4(stars).toString())
+                is ID3v22Tag -> return WriteResult.Failed("format").also { copy.delete() }
+                is AbstractID3v2Tag -> {
+                    val keep = ArrayList(popms(tag).filter { popmBody(it)?.emailToUser != POPM_EMAIL })
+                    if (stars != null) keep.add(tag.createFrame("POPM").apply { body = FrameBodyPOPM(POPM_EMAIL, RatingScale.toPopm(stars).toLong(), 0) })
+                    if (keep.isEmpty()) tag.removeFrame("POPM") else tag.setFrame("POPM", keep)
+                }
+                else -> return WriteResult.Failed("format").also { copy.delete() }
+            }
+            AudioFileIO.write(af)
+            if (ownStars(AudioFileIO.readAs(copy, f.extension.lowercase()).tag) != stars) return WriteResult.Failed("verify").also { copy.delete() }
             Files.move(copy.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             return WriteResult.Ok(before)
         } catch (e: Exception) {
