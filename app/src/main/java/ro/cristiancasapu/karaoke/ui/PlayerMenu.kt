@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TextDecrease
 import androidx.compose.material.icons.filled.TextIncrease
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -79,6 +81,9 @@ fun lyricsActions(
     )
 }
 
+/** #41: what the player's ⋮ needs for the key row. */
+data class TransposeUi(val now: Int, val own: Boolean, val general: Int, val onSet: (Int) -> Unit, val onReset: () -> Unit)
+
 /** The player's ⋮ (spec 5.3): text size, karaoke, the lyrics actions, Settings and Stop, so nothing covers the verses. */
 @Composable
 fun PlayerMenu(
@@ -93,6 +98,12 @@ fun PlayerMenu(
     activity: String? = null,
     onActivity: () -> Unit = {},
     onStars: (() -> Unit)? = null,
+    /** #41: the step the song plays at now, whether it is its own, the general one, and the actions. */
+    transpose: Int = 0,
+    transposeOwn: Boolean = false,
+    transposeGeneral: Int = 0,
+    onTranspose: ((Int) -> Unit)? = null,
+    onTransposeReset: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -117,6 +128,33 @@ fun PlayerMenu(
                 TouchIconButton(
                     Icons.Filled.TextIncrease, stringResource(R.string.text_bigger),
                     { onFontChange((fontSp + Prefs.FONT_STEP).coerceAtMost(Prefs.FONT_MAX)) }, enabled = fontSp < Prefs.FONT_MAX,
+                )
+            }
+            // The key: the menu stays open, so the owner hears the song move and taps again.
+            onTranspose?.let { set ->
+                Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TouchIconButton(
+                        Icons.Filled.Remove, stringResource(R.string.transpose_lower),
+                        { set(transpose - 1) }, enabled = transpose > ro.cristiancasapu.karaoke.settings.Transpose.MIN,
+                    )
+                    Text(
+                        stringResource(R.string.transpose_label, transposeLabel(transpose)),
+                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 8.dp),
+                    )
+                    TouchIconButton(
+                        Icons.Filled.Add, stringResource(R.string.transpose_higher),
+                        { set(transpose + 1) }, enabled = transpose < ro.cristiancasapu.karaoke.settings.Transpose.MAX,
+                    )
+                }
+                DropdownMenuItem(
+                    {
+                        Text(
+                            if (transposeGeneral == 0) stringResource(R.string.transpose_reset_original)
+                            else stringResource(R.string.transpose_reset_general, transposeLabel(transposeGeneral)),
+                        )
+                    },
+                    { open = false; onTransposeReset() },
+                    enabled = transposeOwn, leadingIcon = { Icon(Icons.Filled.Refresh, null) }, modifier = Modifier.heightIn(min = TOUCH),
                 )
             }
             if (synced) {
@@ -150,3 +188,12 @@ fun PlayerMenu(
         }
     }
 }
+
+/** A step as the owner reads it: "Original", "+2", "−2" (a real minus sign, wider than a hyphen). */
+@Composable
+fun transposeLabel(n: Int): String = when {
+    n == 0 -> stringResource(R.string.transpose_original)
+    n > 0 -> "+$n"
+    else -> "\u2212${-n}"
+}
+

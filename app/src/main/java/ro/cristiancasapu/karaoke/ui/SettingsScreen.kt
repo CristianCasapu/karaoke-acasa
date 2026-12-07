@@ -1,5 +1,7 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import ro.cristiancasapu.karaoke.settings.lyricsShareClamp
 import ro.cristiancasapu.karaoke.ui.theme.UiStep
 import ro.cristiancasapu.karaoke.player.PlayMode
@@ -72,6 +74,8 @@ fun SettingsScreen(
     onPlayMode: (PlayMode) -> Unit = {},
     onUiSize: (ro.cristiancasapu.karaoke.ui.theme.UiStep) -> Unit = {},
     onLyricsShare: (Int) -> Unit = {},
+    /** #41: the step every song plays at unless the player gave it its own. */
+    onTransposeGeneral: (Int) -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
     var url by remember { mutableStateOf(prefs.apiUrl) }
@@ -174,6 +178,24 @@ fun SettingsScreen(
                     }
                 }
             }
+            HorizontalDivider()
+            SectionTitle(stringResource(R.string.transpose_general_title))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val g = prefs.transposeGeneral
+                TouchIconButton(
+                    Icons.Filled.Remove, stringResource(R.string.transpose_general_lower),
+                    { onTransposeGeneral(g - 1) }, enabled = g > ro.cristiancasapu.karaoke.settings.Transpose.MIN,
+                )
+                Text(
+                    stringResource(R.string.transpose_general, transposeLabel(g)),
+                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 12.dp),
+                )
+                TouchIconButton(
+                    Icons.Filled.Add, stringResource(R.string.transpose_general_higher),
+                    { onTransposeGeneral(g + 1) }, enabled = g < ro.cristiancasapu.karaoke.settings.Transpose.MAX,
+                )
+            }
+            Text(stringResource(R.string.transpose_general_hint), style = MaterialTheme.typography.bodyLarge)
             HorizontalDivider()
             SectionTitle(stringResource(R.string.music_folders))
             prefs.musicRoots.forEach { r ->

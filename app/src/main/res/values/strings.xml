@@ -407,4 +407,16 @@
     <string name="find_all_done">Am găsit versuri: %1$d din %2$s.</string>
     <string name="find_all_stopped">Serverul nu răspunde. Versuri găsite: %1$d din %2$s.</string>
     <string name="lyrics_again_none">Nu am găsit versuri pentru „%1$s”.</string>
+    <!-- Tonul piesei (#41, 2026-12-07): cifre, fără „semiton” pe ecran -->
+    <string name="transpose_label">Ton: %s</string>
+    <string name="transpose_original">Original</string>
+    <string name="transpose_lower">Mai jos</string>
+    <string name="transpose_higher">Mai sus</string>
+    <string name="transpose_reset_original">Tonul original</string>
+    <string name="transpose_reset_general">Tonul general (%s)</string>
+    <string name="transpose_general_title">Tonul piesei</string>
+    <string name="transpose_general">Tonul general: %s</string>
+    <string name="transpose_general_lower">Tonul general mai jos</string>
+    <string name="transpose_general_higher">Tonul general mai sus</string>
+    <string name="transpose_general_hint">Se aplică tuturor pieselor; o piesă reglată din player își păstrează tonul ei.</string>
 </resources>

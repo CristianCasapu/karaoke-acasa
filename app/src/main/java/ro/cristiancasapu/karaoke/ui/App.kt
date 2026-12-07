@@ -143,6 +143,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onFont = { vm.setFont(it) }, onAddRoot = { earlySettings = false; choosingRoot = true },
             onRemoveRoot = { vm.removeRoot(it) },
             onUiSize = { vm.setUiSize(it) }, onLyricsShare = { vm.setLyricsShare(it) },
+            onTransposeGeneral = { vm.setTransposeGeneral(it) },
             extra = { extraSettings() },
         )
         return
@@ -209,6 +210,10 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
                 now, vm.player, lyrics, prefs.fontSp, prefs.karaoke,
                 onBack = { vm.screen.value = Screen.Library },
                 onFontChange = { vm.setFont(it) }, onKaraokeChange = { vm.setKaraoke(it) },
+                transpose = if (now.path == null) null else TransposeUi(
+                    vm.transposeNow.collectAsState().value, vm.transposeOwn.collectAsState().value, prefs.transposeGeneral,
+                    onSet = { n -> vm.transposeBy(n - vm.transposeNow.value) }, onReset = vm::transposeReset,
+                ),
                 onSearchAgain = { vm.loadLyrics(now.path, force = true) },
                 onSettings = { vm.openSettings(Screen.Player) },
                 manualGuess = { vm.lyricsGuess(now.path) },
@@ -253,6 +258,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onFont = { vm.setFont(it) }, onAddRoot = { choosingRoot = true; vm.screen.value = Screen.Library },
             onRemoveRoot = { vm.removeRoot(it) },
             onUiSize = { vm.setUiSize(it) }, onLyricsShare = { vm.setLyricsShare(it) },
+            onTransposeGeneral = { vm.setTransposeGeneral(it) },
             extra = { extraSettings() },
         )
         Screen.Organize -> {

@@ -111,6 +111,8 @@ fun PlayerScreen(
     onActivity: () -> Unit = {},
     stars: Int? = null,
     onRate: ((Int?) -> Unit)? = {},
+    /** #41: the song's key row in the ⋮ (null: not shown). */
+    transpose: TransposeUi? = null,
 ) {
     var position by remember { mutableLongStateOf(0L) }
     var starsDialog by remember { mutableStateOf(false) }
@@ -145,6 +147,8 @@ fun PlayerScreen(
                 PlayerMenu(
                     fontSp, onFontChange, karaoke, synced != null, onKaraokeChange, actions, onSettings, onStop, activity, onActivity,
                     onStars = onRate?.let { { starsDialog = true } },
+                    transpose = transpose?.now ?: 0, transposeOwn = transpose?.own ?: false, transposeGeneral = transpose?.general ?: 0,
+                    onTranspose = transpose?.onSet, onTransposeReset = transpose?.onReset ?: {},
                 )
             }
             val panel: @Composable (Modifier) -> Unit = { m ->
