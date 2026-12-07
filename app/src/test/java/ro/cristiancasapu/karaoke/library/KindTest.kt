@@ -60,4 +60,10 @@ class KindTest {
         val moved = KindMarks.remap(stored, mapOf("/m/Pop/a.mp3" to "/m/Negative/a.mp3"))
         assertEquals(mapOf("/m/Negative/a.mp3" to Kind.NEGATIVE, "/m/Pop/b.mp3" to Kind.SONG), KindMarks.decode(moved))
     }
+
+    @Test
+    fun melodieSuffixIsSong() {
+        assertEquals(Kind.SONG, Kinds.guess(t("Negative/Cargo - Ploaia - melodie.mp3")))
+        assertEquals(Kind.NEGATIVE, Kinds.guess(t("Pop/Cargo - Ploaia - negativ.mp3")))
+    }
 }
