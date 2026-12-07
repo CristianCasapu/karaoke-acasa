@@ -187,9 +187,9 @@
     <string name="neg_save_here">Salvează aici</string>
     <string name="open_no_lyrics">Piesa e deschisă din managerul de fișiere și nu o găsesc în bibliotecă, așa că nu pot afișa versurile. Pentru versuri, deschide-o din bibliotecă.</string>
     <string name="continue_">Continuă</string>
-    <!-- Curățenia bibliotecii -->
-    <string name="cleanup_title">Curăț biblioteca</string>
-    <string name="cleanup_channel">Curățenia bibliotecii</string>
+    <!-- Organizarea librăriei (fosta „curățenie”) -->
+    <string name="cleanup_title">Organizez librăria</string>
+    <string name="cleanup_channel">Organizarea librăriei</string>
     <string name="cleanup_starting">Pornesc…</string>
     <string name="cleanup_phase_plan">Citesc numele</string>
     <string name="cleanup_phase_run">Redenumesc</string>
@@ -218,15 +218,13 @@
     <string name="toast_update_done">Actualizarea %1$s e descărcată</string>
     <string name="toast_moved">Am mutat %1$d fișiere în %2$s</string>
     <string name="toast_renamed">Am redenumit: %1$s</string>
-    <!-- Ecranele curățeniei -->
-    <string name="cleanup_banner">Curăță numele: %1$d fișiere de pus în ordine</string>
-    <string name="cleanup_start">Pornește</string>
-    <string name="report_title">Raportul curățeniei</string>
+    <!-- Ecranele organizării -->
+    <string name="report_title">Raportul organizării</string>
     <string name="report_all">Toate</string>
     <string name="report_unsure">Nesigure</string>
     <string name="report_unchanged">Neschimbate</string>
     <string name="report_errors">Erori</string>
-    <string name="report_undo">Anulează această curățenie</string>
+    <string name="report_undo">Anulează această organizare</string>
     <string name="report_badge_unsure">nesigur</string>
     <string name="report_badge_deferred">amânat</string>
     <string name="source_app">Aplicație</string>
@@ -235,20 +233,18 @@
     <string name="source_rules">Reguli</string>
     <string name="source_ai">AI</string>
     <string name="source_provider">Furnizor</string>
-    <string name="undo_title">Anulez curățenia?</string>
+    <string name="undo_title">Anulez organizarea?</string>
     <string name="undo_explain">Fișierele primesc înapoi numele și tag-urile de dinainte.</string>
     <string name="undo_yes">Da, anulează</string>
-    <string name="cleanup_settings_title">Curățenia bibliotecii</string>
-    <string name="cleanup_now">Curăță biblioteca acum</string>
-    <string name="cleanup_auto">Curăță automat fișierele noi</string>
-    <string name="cleanup_undo_list">Anulează o curățenie</string>
+    <string name="cleanup_auto">Organizează automat fișierele noi</string>
+    <string name="cleanup_undo_list">Organizări anterioare</string>
     <string name="cleanup_undo_one">Anulează</string>
     <string name="cleanup_batch_line">%1$s · %2$d fișiere · %3$s</string>
     <string name="cleanup_batch_manual">pornită de tine</string>
     <string name="cleanup_batch_auto">automată</string>
-    <string name="toast_undone">Am anulat curățenia: %1$d fișiere</string>
-    <string name="undo_running">Anulez curățenia</string>
-    <string name="busy_cleanup">Curățenia rulează acum; o poți anula după ce se termină.</string>
+    <string name="toast_undone">Am anulat organizarea: %1$d fișiere</string>
+    <string name="undo_running">Anulez organizarea</string>
+    <string name="busy_cleanup">Organizarea rulează acum; o poți anula după ce se termină.</string>
     <!-- Volum -->
     <string name="volume">Volum</string>
     <string name="volume_down">Mai încet</string>
@@ -264,7 +260,7 @@
     <string name="reason_error">A apărut o eroare la acest fișier</string>
     <string name="cleanup_ai_reading">AI-ul citește %1$d nume</string>
     <string name="activity_failed">Nu a reușit. Detaliile sunt în jurnalul aplicației.</string>
-    <string name="toast_undone_partial">Am anulat curățenia pentru %1$d fișiere. %2$d nu au putut fi puse înapoi (numele vechi e ocupat sau fișierul lipsește); le poți anula din nou din Setări.</string>
+    <string name="toast_undone_partial">Am anulat organizarea pentru %1$d fișiere. %2$d nu au putut fi puse înapoi (numele vechi e ocupat sau fișierul lipsește); le poți anula din nou din Organizare librărie.</string>
     <!-- Ascultă și alege -->
     <string name="choose_open">Ascultă și alege</string>
     <string name="choose_title">Care e numele melodiei?</string>
@@ -291,4 +287,14 @@
     <string name="filter_clear">arată toate</string>
     <string name="organize_title">Organizare librărie</string>
     <string name="stop">Oprește</string>
+    <string name="organize_scope">Pune numele fișierelor în ordine („Artist - Titlu”). Doar în dosarele alese în Setări; orice organizare se poate anula.</string>
+    <string name="organize_all_done">Totul e în ordine.</string>
+    <string name="organize_running">Organizarea rulează acum.</string>
+    <string name="organize_start">Pornește</string>
+    <string name="organize_report">Raport</string>
+    <plurals name="organize_count">
+        <item quantity="one">Un fișier de pus în ordine</item>
+        <item quantity="few">%d fișiere de pus în ordine</item>
+        <item quantity="other">%d de fișiere de pus în ordine</item>
+    </plurals>
 </resources>

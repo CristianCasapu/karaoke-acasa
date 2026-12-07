@@ -323,6 +323,24 @@ class PhoneShotTest {
     private val shown get() = LyricsUi.Shown(ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă ploaia s-ar opri\nși cerul s-ar deschide"), false)
 
     @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun renderOrganizeOnASmallPhone() {
+        val t = 1_796_620_200_000L
+        rule.setContent {
+            KaraokeTheme {
+                ro.cristiancasapu.karaoke.ui.cleanup.OrganizeScreen(
+                    toClean = 37, running = false, auto = true, onAuto = {}, onStart = {},
+                    batches = listOf(
+                        ro.cristiancasapu.karaoke.library.cleanup.JournalSummary("a", true, t, 12, true),
+                        ro.cristiancasapu.karaoke.library.cleanup.JournalSummary("b", false, t, 3, true),
+                    ),
+                    onReport = {}, onUndo = {}, onBack = {},
+                )
+            }
+        }
+        shot("organize-small-phone.png")
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
     fun versionsOnASmallPhone() = player(LyricsUi.Versions(versions(), shown), "versions-small-phone.png")
 
     @Test @Config(qualifiers = "w390dp-h844dp-port-xxhdpi")
@@ -350,7 +368,7 @@ class PhoneShotTest {
     fun shownOnATinyPhoneSideways() = player(shown, "shown-tiny-land.png")
 
     private val busy = listOf(
-        ro.cristiancasapu.karaoke.ui.activity.Task(1, ro.cristiancasapu.karaoke.ui.activity.TaskKind.CLEANUP, "Curăț biblioteca", 37, 412, "Cargo - Ploaia - negativ.mp3"),
+        ro.cristiancasapu.karaoke.ui.activity.Task(1, ro.cristiancasapu.karaoke.ui.activity.TaskKind.CLEANUP, "Organizez librăria", 37, 412, "Cargo - Ploaia - negativ.mp3"),
         ro.cristiancasapu.karaoke.ui.activity.Task(2, ro.cristiancasapu.karaoke.ui.activity.TaskKind.LYRICS, "Caut versurile · Cargo - Ploaia", null, null, null),
     )
     private val result = ro.cristiancasapu.karaoke.ui.activity.Done(
@@ -380,10 +398,7 @@ class PhoneShotTest {
         val r = ro.cristiancasapu.karaoke.library.cleanup.Report(372, 21, 7, 2, lines)
         rule.setContent {
             KaraokeTheme {
-                androidx.compose.foundation.layout.Column {
-                    ro.cristiancasapu.karaoke.ui.cleanup.CleanupBanner(412) {}
-                    ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen(r, onUndo = {}, onBack = {})
-                }
+                ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen(r, onUndo = {}, onBack = {})
             }
         }
         shot(name)

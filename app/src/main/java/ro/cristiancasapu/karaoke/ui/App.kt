@@ -2,7 +2,6 @@ package ro.cristiancasapu.karaoke.ui
 
 import kotlinx.coroutines.delay
 import ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen
-import ro.cristiancasapu.karaoke.ui.cleanup.CleanupSettings
 import ro.cristiancasapu.karaoke.ui.cleanup.ChooseTitleScreen
 import ro.cristiancasapu.karaoke.ui.activity.Done
 import ro.cristiancasapu.karaoke.ui.activity.ActivityPanel
@@ -66,6 +65,8 @@ sealed interface Screen {
     data object Settings : Screen
     data object About : Screen
     data object Negative : Screen
+    /** "Organizare librărie" (spec 5.4), from the library's ⋮. */
+    data object Organize : Screen
 }
 
 fun hasStorageAccess(ctx: Context): Boolean =
@@ -165,7 +166,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onCreateFolder = vm::createFolder, onMove = vm::move, onRename = vm::rename,
             onSettings = { vm.openSettings(Screen.Library) }, onAbout = { vm.screen.value = Screen.About },
             onNegative = { vm.screen.value = Screen.Negative },
-            onOrganize = { vm.openSettings(Screen.Library) },
+            onOrganize = { vm.screen.value = Screen.Organize },
             onStop = vm::stopPlayback,
             onAddFolder = { choosingRoot = true },
             onDirChange = { vm.libraryDir.value = it },
@@ -217,13 +218,21 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onFont = { vm.setFont(it) }, onAddRoot = { choosingRoot = true; vm.screen.value = Screen.Library },
             onRemoveRoot = { vm.removeRoot(it) },
             onUiSize = { vm.setUiSize(it) }, onLyricsShare = { vm.setLyricsShare(it) },
-            extra = {
-                val batches by vm.batches.collectAsState()
-                LaunchedEffect(Unit) { vm.loadBatches() }
-                CleanupSettings(prefs.autoCleanup, vm::setAutoCleanup, { vm.startCleanup() }, batches, vm::undoCleanup)
-                extraSettings()
-            },
+            extra = { extraSettings() },
         )
+        Screen.Organize -> {
+            BackHandler { vm.screen.value = Screen.Library }
+            val batches by vm.batches.collectAsState()
+            val toClean by vm.toClean.collectAsState()
+            val cleaning by vm.cleanup.collectAsState()
+            LaunchedEffect(Unit) { vm.loadBatches() }
+            ro.cristiancasapu.karaoke.ui.cleanup.OrganizeScreen(
+                toClean = toClean, running = cleaning.running, auto = prefs.autoCleanup, onAuto = vm::setAutoCleanup,
+                onStart = { vm.startCleanup() }, batches = batches,
+                onReport = { vm.onDoneAction(ro.cristiancasapu.karaoke.ui.activity.DoneAction.Report(it)) },
+                onUndo = vm::undoCleanup, onBack = { vm.screen.value = Screen.Library },
+            )
+        }
         Screen.Negative -> {
             val stage by vm.negative.collectAsState()
             val shared by vm.sharedLink.collectAsState()

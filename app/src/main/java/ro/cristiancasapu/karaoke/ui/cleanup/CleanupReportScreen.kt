@@ -1,5 +1,12 @@
 package ro.cristiancasapu.karaoke.ui.cleanup
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -163,36 +170,67 @@ object CleanupFormat {
     fun date(ms: Long): String = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT).format(Date(ms))
 }
 
-/** In Settings (spec 5.7): start now, the automatic switch, and the cleanups that can be undone. */
+
+/** "Organizare librărie" (spec 5.4), opened from the library's ⋮. */
 @Composable
-fun CleanupSettings(
+fun OrganizeScreen(
+    toClean: Int,
+    running: Boolean,
     auto: Boolean,
     onAuto: (Boolean) -> Unit,
-    onStartNow: () -> Unit,
+    onStart: () -> Unit,
     batches: List<JournalSummary>,
+    onReport: (String) -> Unit,
     onUndo: (String) -> Unit,
+    onBack: () -> Unit,
 ) {
     var asking by remember { mutableStateOf<String?>(null) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.cleanup_settings_title), style = MaterialTheme.typography.titleLarge)
-        OutlinedButton(onClick = onStartNow, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.cleanup_now), fontSize = 18.sp) }
-        Row(Modifier.fillMaxWidth().heightIn(min = TOUCH), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.cleanup_auto), fontSize = 18.sp, modifier = Modifier.weight(1f))
-            androidx.compose.material3.Switch(checked = auto, onCheckedChange = onAuto)
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ro.cristiancasapu.karaoke.ui.TouchIconButton(
+                androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up), onBack,
+            )
+            Text(stringResource(R.string.organize_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp))
+        }
+        // The owner's worry (2026-12-07): only the chosen folders are touched, and every batch can be undone.
+        Text(stringResource(R.string.organize_scope), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        when {
+            running -> Text(stringResource(R.string.organize_running), style = MaterialTheme.typography.titleMedium)
+            toClean > 0 -> Text(pluralStringResource(R.plurals.organize_count, toClean, toClean), style = MaterialTheme.typography.titleMedium)
+            else -> Text(stringResource(R.string.organize_all_done), style = MaterialTheme.typography.titleMedium)
+        }
+        if (toClean > 0 || running) {
+            Button(onClick = onStart, enabled = !running, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.organize_start)) }
+        }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = TOUCH).testTag("organize-auto")
+                .toggleable(auto, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onAuto),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.cleanup_auto), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = auto, onCheckedChange = null)
         }
         if (batches.isNotEmpty()) {
             Text(stringResource(R.string.cleanup_undo_list), style = MaterialTheme.typography.titleMedium)
             for (b in batches) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column {
                     Text(
                         stringResource(R.string.cleanup_batch_line, CleanupFormat.date(b.started), b.files,
                             stringResource(if (b.manual) R.string.cleanup_batch_manual else R.string.cleanup_batch_auto)),
-                        fontSize = 18.sp, modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyLarge,
                     )
-                    TextButton(onClick = { asking = b.id }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.cleanup_undo_one), fontSize = 18.sp) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { onReport(b.id) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.organize_report)) }
+                        TextButton(onClick = { asking = b.id }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.cleanup_undo_one)) }
+                    }
                 }
             }
         }
+    }
     }
     asking?.let { id -> UndoDialog(onYes = { asking = null; onUndo(id) }, onNo = { asking = null }) }
 }

@@ -290,14 +290,6 @@ class ScreensTest {
         ),
     )
 
-    @Test
-    fun bannerStartsManualCleanup() {
-        var started = false
-        rule.setContent { KaraokeTheme { ro.cristiancasapu.karaoke.ui.cleanup.CleanupBanner(412) { started = true } } }
-        rule.onNodeWithText("Curăță numele: 412 fișiere de pus în ordine").assertIsDisplayed()
-        rule.onNodeWithText("Pornește").performClick()
-        assertTrue(started)
-    }
 
     @Test
     fun reportFiltersUnsure() {
@@ -377,28 +369,10 @@ class ScreensTest {
     fun undoAsksFirstThenUndoes() {
         var undone = 0
         rule.setContent { KaraokeTheme { ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen(sampleReport, onUndo = { undone++ }, onBack = {}) } }
-        rule.onNodeWithText("Anulează această curățenie").performClick()
+        rule.onNodeWithText("Anulează această organizare").performClick()
         assertEquals(0, undone)
         rule.onNodeWithText("Da, anulează").performClick()
         assertEquals(1, undone)
     }
 
-    @Test
-    fun settingsListsBatchesWithDateAndKind() {
-        val t = 1_796_620_200_000L
-        val batches = listOf(
-            ro.cristiancasapu.karaoke.library.cleanup.JournalSummary("a", true, t, 12, true),
-            ro.cristiancasapu.karaoke.library.cleanup.JournalSummary("b", false, t, 3, true),
-        )
-        var undone: String? = null
-        rule.setContent {
-            KaraokeTheme { ro.cristiancasapu.karaoke.ui.cleanup.CleanupSettings(true, {}, {}, batches) { undone = it } }
-        }
-        val date = ro.cristiancasapu.karaoke.ui.cleanup.CleanupFormat.date(t)
-        rule.onNodeWithText("$date · 12 fișiere · pornită de tine").assertExists()
-        rule.onNodeWithText("$date · 3 fișiere · automată").assertExists()
-        rule.onAllNodesWithText("Anulează")[1].performClick()
-        rule.onNodeWithText("Da, anulează").performClick()
-        assertEquals("b", undone)
-    }
 }
