@@ -90,7 +90,7 @@
     <string name="text_bigger">Text mai mare</string>
     <string name="karaoke_mode">Activare mod karaoke</string>
     <string name="lyrics_loading">Caut versurile…</string>
-    <string name="lyrics_not_found">Nu am găsit versurile acestei melodii.</string>
+    <string name="lyrics_not_found">Versurile: alege cum le căutăm mai departe.</string>
     <string name="lyrics_offline">Nu am putut ajunge la server. Verifică internetul sau adresa din Setări.</string>
     <string name="lyrics_unauthorized">Serverul a refuzat tokenul. Verifică tokenul din Setări.</string>
     <string name="negative_no_server">Adaugă adresa serverului și tokenul în Setări ca să pot face negativul.</string>
@@ -106,10 +106,10 @@
     <string name="version_same_artist">același artist</string>
     <string name="version_save">Salvează aceste versuri</string>
     <string name="back">Înapoi</string>
-    <string name="suggest_title">Nu am găsit versurile.</string>
+    <string name="suggest_title">Hai să le căutăm altfel</string>
     <string name="suggest_maybe">Poate e:</string>
     <string name="suggest_search">Caută versurile</string>
-    <string name="suggest_fix">Corectează</string>
+    <string name="suggest_fix">Corectează numele</string>
     <string name="lyrics_manual_hint">Corectează artistul și titlul, apoi caută din nou.</string>
     <string name="artist">Artist</string>
     <string name="song_title">Titlu</string>
@@ -406,7 +406,7 @@
     <string name="activity_find_all">Informații și versuri · %1$s</string>
     <string name="find_all_done">Am găsit versuri: %1$d din %2$s.</string>
     <string name="find_all_stopped">Serverul nu răspunde. Versuri găsite: %1$d din %2$s.</string>
-    <string name="lyrics_again_none">Nu am găsit versuri pentru „%1$s”.</string>
+    <string name="lyrics_again_none">Pentru „%1$s” deschide piesa: acolo le căutăm altfel.</string>
     <!-- Tonul piesei (#41, 2026-12-07): cifre, fără „semiton” pe ecran -->
     <string name="transpose_label">Ton: %s</string>
     <string name="transpose_original">Original</string>
@@ -422,4 +422,7 @@
     <!-- #42: negativ / original în player -->
     <string name="voice_negative">Negativ</string>
     <string name="voice_original">Original</string>
+    <!-- #47: niciun rezultat „fără versuri”; arătăm pașii următori -->
+    <string name="lyrics_try_other">Versurile: alege cum le căutăm mai departe.</string>
+    <string name="versions_none_new">Altă variantă nu există încă; versurile de acum rămân.</string>
 </resources>

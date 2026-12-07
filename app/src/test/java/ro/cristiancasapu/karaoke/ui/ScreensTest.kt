@@ -53,6 +53,17 @@ class ScreensTest {
         rule.onNodeWithText("Caută din nou versurile").assertIsDisplayed()
     }
 
+    /** Owner: every song gets lyrics; the app never ends on "Nu am găsit", it shows the ways on (#47). */
+    @Test
+    fun aSearchWithoutResultShowsTheWaysOnNotANotFound() {
+        rule.setContent { KaraokeTheme { LyricsPanel(LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Orizont", "Norii tăi")), 32, false, -1, {}, {}, {}, {}) } }
+        rule.onNodeWithText("Nu am găsit", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Hai să le căutăm altfel").assertIsDisplayed()
+        rule.onNodeWithText("Orizont – Norii tăi").assertIsDisplayed()
+        rule.onNodeWithText("Caută versurile").assertIsDisplayed()
+        rule.onNodeWithText("Corectează numele").assertIsDisplayed()
+    }
+
     /** Owner, 2026-12-07: a long verse continues on the next row at the same size; no "…", nothing shrunk. */
     @Test
     @org.robolectric.annotation.Config(qualifiers = "ro-w411dp-h891dp-port-420dpi")
@@ -226,7 +237,7 @@ class ScreensTest {
         rule.onNodeWithText("Costel Vlăsceanu – Hora din Vale").assertIsDisplayed()
         rule.onNodeWithText("Caută versurile").performClick()
         assertEquals(g, searched)
-        rule.onNodeWithText("Corectează").performClick()
+        rule.onNodeWithText("Corectează numele").performClick()
         rule.onNodeWithText("Hora din Vale").performTextReplacement("Hora de la Dobrosloveni")
         rule.onNodeWithText("Caută").performClick()
         assertEquals("Costel Vlăsceanu" to "Hora de la Dobrosloveni", asked)

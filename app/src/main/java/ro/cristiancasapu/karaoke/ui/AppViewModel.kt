@@ -927,7 +927,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return when (val l = _lyrics.value) {
             is LyricsUi.Shown -> Outcome(Unit, str(R.string.toast_lyrics_found, File(path).nameWithoutExtension))
             is LyricsUi.Versions -> Outcome(Unit, str(R.string.versions_found, l.versions.size))
-            is LyricsUi.Suggest -> Outcome(Unit, str(R.string.lyrics_not_found), ok = false)
+            is LyricsUi.Suggest -> Outcome(Unit, str(R.string.lyrics_try_other), ok = false)
             is LyricsUi.Message -> Outcome(Unit, l.text, ok = false)
             else -> Outcome(Unit, null)
         }
@@ -972,7 +972,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // Nothing new by hand: keep the lyrics the song had and say so.
             if (next is LyricsUi.Suggest && back is LyricsUi.Shown) {
                 _lyrics.value = back
-                _notice.value = str(R.string.lyrics_not_found)
+                _notice.value = str(R.string.versions_none_new)
             } else {
                 _lyrics.value = next
             }
@@ -999,7 +999,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** "Renunță" on the versions list. */
     fun closeVersions() {
         val v = _lyrics.value as? LyricsUi.Versions ?: return
-        _lyrics.value = v.back ?: LyricsUi.Message(str(R.string.lyrics_not_found))
+        _lyrics.value = v.back ?: LyricsUi.Suggest(lyricsFor?.let { guess(File(it)) } ?: TitleGuess(null, ""))
     }
 
     private suspend fun isEdited(path: String, l: Lyrics) =
