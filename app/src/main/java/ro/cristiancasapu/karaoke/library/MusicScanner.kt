@@ -17,12 +17,12 @@ object AudioFiles {
  * to index the song files it finds on disk.
  */
 object MusicIndex {
-    /** The mp3/mp4 files under [dir], its subfolders included; hidden folders and Android/ are skipped. */
+    /** The mp3/mp4 files under [dir], its subfolders included; hidden files and folders (Android's trash among them) and Android/ are skipped. */
     fun files(dir: File): List<File> {
         if (!dir.isDirectory) return emptyList()
         return dir.walkTopDown()
             .onEnter { it == dir || (!it.name.startsWith(".") && it.name != "Android") }
-            .filter { it.isFile && AudioFiles.allowed(it) }
+            .filter { it.isFile && !it.name.startsWith(".") && AudioFiles.allowed(it) }
             .toList()
     }
 

@@ -19,6 +19,14 @@ class MusicIndexTest {
         assertEquals(listOf("Artistul doi - Melodia doi.MP4", "Artistul unu - Melodia unu.mp3", "Petrecere/Artistul trei - Melodia trei.mp3"), got)
     }
 
+    /** Library test 2026-12-07: songs in Android's trash (".trashed-<time>-<name>") were indexed and searched as "trashed". */
+    @Test
+    fun songsInTheTrashAreNotIndexed() {
+        val root = tmp.newFolder("Muzica")
+        listOf("Artistul unu - Melodia unu.mp3", ".trashed-1767225600-Artistul doi - Melodia doi.mp3").forEach { java.io.File(root, it).writeText("x") }
+        assertEquals(listOf("Artistul unu - Melodia unu.mp3"), MusicIndex.files(root).map { it.name })
+    }
+
     @Test
     fun aMissingFolderGivesNothing() {
         assertEquals(emptyList<java.io.File>(), MusicIndex.files(java.io.File(tmp.root, "nu-exista")))
