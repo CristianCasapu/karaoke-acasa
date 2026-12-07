@@ -398,4 +398,13 @@
     <string name="trash_ok">Mută în coș</string>
     <string name="select_all">Selectează tot</string>
     <string name="find_all">Caută informații și versuri</string>
+    <plurals name="trashed">
+        <item quantity="one">Am mutat o piesă în coș.</item>
+        <item quantity="few">Am mutat %d piese în coș.</item>
+        <item quantity="other">Am mutat %d de piese în coș.</item>
+    </plurals>
+    <string name="activity_find_all">Informații și versuri · %1$s</string>
+    <string name="find_all_done">Am găsit versuri: %1$d din %2$s.</string>
+    <string name="find_all_stopped">Serverul nu răspunde. Versuri găsite: %1$d din %2$s.</string>
+    <string name="lyrics_again_none">Nu am găsit versuri pentru „%1$s”.</string>
 </resources>

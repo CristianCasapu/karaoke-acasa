@@ -198,6 +198,8 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onAddFolder = { choosingRoot = true },
             onDirChange = { vm.libraryDir.value = it },
             startDir = vm.libraryDir.collectAsState().value,
+            onDelete = vm::trash, onFindAll = { vm.findAll(it) }, onLyricsAgain = vm::lyricsAgain,
+            infoOf = { meta[it] },
             refreshKey = refresh,
             )
         }

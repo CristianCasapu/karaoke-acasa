@@ -3,6 +3,7 @@ package ro.cristiancasapu.karaoke.ui
 import android.app.Application
 import android.media.MediaScannerConnection
 import android.os.Build
+import ro.cristiancasapu.karaoke.library.Trash
 import android.os.Environment
 import android.os.storage.StorageManager
 import androidx.lifecycle.AndroidViewModel
@@ -614,6 +615,128 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         return null
+    }
+
+    // ---- coș (#44/#45, D-0005): never away for good ----
+
+    private val _trashRequest = MutableStateFlow<android.content.IntentSender?>(null)
+    /** Android's own question for the system trash (API 30+); MainActivity shows it and answers [trashAnswered]. */
+    val trashRequest: kotlinx.coroutines.flow.StateFlow<android.content.IntentSender?> = _trashRequest
+    private var pendingTrash: List<File> = emptyList()
+
+    /** The MediaStore row of a file (audio, then video for .mp4), or null when MediaStore does not know it. */
+    private fun mediaUri(f: File): android.net.Uri? {
+        val cr = getApplication<Application>().contentResolver
+        for (base in listOf(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI)) {
+            runCatching {
+                cr.query(base, arrayOf(android.provider.MediaStore.MediaColumns._ID), "${android.provider.MediaStore.MediaColumns.DATA} = ?", arrayOf(f.path), null)?.use { c ->
+                    if (c.moveToFirst()) return android.content.ContentUris.withAppendedId(base, c.getLong(0))
+                }
+            }
+        }
+        return null
+    }
+
+    fun trash(tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        if (isPlaying(tracks)) { _notice.value = str(R.string.busy_playing); return }
+        fileOps.incrementAndGet()
+        viewModelScope.launch {
+            try {
+                val files = tracks.map { it.file }
+                val uris = withContext(Dispatchers.IO) { files.associateWith { mediaUri(it) } }
+                val split = Trash.split(files, Build.VERSION.SDK_INT) { f -> uris[f]?.let { android.content.ContentUris.parseId(it) } }
+                if (split.folder.isNotEmpty()) {
+                    val roots = Roots.normalize(settings.current().musicRoots)
+                    val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH.mm.ss", java.util.Locale.ROOT).format(java.util.Date())
+                    when (val r = withContext(Dispatchers.IO) { Trash.toFolder(split.folder, roots) { stamp } }) {
+                        is MoveResult.Done -> {
+                            removed(split.folder)
+                            rescan(*(split.folder + r.moved).toTypedArray())
+                            if (split.system.isEmpty()) _notice.value = plural(R.plurals.trashed, split.folder.size)
+                        }
+                        is MoveResult.Conflict -> _notice.value = str(R.string.move_conflict, r.names.joinToString(", "))
+                        is MoveResult.Failed -> {
+                            AppLog.w("trash", "esuat", mapOf("count" to split.folder.size))
+                            _notice.value = str(R.string.op_failed, r.message)
+                        }
+                    }
+                }
+                if (split.system.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val cr = getApplication<Application>().contentResolver
+                    pendingTrash = split.system.map { it.first }
+                    _trashRequest.value = android.provider.MediaStore.createTrashRequest(cr, pendingTrash.mapNotNull { uris[it] }, true).intentSender
+                }
+            } catch (e: Exception) {
+                AppLog.w("trash", "esuat", mapOf("type" to e.javaClass.simpleName, "count" to tracks.size))
+                _notice.value = str(R.string.op_failed, e.javaClass.simpleName)
+            } finally {
+                fileOps.decrementAndGet()
+            }
+        }
+    }
+
+    /** The question is on screen: not asked again if the activity is recreated meanwhile. */
+    fun trashShown() { _trashRequest.value = null }
+
+    /** Android's trash question was answered: on yes the songs leave the library (they stay restorable ~30 days). */
+    fun trashAnswered(ok: Boolean) {
+        val files = pendingTrash
+        pendingTrash = emptyList()
+        _trashRequest.value = null
+        if (!ok || files.isEmpty()) return
+        removed(files)
+        _notice.value = plural(R.plurals.trashed, files.size)
+    }
+
+    private fun removed(files: List<File>) {
+        val gone = files.toSet()
+        replaceTracks { all -> all.filterNot { it.file in gone } }
+        forgetListings()
+    }
+
+    // ---- informații și versuri în masă (#45) ----
+
+    fun findAll(tracks: List<Track>) = viewModelScope.launch {
+        val fetcher = api() ?: run { _notice.value = str(R.string.lyrics_no_server); return@launch }
+        val repo = LyricsRepository(fetcher)
+        ActivityCenter.track(TaskKind.LYRICS, str(R.string.activity_find_all, plural(R.plurals.songs, tracks.size))) { progress ->
+            val r = withContext(Dispatchers.IO) {
+                ro.cristiancasapu.karaoke.lyrics.BulkLyrics.run(
+                    tracks.map { it.file },
+                    hasLyrics = { f -> repo.readLocal(f)?.lyrics != null },
+                    // Quietly: one "album found" toast per song would bury the result.
+                    meta = { f -> if (_meta.value[f.path] == null) fetchMetaNow(f.path) },
+                    find = { f ->
+                        val duration = trackFor(f.path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
+                        val l = repo.loadWithin(ro.cristiancasapu.karaoke.lyrics.SearchBudget(), f, guess(f), duration)
+                        if (l.lyrics == null && (l.problem == ApiResult.Offline || l.problem == ApiResult.Unauthorized)) throw ro.cristiancasapu.karaoke.lyrics.BulkLyrics.NoServer()
+                        l.lyrics != null
+                    },
+                    progress = { d, t -> progress.set(d, t) },
+                    failed = { e -> AppLog.w("lyrics", "masa", mapOf("type" to e.javaClass.simpleName)) },
+                )
+            }
+            val have = r.found + r.skipped
+            Outcome(Unit, str(if (r.stopped) R.string.find_all_stopped else R.string.find_all_done, have, plural(R.plurals.songs, r.total)), ok = !r.stopped)
+        }
+        forgetListings()
+    }
+
+    /** "Caută versurile din nou" from a song's ⋮: the open player's panel when it is that song, else quietly. */
+    fun lyricsAgain(track: Track) {
+        val path = track.file.path
+        if (path == lyricsFor) { loadLyrics(path, force = true); return }
+        viewModelScope.launch {
+            val fetcher = api() ?: run { _notice.value = str(R.string.lyrics_no_server); return@launch }
+            val name = track.file.nameWithoutExtension
+            ActivityCenter.track(TaskKind.LYRICS, str(R.string.activity_lyrics, name)) { _ ->
+                val duration = track.durationMs.takeIf { it > 0 }?.div(1000.0)
+                val l = LyricsRepository(fetcher).refreshWithin(ro.cristiancasapu.karaoke.lyrics.SearchBudget(), track.file, guess(track.file), duration)
+                Outcome(Unit, str(if (l.lyrics != null) R.string.toast_lyrics_found else R.string.lyrics_again_none, name), ok = l.lyrics != null)
+            }
+            forgetListings()
+        }
     }
 
     private fun moveDone(tracks: List<Track>, dest: File, r: MoveResult): String? = when (r) {

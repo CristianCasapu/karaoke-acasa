@@ -1,5 +1,8 @@
 package ro.cristiancasapu.karaoke
 
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import android.view.WindowManager
 import android.content.Intent
 import android.os.Bundle
@@ -26,8 +29,23 @@ class MainActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(ro.cristiancasapu.karaoke.ui.RoLocale.wrap(newBase))
 
+    /** Android's own question for its trash (#45, D-0005); the answer reaches the view model. */
+    private val trashLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        vm.trashAnswered(r.resultCode == RESULT_OK)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                vm.trashRequest.collect { sender ->
+                    if (sender != null) {
+                        vm.trashShown()
+                        trashLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build())
+                    }
+                }
+            }
+        }
         enableEdgeToEdge()
         // While the app is on screen the screen stays lit (the owner: reading lyrics must not be cut by the screen
         // going dark); it goes back to the phone's own timeout as soon as the app leaves the screen.
