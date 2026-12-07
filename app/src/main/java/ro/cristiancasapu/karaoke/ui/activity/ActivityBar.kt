@@ -58,11 +58,13 @@ fun ActivityFrame(
     onOpen: () -> Unit,
     onAction: (DoneAction) -> Unit,
     onDismiss: () -> Unit,
+    showBar: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            ActivityBar(running, onOpen)
+            // The library shows what runs as a spinner in its own top row (spec 5.5); the other screens keep the bar.
+            if (showBar) ActivityBar(running, onOpen)
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
         if (toast != null) {

@@ -297,4 +297,5 @@
         <item quantity="few">%d fișiere de pus în ordine</item>
         <item quantity="other">%d de fișiere de pus în ordine</item>
     </plurals>
+    <string name="activity_menu">Activitate</string>
 </resources>

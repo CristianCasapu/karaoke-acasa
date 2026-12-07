@@ -80,15 +80,17 @@ fun CleanupReportScreen(report: Report, onUndo: () -> Unit, onBack: () -> Unit, 
     BackHandler(onBack = onBack)
     var filter by remember { mutableStateOf(ReportFilter.ALL) }
     var asking by remember { mutableStateOf(false) }
-    Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.size(TOUCH)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), Modifier.size(30.dp))
-                }
-                Text(stringResource(R.string.report_title), style = MaterialTheme.typography.headlineSmall)
+    ro.cristiancasapu.karaoke.ui.ScreenColumn(
+        title = stringResource(R.string.report_title),
+        onBack = onBack,
+        scroll = false,
+        bottom = {
+            OutlinedButton(onClick = { asking = true }, modifier = Modifier.heightIn(min = TOUCH)) {
+                Text(stringResource(R.string.report_undo), fontSize = 18.sp)
             }
-            LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+        },
+    ) {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 item {
                     Text(
                         stringResource(R.string.cleanup_summary, report.renamed, report.unsure, report.unchanged) +
@@ -105,14 +107,10 @@ fun CleanupReportScreen(report: Report, onUndo: () -> Unit, onBack: () -> Unit, 
                             )
                         }
                     }
-                    OutlinedButton(onClick = { asking = true }, modifier = Modifier.heightIn(min = TOUCH)) {
-                        Text(stringResource(R.string.report_undo), fontSize = 18.sp)
-                    }
                     HorizontalDivider(Modifier.padding(top = 8.dp))
                 }
                 items(report.lines.withIndex().filter { filter.keeps(it.value) }.toList()) { (i, l) -> Line(l) { onChoose(i) } }
             }
-        }
     }
     if (asking) {
         UndoDialog(onYes = { asking = false; onUndo() }, onNo = { asking = false })
@@ -185,26 +183,19 @@ fun OrganizeScreen(
     onBack: () -> Unit,
 ) {
     var asking by remember { mutableStateOf<String?>(null) }
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ro.cristiancasapu.karaoke.ui.ScreenColumn(
+        title = stringResource(R.string.organize_title),
+        onBack = onBack,
+        bottom = if (toClean > 0 || running) { {
+            Button(onClick = onStart, enabled = !running, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.organize_start)) }
+        } } else null,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ro.cristiancasapu.karaoke.ui.TouchIconButton(
-                androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up), onBack,
-            )
-            Text(stringResource(R.string.organize_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp))
-        }
         // The owner's worry (2026-12-07): only the chosen folders are touched, and every batch can be undone.
         Text(stringResource(R.string.organize_scope), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
             running -> Text(stringResource(R.string.organize_running), style = MaterialTheme.typography.titleMedium)
             toClean > 0 -> Text(pluralStringResource(R.plurals.organize_count, toClean, toClean), style = MaterialTheme.typography.titleMedium)
             else -> Text(stringResource(R.string.organize_all_done), style = MaterialTheme.typography.titleMedium)
-        }
-        if (toClean > 0 || running) {
-            Button(onClick = onStart, enabled = !running, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.organize_start)) }
         }
         Row(
             Modifier.fillMaxWidth().heightIn(min = TOUCH).testTag("organize-auto")
@@ -215,7 +206,7 @@ fun OrganizeScreen(
             androidx.compose.material3.Switch(checked = auto, onCheckedChange = null)
         }
         if (batches.isNotEmpty()) {
-            Text(stringResource(R.string.cleanup_undo_list), style = MaterialTheme.typography.titleMedium)
+            ro.cristiancasapu.karaoke.ui.SectionTitle(stringResource(R.string.cleanup_undo_list))
             for (b in batches) {
                 Column {
                     Text(
@@ -230,7 +221,6 @@ fun OrganizeScreen(
                 }
             }
         }
-    }
     }
     asking?.let { id -> UndoDialog(onYes = { asking = null; onUndo(id) }, onNo = { asking = null }) }
 }

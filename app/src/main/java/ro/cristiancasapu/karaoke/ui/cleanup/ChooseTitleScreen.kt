@@ -58,18 +58,19 @@ fun ChooseTitleScreen(line: ReportLine, playing: Boolean, onPlay: () -> Unit, on
     var picked by rememberSaveable { mutableStateOf(0) }
     var artist by rememberSaveable { mutableStateOf(first?.artist.orEmpty()) }
     var title by rememberSaveable { mutableStateOf(first?.title.orEmpty()) }
-    Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.size(TOUCH)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), Modifier.size(30.dp))
-                }
-                Text(stringResource(R.string.choose_title), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Column(
-                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+    ro.cristiancasapu.karaoke.ui.ScreenColumn(
+        title = stringResource(R.string.choose_title),
+        onBack = onBack,
+        // Always in sight, also on a phone held sideways.
+        bottom = {
+            Button(
+                onClick = { onSave(artist.trim(), title.trim()) },
+                enabled = artist.isNotBlank() && title.isNotBlank(),
+                modifier = Modifier.heightIn(min = TOUCH),
+            ) { Text(stringResource(R.string.choose_save), fontSize = 20.sp) }
+        },
+    ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FilledIconButton(onClick = onPlay, modifier = Modifier.size(72.dp)) {
                         Icon(
@@ -110,12 +111,5 @@ fun ChooseTitleScreen(line: ReportLine, playing: Boolean, onPlay: () -> Unit, on
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
             }
-            // Always in sight, also on a phone held sideways.
-            Button(
-                onClick = { onSave(artist.trim(), title.trim()) },
-                enabled = artist.isNotBlank() && title.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = TOUCH),
-            ) { Text(stringResource(R.string.choose_save), fontSize = 20.sp) }
-        }
     }
 }

@@ -1,5 +1,8 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,6 +51,7 @@ import ro.cristiancasapu.karaoke.lyrics.ReplaceAll
 private val LETTERS = listOf("ă", "â", "î", "ș", "ț", "Ă", "Â", "Î", "Ș", "Ț")
 
 /** Quick lyrics editor: .txt as one text, .lrc line by line (times stay), replace-all and a row of Romanian letters. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun EditorScreen(original: Lyrics, fontSp: Int, onSave: (Lyrics) -> Unit, onClose: () -> Unit) {
     val fields = remember {
@@ -75,25 +79,36 @@ fun EditorScreen(original: Lyrics, fontSp: Int, onSave: (Lyrics) -> Unit, onClos
         fields[i] = TextFieldValue(text, TextRange(v.selection.min + s.length))
     }
 
-    Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.editor_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = { close() }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.cancel)) }
-                Button(
-                    onClick = {
-                        val texts = fields.map { it.text }
-                        onSave(if (original.synced) Edits.applyLines(original, texts) else Edits.applyText(original, texts.single()))
-                    },
-                    enabled = dirty,
-                    modifier = Modifier.heightIn(min = TOUCH),
-                ) { Text(stringResource(R.string.save)) }
-            }
+    ScreenColumn(
+        title = stringResource(R.string.editor_title),
+        onBack = { close() },
+        scroll = false,
+        bottom = {
+            OutlinedButton(onClick = { close() }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.cancel)) }
+            Button(
+                onClick = {
+                    val texts = fields.map { it.text }
+                    onSave(if (original.synced) Edits.applyLines(original, texts) else Edits.applyText(original, texts.single()))
+                },
+                enabled = dirty,
+                modifier = Modifier.heightIn(min = TOUCH),
+            ) { Text(stringResource(R.string.save)) }
+        },
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(find, { find = it }, label = { Text(stringResource(R.string.find)) }, singleLine = true, modifier = Modifier.aboveKeyboard().weight(1f))
                 OutlinedTextField(repl, { repl = it }, label = { Text(stringResource(R.string.replace_with)) }, singleLine = true, modifier = Modifier.aboveKeyboard().weight(1f))
-                Checkbox(whole, { whole = it })
-                Text(stringResource(R.string.whole_words))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.weight(1f).heightIn(min = TOUCH).toggleable(whole, role = Role.Checkbox, onValueChange = { whole = it }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(whole, onCheckedChange = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.whole_words))
+                }
                 FilledTonalButton(
                     onClick = {
                         var n = 0
@@ -109,7 +124,11 @@ fun EditorScreen(original: Lyrics, fontSp: Int, onSave: (Lyrics) -> Unit, onClos
                 ) { Text(stringResource(R.string.replace_all)) }
             }
             info?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // On a narrow phone the letters go on a second line instead of being squeezed under 56 dp.
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 LETTERS.forEach { l ->
                     FilledTonalButton(onClick = { insert(l) }, modifier = Modifier.heightIn(min = TOUCH).width(TOUCH)) {
                         Text(l, fontSize = 24.sp, textAlign = TextAlign.Center)

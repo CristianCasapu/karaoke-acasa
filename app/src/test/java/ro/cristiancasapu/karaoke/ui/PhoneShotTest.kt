@@ -322,6 +322,29 @@ class PhoneShotTest {
 
     private val shown get() = LyricsUi.Shown(ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă ploaia s-ar opri\nși cerul s-ar deschide"), false)
 
+    private fun screenShot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
+        rule.setContent { KaraokeTheme(dark = true) { content() } }
+        shot(name)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun renderSettingsOnASmallPhone() = screenShot("settings-small-phone.png") {
+        SettingsScreen(ro.cristiancasapu.karaoke.settings.Prefs(musicRoots = listOf("/storage/emulated/0/Music")), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {})
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun renderNegativeOnASmallPhone() = screenShot("negative-small-phone.png") {
+        NegativeScreen("", null, true, File("/s/Music"), listOf(File("/s/Music")), { _, _ -> }, {}, {})
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun renderEditorOnASmallPhone() = screenShot("editor-small-phone.png") {
+        EditorScreen(ro.cristiancasapu.karaoke.lyrics.Lyrics(true, listOf(ro.cristiancasapu.karaoke.lyrics.LrcLine(1000, "Dacă ploaia s-ar opri"), ro.cristiancasapu.karaoke.lyrics.LrcLine(4000, "și cerul s-ar deschide")), "x"), 32, {}, {})
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun renderAboutOnATablet() = screenShot("about-tablet.png") { AboutScreen(firstTime = true, onClose = {}) }
+
     @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
     fun renderOrganizeOnASmallPhone() {
         val t = 1_796_620_200_000L

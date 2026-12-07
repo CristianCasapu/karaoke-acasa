@@ -1,5 +1,7 @@
 package ro.cristiancasapu.karaoke.ui
 
+import ro.cristiancasapu.karaoke.ui.activity.line
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.contentDescription
@@ -136,6 +138,8 @@ fun LibraryScreen(
     onSetKind: (List<Track>, Kind) -> Unit = { _, _ -> },
     onOrganize: () -> Unit = {},
     onStop: () -> Unit = {},
+    running: List<ro.cristiancasapu.karaoke.ui.activity.Task> = emptyList(),
+    onActivity: () -> Unit = {},
 ) {
     // Opens on the first music folder, so songs are visible right away (the tree shows the others).
     var dir by remember(root) { mutableStateOf(if (root == Roots.HOME) roots.firstOrNull() ?: root else root) }
@@ -227,10 +231,15 @@ fun LibraryScreen(
             }
         }
     }
-    val MoreMenu: @Composable () -> Unit = {
+    val activityLabel = running.firstOrNull()?.let { stringResource(R.string.activity_menu) + " · " + it.line() }
+    val MoreMenu: @Composable (Boolean) -> Unit = { activityHere ->
         Box {
             TouchIconButton(Icons.Filled.MoreVert, stringResource(R.string.menu), { menu = true })
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (activityHere && activityLabel != null) {
+                    DropdownMenuItem({ Text(activityLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) }, { menu = false; onActivity() }, leadingIcon = { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }, modifier = Modifier.heightIn(min = TOUCH))
+                    HorizontalDivider()
+                }
                 DropdownMenuItem({ Text(stringResource(R.string.create_negative)) }, { menu = false; onNegative() }, leadingIcon = { Icon(Icons.Filled.MicOff, null) }, modifier = Modifier.heightIn(min = TOUCH))
                 DropdownMenuItem({ Text(stringResource(R.string.organize_title)) }, { menu = false; onOrganize() }, leadingIcon = { Icon(Icons.Filled.AutoFixHigh, null) }, modifier = Modifier.heightIn(min = TOUCH))
                 if (dir != Roots.HOME) DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { menu = false; newFolder = true }, leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) }, modifier = Modifier.heightIn(min = TOUCH))
@@ -248,6 +257,8 @@ fun LibraryScreen(
             val sideways = maxWidth > maxHeight
             val pad = if (maxWidth >= 600.dp) 24.dp else 16.dp
             val playingNow = nowPlaying.path != null
+            // What runs now sits in the top row; with the largest buttons on a narrow phone it moves into ⋮.
+            val activityInMenu = ui.button >= 72.dp && maxWidth < 400.dp
             Column(Modifier.fillMaxSize()) {
                 // ---- one row on top: where you are, then search, show/sort, menu (spec 5.2) ----
                 Row(
@@ -288,9 +299,10 @@ fun LibraryScreen(
                             if (filter != KindFilter.ALL) FilterTag(filter) { onFilter(KindFilter.ALL) }
                             TouchIconButton(Icons.Filled.Search, stringResource(R.string.search), { searchOpen = true })
                         }
+                        if (activityLabel != null && !activityInMenu) ActivityIndicator(activityLabel, onActivity)
                         ShowSortButton()
                         if (sideways && playingNow) NowPill(nowPlaying, onOpenPlayer, onToggle, onStop, Modifier.widthIn(max = 300.dp))
-                        MoreMenu()
+                        MoreMenu(activityInMenu)
                     }
                 }
 
@@ -573,6 +585,20 @@ private fun FilterTag(filter: KindFilter, onClear: () -> Unit) {
             Spacer(Modifier.width(4.dp))
             Icon(Icons.Filled.Clear, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
         }
+    }
+}
+
+/** A spinner in the top row while something runs (spec 5.5); a touch opens the activity panel. */
+@Composable
+private fun ActivityIndicator(label: String, onOpen: () -> Unit) {
+    val ui = LocalUiSize.current
+    Box(
+        Modifier.size(TOUCH).clip(androidx.compose.foundation.shape.CircleShape)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(Modifier.size(ui.icon), strokeWidth = 3.dp)
     }
 }
 

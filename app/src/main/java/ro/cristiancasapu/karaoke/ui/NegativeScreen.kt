@@ -63,17 +63,19 @@ fun NegativeScreen(
     var picking by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val running = stage is NegStage.Downloading || stage is NegStage.Separating || stage == NegStage.Saving
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.size(TOUCH)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up)) }
-                Text(stringResource(R.string.create_negative), style = MaterialTheme.typography.headlineMedium)
-            }
-            Column(Modifier.widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Text(stringResource(R.string.negative_explain), style = MaterialTheme.typography.titleLarge)
+    ScreenColumn(
+        title = stringResource(R.string.create_negative),
+        onBack = onBack,
+        bottom = {
+            Button(
+                onClick = { onStart(link, folder) },
+                enabled = !running && hasServer && link.isNotBlank(),
+                modifier = Modifier.heightIn(min = TOUCH),
+            ) { Text(stringResource(R.string.negative_start), style = MaterialTheme.typography.titleMedium) }
+        },
+    ) {
+            Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                Text(stringResource(R.string.negative_explain), style = MaterialTheme.typography.titleMedium)
                 if (!hasServer) Text(stringResource(R.string.lyrics_no_server), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.error)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
@@ -99,11 +101,6 @@ fun NegativeScreen(
                         Text(stringResource(R.string.neg_change_folder), style = MaterialTheme.typography.titleMedium)
                     }
                 }
-                Button(
-                    onClick = { onStart(link, folder) },
-                    enabled = !running && hasServer && link.isNotBlank(),
-                    modifier = Modifier.heightIn(min = 64.dp),
-                ) { Text(stringResource(R.string.negative_start), style = MaterialTheme.typography.titleLarge) }
 
                 when (stage) {
                     null -> {}
@@ -135,7 +132,6 @@ fun NegativeScreen(
                     )
                 }
             }
-        }
     }
     if (picking) {
         FolderPicker(

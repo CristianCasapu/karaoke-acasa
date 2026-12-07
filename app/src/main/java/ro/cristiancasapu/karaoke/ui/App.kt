@@ -153,7 +153,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
     LaunchedEffect(Unit) { ActivityCenter.finished.collect { toast = it } }
     LaunchedEffect(toast) { if (toast != null) { delay(6_000); toast = null } }
 
-    ActivityFrame(running, toast, onOpen = { panel = true }, onAction = vm::onDoneAction, onDismiss = { toast = null }) {
+    ActivityFrame(running, toast, onOpen = { panel = true }, onAction = vm::onDoneAction, onDismiss = { toast = null }, showBar = screen != Screen.Library) {
     when (screen) {
         Screen.Library -> Column(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) { UpdateBanner(vm) }
@@ -168,6 +168,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onNegative = { vm.screen.value = Screen.Negative },
             onOrganize = { vm.screen.value = Screen.Organize },
             onStop = vm::stopPlayback,
+            running = running, onActivity = { panel = true },
             onAddFolder = { choosingRoot = true },
             onDirChange = { vm.libraryDir.value = it },
             refreshKey = refresh,

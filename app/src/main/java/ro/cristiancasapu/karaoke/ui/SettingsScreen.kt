@@ -79,17 +79,10 @@ fun SettingsScreen(
     var result by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.size(TOUCH)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up)) }
-                Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineMedium)
-            }
+    ScreenColumn(title = stringResource(R.string.settings), onBack = onBack) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // ---- Aspect: first, so a crowded screen can be fixed from the top of Settings ----
-            Text(stringResource(R.string.aspect_title), style = MaterialTheme.typography.titleLarge)
+            SectionTitle(stringResource(R.string.aspect_title))
             Text(stringResource(R.string.ui_size_title), style = MaterialTheme.typography.titleMedium)
             Column(Modifier.selectableGroup()) {
                 listOf(
@@ -154,7 +147,7 @@ fun SettingsScreen(
             }
             result?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             HorizontalDivider()
-            Text(stringResource(R.string.play_mode_title), style = MaterialTheme.typography.titleLarge)
+            SectionTitle(stringResource(R.string.play_mode_title))
             Column(Modifier.selectableGroup()) {
                 listOf(
                     PlayMode.NEXT to R.string.play_mode_next,
@@ -174,7 +167,7 @@ fun SettingsScreen(
                 }
             }
             HorizontalDivider()
-            Text(stringResource(R.string.music_folders), style = MaterialTheme.typography.titleLarge)
+            SectionTitle(stringResource(R.string.music_folders))
             prefs.musicRoots.forEach { r ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(r, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))

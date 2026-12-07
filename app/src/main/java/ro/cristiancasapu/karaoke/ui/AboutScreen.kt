@@ -37,32 +37,29 @@ import ro.cristiancasapu.karaoke.R
 @Composable
 fun AboutScreen(firstTime: Boolean, onClose: () -> Unit, extra: @Composable () -> Unit = {}) {
     BackHandler(onBack = onClose)
-    Surface(Modifier.fillMaxSize()) {
+    ScreenColumn(
+        title = if (firstTime) null else stringResource(R.string.about),
+        onBack = if (firstTime) null else onClose,
+        bottom = if (!firstTime) null else { {
+            Button(onClick = onClose, modifier = Modifier.heightIn(min = TOUCH)) {
+                Text(stringResource(R.string.continue_), style = MaterialTheme.typography.titleMedium)
+            }
+        } },
+    ) {
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+            Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (!firstTime) {
-                Row(Modifier.fillMaxWidth()) {
-                    IconButton(onClick = onClose, modifier = Modifier.size(TOUCH)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up)) }
-                }
-            }
             Icon(Icons.Filled.Favorite, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
             Text(stringResource(R.string.dedication_title), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
             Text(
                 stringResource(R.string.dedication_body),
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 720.dp),
             )
             Text(stringResource(R.string.dedication_sign), style = MaterialTheme.typography.headlineSmall, fontStyle = FontStyle.Italic)
-            if (firstTime) {
-                Button(onClick = onClose, modifier = Modifier.heightIn(min = TOUCH)) {
-                    Text(stringResource(R.string.continue_), style = MaterialTheme.typography.titleLarge)
-                }
-            }
-            HorizontalDivider(Modifier.widthIn(max = 720.dp))
+            HorizontalDivider()
             val small = MaterialTheme.typography.bodyLarge
             Text(stringResource(R.string.credits_version, BuildConfig.VERSION_NAME), style = small)
             Text(stringResource(R.string.credits_lyrics), style = small, textAlign = TextAlign.Center)
