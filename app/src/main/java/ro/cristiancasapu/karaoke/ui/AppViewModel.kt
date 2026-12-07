@@ -139,7 +139,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val meta: StateFlow<Map<String, SongInfo>> = _meta
     private val metaJobs = HashMap<String, Deferred<SongInfo?>>()
 
+    private val vol = ro.cristiancasapu.karaoke.player.Volume(app)
+    private val _volume = MutableStateFlow(vol.read())
+    /** The phone's music volume, for the player's bar; follows the side buttons too. */
+    val volume: StateFlow<ro.cristiancasapu.karaoke.player.VolumeLevel> = _volume
+
+    fun setVolume(level: Int) {
+        vol.set(level)
+        _volume.value = vol.read()
+    }
+
     init {
+        viewModelScope.launch { vol.changes().collect { _volume.value = it } }
         startLog()
         watchCleanup()
         notifyInBackground()

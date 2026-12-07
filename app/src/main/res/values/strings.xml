@@ -249,4 +249,9 @@
     <string name="toast_undone">Am anulat curățenia: %1$d fișiere</string>
     <string name="undo_running">Anulez curățenia</string>
     <string name="busy_cleanup">Curățenia rulează acum; o poți anula după ce se termină.</string>
+    <!-- Volum -->
+    <string name="volume">Volum</string>
+    <string name="volume_down">Mai încet</string>
+    <string name="volume_up">Mai tare</string>
+    <string name="volume_percent">%1$d la sută</string>
 </resources>

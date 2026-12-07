@@ -172,6 +172,7 @@ class PhoneShotTest {
                     NowPlaying("/s/a.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
                     player, LyricsUi.Shown(lyrics, false), 32, false,
                     onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
+                    volume = ro.cristiancasapu.karaoke.player.VolumeLevel(9, 15),
                 )
             }
         }
@@ -187,6 +188,7 @@ class PhoneShotTest {
                     NowPlaying("/s/a.mp3", "Movin' To The Sun (Pete Remix)", "Artist", true, 200_000),
                     player, LyricsUi.Message("Nu am găsit versurile acestei melodii."), 32, false,
                     onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
+                    volume = ro.cristiancasapu.karaoke.player.VolumeLevel(9, 15),
                 )
             }
         }

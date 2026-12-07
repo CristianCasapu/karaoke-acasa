@@ -89,6 +89,8 @@ fun PlayerScreen(
     onManualSearch: (String?, String) -> Unit = { _, _ -> },
     versions: VersionActions = VersionActions(),
     info: ro.cristiancasapu.karaoke.meta.SongInfo? = null,
+    volume: ro.cristiancasapu.karaoke.player.VolumeLevel? = null,
+    onVolume: (Int) -> Unit = {},
 ) {
     var position by remember { mutableLongStateOf(0L) }
     LaunchedEffect(now.path) {
@@ -123,12 +125,12 @@ fun PlayerScreen(
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
                     // A phone held sideways is too short for the cover: the controls come first.
-                    Controls(now, player, position, { position = it }, onBack, onSettings, Modifier.weight(if (tall) 0.4f else 0.5f).fillMaxHeight(), big = big, info = info)
+                    Controls(now, player, position, { position = it }, onBack, onSettings, Modifier.weight(if (tall) 0.4f else 0.5f).fillMaxHeight(), big = big, info = info, volume = volume, onVolume = onVolume)
                     panel(Modifier.weight(if (tall) 0.6f else 0.5f).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    Controls(now, player, position, { position = it }, onBack, onSettings, Modifier.fillMaxWidth(), big = false, info = info)
+                    Controls(now, player, position, { position = it }, onBack, onSettings, Modifier.fillMaxWidth(), big = false, info = info, volume = volume, onVolume = onVolume)
                     panel(Modifier.weight(1f).fillMaxWidth())
                 }
             }
@@ -148,6 +150,8 @@ private fun Controls(
     modifier: Modifier,
     big: Boolean,
     info: ro.cristiancasapu.karaoke.meta.SongInfo? = null,
+    volume: ro.cristiancasapu.karaoke.player.VolumeLevel? = null,
+    onVolume: (Int) -> Unit = {},
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
@@ -205,15 +209,28 @@ private fun Controls(
             }
         }
         val dur = now.durationMs.coerceAtLeast(1)
-        Slider(
-            value = if (dragging) dragValue else (position.toFloat() / dur).coerceIn(0f, 1f),
-            onValueChange = { dragging = true; dragValue = it },
-            onValueChangeFinished = { val ms = (dragValue * dur).toLong(); player.seekTo(ms); onSeek(ms); dragging = false },
-            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.25f)),
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatTime(position), style = MaterialTheme.typography.titleMedium)
-            Text(formatTime(now.durationMs), style = MaterialTheme.typography.titleMedium)
+        val seek = @Composable { m: Modifier ->
+            Slider(
+                value = if (dragging) dragValue else (position.toFloat() / dur).coerceIn(0f, 1f),
+                onValueChange = { dragging = true; dragValue = it },
+                onValueChangeFinished = { val ms = (dragValue * dur).toLong(); player.seekTo(ms); onSeek(ms); dragging = false },
+                modifier = m,
+                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.25f)),
+            )
+        }
+        if (big) {
+            seek(Modifier)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatTime(position), style = MaterialTheme.typography.titleMedium)
+                Text(formatTime(now.durationMs), style = MaterialTheme.typography.titleMedium)
+            }
+        } else {
+            // Short screens: the times sit beside the bar, so the volume row still fits without scrolling.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(formatTime(position), style = MaterialTheme.typography.titleMedium)
+                seek(Modifier.weight(1f))
+                Text(formatTime(now.durationMs), style = MaterialTheme.typography.titleMedium)
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             Tonal(Icons.Filled.SkipPrevious, R.string.previous, btn, now.hasPrevious) { player.previous() }
@@ -232,6 +249,7 @@ private fun Controls(
             Tonal(Icons.Filled.Forward10, R.string.fwd10, btn) { player.fwd10() }
             Tonal(Icons.Filled.SkipNext, R.string.next, btn, now.hasNext) { player.next() }
         }
+        volume?.let { VolumeBar(it, onSet = onVolume) }
     }
     }
 }
