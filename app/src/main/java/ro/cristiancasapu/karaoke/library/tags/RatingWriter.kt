@@ -26,26 +26,38 @@ class RatingWriter(
     val write: (File, Int?) -> WriteResult = TagFile::writeRating,
     /** Gets the files written in a pass: the rename over them takes them out of Android's media index. */
     val index: suspend (List<File>) -> Unit = {},
+    /**
+     * A file now holds [Int?] stars and has a new stamp. The queue removes the entry only if the app still says the
+     * same; otherwise it keeps it with the new stamp, so the next pass writes the newer rating (final review 2026-12-07).
+     */
+    val written: suspend (String, Int?, Pair<Long, Long>?) -> Unit = { p, _, _ -> done(p) },
 ) {
-    suspend fun flush(loadedPath: String?): FlushResult {
-        var written = 0; var dropped = 0; var postponed = 0
+    suspend fun flush(loadedPath: String?): FlushResult = flush { loadedPath }
+
+    /** [loaded] is asked for each song: one that starts playing during the pass is not written under the player. */
+    suspend fun flush(loaded: () -> String?): FlushResult {
+        var ok = 0; var dropped = 0; var postponed = 0
         val wrote = mutableListOf<File>()
-        val stars = ratings()
         for (e in pending()) {
-            if (e.path == loadedPath) continue
+            if (e.path == loaded()) continue
             val f = File(e.path)
             val stamp = withContext(Dispatchers.IO) { if (f.isFile) f.length() to f.lastModified() else null }
             when {
                 stamp == null -> { done(e.path); dropped++ }
                 stamp != e.size to e.modified -> { retry(e.path, stamp); postponed++ }
-                withContext(Dispatchers.IO) { write(f, stars[e.path]) } is WriteResult.Ok -> { done(e.path); written++; wrote += f }
-                e.attempts + 1 >= MAX_ATTEMPTS -> { done(e.path); dropped++ }
-                else -> retry(e.path, null)
+                else -> {
+                    // The rating as it is now, not as it was when the pass started.
+                    val want = ratings()[e.path]
+                    if (withContext(Dispatchers.IO) { write(f, want) } is WriteResult.Ok) {
+                        val now = withContext(Dispatchers.IO) { if (f.isFile) f.length() to f.lastModified() else null }
+                        written(e.path, want, now); ok++; wrote += f
+                    } else if (e.attempts + 1 >= MAX_ATTEMPTS) { done(e.path); dropped++ } else retry(e.path, null)
+                }
             }
         }
         if (dropped > 0) AppLog.w("rating", "renunțat", mapOf("count" to dropped))
         if (wrote.isNotEmpty()) index(wrote)
-        return FlushResult(written, dropped, postponed)
+        return FlushResult(ok, dropped, postponed)
     }
 
     companion object { const val MAX_ATTEMPTS = 3 }

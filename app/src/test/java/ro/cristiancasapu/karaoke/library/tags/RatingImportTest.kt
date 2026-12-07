@@ -17,6 +17,15 @@ import java.util.concurrent.atomic.AtomicInteger
 class RatingImportTest {
     @get:Rule val tmp = TemporaryFolder()
 
+    /** Final review 2026-12-07: a renamed file was read again and a removed rating came back from another player's frame. */
+    @Test
+    fun aMovedFileStaysSeen() {
+        val seen = RatingSeen(File(tmp.root, "ratings-seen.txt"))
+        seen.add(listOf("/m/a.mp3"))
+        seen.moved(mapOf("/m/a.mp3" to "/m/Artistul - Melodia.mp3", "/m/nou.mp3" to "/m/alt.mp3"))
+        assertEquals(listOf("/m/alt.mp3"), seen.fresh(listOf("/m/Artistul - Melodia.mp3", "/m/alt.mp3")))
+    }
+
     @Test
     fun firstRunReturnsAll() {
         val seen = RatingSeen(File(tmp.root, "ratings-seen.txt"))

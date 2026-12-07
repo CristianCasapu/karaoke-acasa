@@ -92,7 +92,23 @@ object AppLog {
     }
 
     private fun scrub(data: Map<String, Any?>): JsonObject =
-        JsonObject(data.filterKeys { it.lowercase() !in SECRET_KEYS && it.lowercase() !in NAME_KEYS }.mapValues { (_, v) -> toJson(v) })
+        JsonObject(data.filterKeys { it.lowercase() !in SECRET_KEYS && it.lowercase() !in NAME_KEYS }
+            .mapValues { (k, v) -> if (k.lowercase() in ERROR_KEYS) toJson(errorClass(v)) else toJson(v) })
+
+    /** Final review 2026-12-07: exception messages name files („există deja: x.mp3”), so only the class is kept. */
+    private val ERROR_KEYS = setOf("error", "exception", "cause")
+
+    private fun errorClass(v: Any?): String? = when (v) {
+        null -> null
+        is Throwable -> v.javaClass.name
+        else -> v.toString().substringBefore(':').trim()
+    }
+
+    /** The stack of [e] with every message removed: classes and lines only. */
+    internal fun bareStack(e: Throwable): String = e.stackTraceToString().lineSequence().joinToString("\n") { line ->
+        val t = line.trimStart()
+        if (t.startsWith("at ") || t.startsWith("...")) line else line.substringBefore(": ")
+    }
 
     private fun toJson(v: Any?): JsonElement = when (v) {
         null -> JsonNull
@@ -135,7 +151,7 @@ object AppLog {
         crashInstalled = true
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            runCatching { e("crash", e.stackTraceToString().take(2000), mapOf("thread" to t.name)) }
+            runCatching { e("crash", bareStack(e).take(2000), mapOf("thread" to t.name)) }
             previous?.uncaughtException(t, e)
         }
     }

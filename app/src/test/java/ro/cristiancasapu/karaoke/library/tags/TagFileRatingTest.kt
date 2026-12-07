@@ -150,6 +150,74 @@ class TagFileRatingTest {
         assertArrayEquals(audio, f.readBytes())
     }
 
+    /** A file whose ID3v2 tag holds only the app's rating, and the audio bytes that follow the tag. */
+    private fun onlyOwnRating(): Pair<File, ByteArray> {
+        val f = fixture("sine.mp3")
+        val af = AudioFileIO.read(f)
+        (af as org.jaudiotagger.audio.mp3.MP3File).iD3v2Tag = org.jaudiotagger.tag.id3.ID3v23Tag()
+        af.iD3v1Tag = null
+        AudioFileIO.write(af)
+        val original = f.readBytes()
+        val audio = original.copyOfRange(id3Size(original), original.size)
+        assertTrue(TagFile.writeRating(f, 5) is WriteResult.Ok)
+        return f to audio
+    }
+
+    private fun endsWith(b: ByteArray, tail: ByteArray) =
+        b.size >= tail.size && b.copyOfRange(b.size - tail.size, b.size).contentEquals(tail)
+
+    /** Final review 2026-12-07: a header that claims more bytes than the tag has must never cut into the audio. */
+    @Test
+    fun aHeaderClaimingTooMuchNeverCutsTheAudio() {
+        val (f, audio) = onlyOwnRating()
+        val b = f.readBytes()
+        val size = id3Size(b) - 10 + 2000
+        b[6] = ((size shr 21) and 0x7f).toByte(); b[7] = ((size shr 14) and 0x7f).toByte()
+        b[8] = ((size shr 7) and 0x7f).toByte(); b[9] = (size and 0x7f).toByte()
+        f.writeBytes(b)
+        val r = TagFile.writeRating(f, null)
+        assertTrue("audio cut after $r", endsWith(f.readBytes(), audio))
+    }
+
+    /** Final review 2026-12-07: the footer flag means nothing in a v2.3 tag; it must not cost 10 audio bytes. */
+    @Test
+    fun theFooterFlagOfAv23TagIsIgnored() {
+        val (f, audio) = onlyOwnRating()
+        val b = f.readBytes()
+        assertEquals(3, b[3].toInt())
+        b[5] = (b[5].toInt() or 0x10).toByte()
+        f.writeBytes(b)
+        val r = TagFile.writeRating(f, null)
+        assertTrue("audio cut after $r", endsWith(f.readBytes(), audio))
+    }
+
+    /** Final review 2026-12-07: removing a rating the file never had is done at once, without touching the file. */
+    @Test
+    fun removingARatingThatIsNotThereLeavesTheFileAlone() {
+        val f = fixture("sine.mp3")
+        val af = AudioFileIO.read(f)
+        (af as org.jaudiotagger.audio.mp3.MP3File).iD3v2Tag = null
+        af.iD3v1Tag = null
+        AudioFileIO.write(af)
+        val before = f.readBytes()
+        val r = TagFile.writeRating(f, null)
+        assertTrue(r.toString(), r is WriteResult.Ok)
+        assertArrayEquals(before, f.readBytes())
+    }
+
+    /** The same rating again does not rewrite the file (no copy, no new MediaStore row, no new date). */
+    @Test
+    fun theSameRatingAgainLeavesTheFileAlone() {
+        val f = fixture("sine.mp3")
+        assertTrue(TagFile.writeRating(f, 4) is WriteResult.Ok)
+        val before = f.readBytes()
+        val stamp = f.lastModified() - 5_000
+        f.setLastModified(stamp)
+        assertTrue(TagFile.writeRating(f, 4) is WriteResult.Ok)
+        assertArrayEquals(before, f.readBytes())
+        assertEquals(stamp, f.lastModified())
+    }
+
     private fun id3Size(b: ByteArray): Int =
         if (b.size > 10 && b[0] == 'I'.code.toByte() && b[1] == 'D'.code.toByte() && b[2] == '3'.code.toByte())
             10 + ((b[6].toInt() and 0x7f) shl 21 or ((b[7].toInt() and 0x7f) shl 14) or ((b[8].toInt() and 0x7f) shl 7) or (b[9].toInt() and 0x7f))

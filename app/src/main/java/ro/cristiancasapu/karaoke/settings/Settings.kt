@@ -161,8 +161,13 @@ class Settings(
         it[K.ratingPending] = next.pending
     }
     suspend fun setRating(paths: List<String>, stars: Int?, stamp: (String) -> Pair<Long, Long>) = ratingEdit { RatingEdits.set(it, paths, stars, stamp) }
-    suspend fun remapRatings(moves: Map<String, String>) = ratingEdit { RatingEdits.remap(it, moves) }
+    suspend fun remapRatings(moves: Map<String, String>) {
+        ratingEdit { RatingEdits.remap(it, moves) }
+        // A renamed file was read already: reading it again would bring back a rating the user removed.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ro.cristiancasapu.karaoke.library.tags.RatingSeen.of(context.filesDir).moved(moves) }
+    }
     suspend fun pendingDone(path: String) = ratingEdit { RatingEdits.done(it, path) }
+    suspend fun pendingWritten(path: String, stars: Int?, stamp: Pair<Long, Long>?) = ratingEdit { RatingEdits.written(it, path, stars, stamp) }
     suspend fun pendingRetry(path: String, stamp: Pair<Long, Long>?) = ratingEdit { RatingEdits.retry(it, path, stamp) }
     suspend fun adoptRatings(found: Map<String, Int>) = ratingEdit { RatingEdits.adopt(it, found) }
 }

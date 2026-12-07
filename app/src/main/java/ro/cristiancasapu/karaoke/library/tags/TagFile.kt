@@ -2,6 +2,7 @@ package ro.cristiancasapu.karaoke.library.tags
 
 import org.jaudiotagger.audio.AudioFile
 import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.audio.mp3.MP3File
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.Tag
 import org.jaudiotagger.tag.TagField
@@ -131,7 +132,12 @@ object TagFile {
         if (!supports(f) || (stars != null && !Stars.valid(stars))) return WriteResult.Failed("format")
         val copy = File(f.parentFile, ".${f.name}.tmp")
         try {
-            val before = tagsOf(AudioFileIO.read(f).tag)
+            val read = AudioFileIO.read(f)
+            val before = tagsOf(read.tag)
+            // Final review 2026-12-07: the file already says this (or has no rating to remove): nothing to write, so
+            // no copy, no new MediaStore row and no new date for the song.
+            if (ownStars(read.tag) == stars) return WriteResult.Ok(before)
+            val audioStart = (read as? MP3File)?.mP3AudioHeader?.mp3StartByte
             f.copyTo(copy, overwrite = true)
             val af: AudioFile = AudioFileIO.readAs(copy, f.extension.lowercase())
             when (val tag = af.tagOrCreateAndSetDefault) {
@@ -144,7 +150,7 @@ object TagFile {
                     // Emulator test 2026-12-07: an emptied ID3v2 tag is "deleted" by jaudiotagger by blanking only its
                     // header, so the old frames stay in front of the audio. The copy then starts where the audio does.
                     if (tag.fieldCount == 0) {
-                        stripId3v2(f, copy)
+                        stripId3v2(f, copy, audioStart)
                         null
                     } else Unit
                 }
@@ -159,19 +165,26 @@ object TagFile {
         }
     }
 
-    /** Writes [to] as [from] without its leading ID3v2 block (header, frames, padding, footer). */
-    private fun stripId3v2(from: File, to: File) {
+    /**
+     * Writes [to] as [from] without its leading ID3v2 block (header, frames, padding, footer). [audioStart] is where
+     * jaudiotagger found the first audio frame: the block must end exactly there, so a header that claims more bytes
+     * than the tag has (or a footer flag in a v2.3 tag) can never cut into the audio (final review 2026-12-07).
+     */
+    private fun stripId3v2(from: File, to: File, audioStart: Long?) {
         val head = ByteArray(10)
         from.inputStream().use { if (it.read(head) != 10) throw java.io.IOException("short") }
         if (head[0] != 'I'.code.toByte() || head[1] != 'D'.code.toByte() || head[2] != '3'.code.toByte()) throw java.io.IOException("no ID3v2")
         val size = ((head[6].toInt() and 0x7f) shl 21) or ((head[7].toInt() and 0x7f) shl 14) or ((head[8].toInt() and 0x7f) shl 7) or (head[9].toInt() and 0x7f)
-        val skip = 10L + size + (if (head[5].toInt() and 0x10 != 0) 10 else 0)
+        val footer = head[3].toInt() == 4 && (head[5].toInt() and 0x10) != 0
+        val skip = 10L + size + (if (footer) 10 else 0)
         if (skip >= from.length()) throw java.io.IOException("tag covers the file")
+        if (audioStart == null || skip != audioStart) throw java.io.IOException("tag end $skip is not where the audio starts")
         from.inputStream().use { i ->
             var left = skip
             while (left > 0) { val n = i.skip(left); if (n <= 0) throw java.io.IOException("skip"); left -= n }
             to.outputStream().use { o -> i.copyTo(o) }
         }
+        if (to.length() != from.length() - skip) throw java.io.IOException("short copy")
     }
 
     /** Rule 5.5: fields in [overwrite] take the new value; the others only fill what is empty. */

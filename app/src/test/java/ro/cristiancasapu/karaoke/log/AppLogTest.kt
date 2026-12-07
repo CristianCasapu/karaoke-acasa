@@ -79,6 +79,31 @@ class AppLogTest {
         assertTrue(text.contains("\"ok\":true"))
     }
 
+    /** Final review 2026-12-07: exception texts carry file names („există deja: Melodia Unu.mp3”); only the class goes out. */
+    @Test
+    fun errorsCarryOnlyTheExceptionClass() {
+        AppLog.e("move", "eroare", mapOf("error" to java.io.IOException("există deja: Melodia Unu.mp3").toString(), "ms" to 5))
+        AppLog.e("move", "eroare", mapOf("error" to java.io.FileNotFoundException("/m/Melodia Doi.mp3 (No such file)")))
+        val text = file().readText()
+        assertFalse(text, text.contains("Melodia"))
+        assertFalse(text, text.contains("/m/"))
+        assertTrue(text, text.contains("IOException"))
+        assertTrue(text, text.contains("FileNotFoundException"))
+        assertTrue(text.contains("\"ms\":5"))
+    }
+
+    /** A crash's stack keeps classes and lines, without the messages that may name a song. */
+    @Test
+    fun crashStackHasNoMessages() {
+        AppLog.crashHandler()
+        val boom = IllegalStateException("nu pot citi /m/Melodia Trei.mp3", java.io.IOException("Melodia Patru.mp3"))
+        runCatching { Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(Thread.currentThread(), boom) }
+        val text = file().readText()
+        assertFalse(text, text.contains("Melodia"))
+        assertTrue(text, text.contains("IllegalStateException"))
+        assertTrue(text, text.contains("AppLogTest"))
+    }
+
     @Test
     fun crashIsLoggedAndSentNextStart() = runTest {
         var previous: Throwable? = null
@@ -92,7 +117,8 @@ class AppLogTest {
         AppLog.flush()
         val crash = sent.flatten().single { it.cat == "crash" }
         assertEquals("error", crash.level)
-        assertTrue(crash.msg.contains("bum"))
+        assertTrue(crash.msg, crash.msg.contains("IllegalStateException"))
+        assertTrue("the message may name a song: only the class goes out", !crash.msg.contains("bum"))
     }
 
     @Test

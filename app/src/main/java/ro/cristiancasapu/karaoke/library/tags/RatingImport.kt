@@ -22,6 +22,16 @@ class RatingSeen(private val file: File) {
         file.parentFile?.mkdirs()
         file.appendText(paths.joinToString("") { "$it\n" })
     }
+
+    /** A seen file keeps being seen under its new name: it is not read again (final review 2026-12-07). */
+    @Synchronized fun moved(moves: Map<String, String>) {
+        val known = fresh(moves.keys.toList()).toSet()
+        add(moves.filterKeys { it !in known }.values)
+    }
+
+    companion object {
+        fun of(filesDir: File) = RatingSeen(File(filesDir, "ratings-seen.txt"))
+    }
 }
 
 /** Reads the ratings of files the app has not seen (spec „Favorite și stele”): new songs, or after a reinstall. */

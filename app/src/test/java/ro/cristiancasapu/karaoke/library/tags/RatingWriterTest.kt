@@ -96,6 +96,42 @@ class RatingWriterTest {
         assertEquals(listOf(a), indexed)
     }
 
+    /** Final review 2026-12-07: a rating changed during a long pass is the one written, not the one read at the start. */
+    @Test
+    fun eachSongGetsItsRatingAsItIsNow() = runBlocking {
+        val a = song("Melodia Unu.mp3"); val b = song("Melodia Doi.mp3")
+        val ratings = mutableMapOf(a.path to 5, b.path to 5)
+        val q = Queue(listOf(entry(a), entry(b)), emptyMap())
+        val got = mutableMapOf<String, Int?>()
+        val w = q.writer { f, s -> got[f.path] = s; if (f == a) ratings[b.path] = 4; ok(f, s) }
+        RatingWriter(w.pending, { ratings.toMap() }, w.done, w.retry, w.write).flush { null }
+        assertEquals(4, got[b.path])
+    }
+
+    /** Final review 2026-12-07: a song that starts playing in the middle of a pass is not written under the player. */
+    @Test
+    fun aSongThatStartsPlayingMidPassIsSkipped() = runBlocking {
+        val a = song("Melodia Unu.mp3"); val b = song("Melodia Doi.mp3")
+        var loaded: String? = null
+        val q = Queue(listOf(entry(a), entry(b)), mapOf(a.path to 5, b.path to 4))
+        val written = mutableListOf<String>()
+        val w = q.writer { f, s -> written += f.path; if (f == a) loaded = b.path; ok(f, s) }
+        w.flush { loaded }
+        assertEquals(listOf(a.path), written)
+        assertTrue(q.q.containsKey(b.path))
+    }
+
+    /** The value written and the file's new stamp go back, so the queue can tell whether the user changed it since. */
+    @Test
+    fun writtenReportsValueAndNewStamp() = runBlocking {
+        val a = song("Melodia Unu.mp3")
+        val q = Queue(listOf(entry(a)), mapOf(a.path to 3))
+        val reported = mutableListOf<Triple<String, Int?, Pair<Long, Long>?>>()
+        val w = q.writer(ok)
+        RatingWriter(w.pending, w.ratings, w.done, w.retry, w.write, written = { p, s, st -> reported += Triple(p, s, st) }).flush { null }
+        assertEquals(listOf(Triple(a.path, 3, a.length() to a.lastModified())), reported)
+    }
+
     /** Songs with a stored rating that exist on disk but are missing from the scan go back to the index. */
     @Test
     fun lostRatedFilesAreFound() {

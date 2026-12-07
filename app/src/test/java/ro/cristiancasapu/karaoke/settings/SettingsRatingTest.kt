@@ -42,6 +42,31 @@ class SettingsRatingTest {
         assertEquals(listOf(2L, 1L, 2L), listOf(e.attempts.toLong(), e.size, e.modified))
     }
 
+    /** Final review 2026-12-07: the file got 5 while the user already chose 4: the entry stays, with the new stamp. */
+    @Test
+    fun writtenKeepsTheEntryWhenTheRatingChangedMeanwhile() {
+        var s = RatingEdits.set(none, listOf("/m/a.mp3"), 5, stamp)
+        s = RatingEdits.set(s, listOf("/m/a.mp3"), 4, stamp)
+        s = RatingEdits.written(s, "/m/a.mp3", 5, 11L to 21L)
+        assertEquals(listOf(PendingWrites.Entry("/m/a.mp3", 11, 21, 0)), PendingWrites.decode(s.pending))
+        assertEquals(mapOf("/m/a.mp3" to 4), RatingMarks.decode(s.ratings))
+    }
+
+    @Test
+    fun writtenRemovesTheEntryWhenTheFileSaysWhatTheAppSays() {
+        val s = RatingEdits.written(RatingEdits.set(none, listOf("/m/a.mp3"), 4, stamp), "/m/a.mp3", 4, 11L to 21L)
+        assertTrue(PendingWrites.decode(s.pending).isEmpty())
+        val cleared = RatingEdits.written(RatingEdits.set(none, listOf("/m/b.mp3"), null, stamp), "/m/b.mp3", null, 11L to 21L)
+        assertTrue(PendingWrites.decode(cleared.pending).isEmpty())
+    }
+
+    /** Final review 2026-12-07: a song rated (or cleared) while the import read it keeps what the user chose. */
+    @Test
+    fun adoptSkipsSongsWaitingToBeWritten() {
+        val s = RatingEdits.adopt(RatingEdits.set(none, listOf("/m/a.mp3"), null, stamp), mapOf("/m/a.mp3" to 5, "/m/b.mp3" to 4))
+        assertEquals(mapOf("/m/b.mp3" to 4), RatingMarks.decode(s.ratings))
+    }
+
     @Test
     fun pendingDoneRemoves() {
         val s = RatingEdits.done(RatingEdits.set(none, listOf("/m/a.mp3"), 4, stamp), "/m/a.mp3")

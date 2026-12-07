@@ -50,7 +50,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import ro.cristiancasapu.karaoke.R
 import ro.cristiancasapu.karaoke.library.Entry
 import ro.cristiancasapu.karaoke.library.FileOpResult
@@ -91,7 +90,6 @@ import ro.cristiancasapu.karaoke.update.Version
 import ro.cristiancasapu.karaoke.negative.NegStage
 import ro.cristiancasapu.karaoke.negative.NegativeClient
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 sealed interface UpdateUi {
     data object Idle : UpdateUi
@@ -122,8 +120,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         settingsReturn = from
         screen.value = Screen.Settings
     }
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS).build()
+    private val http = ro.cristiancasapu.karaoke.lyrics.LyricsHttp.client()
 
     private val _library = MutableStateFlow<Library>(Library.Scanning)
     val library: StateFlow<Library> = _library
@@ -182,12 +179,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         retry = { p, stamp -> settings.pendingRetry(p, stamp) },
         // The copy renamed over a song takes it out of Android's index: ask for it again, or it leaves the library.
         index = { files -> withTimeoutOrNull(15_000) { MusicIndex.index(getApplication(), files) } },
+        written = { p, stars, stamp -> settings.pendingWritten(p, stars, stamp) },
     )
 
     /** Writes the queued ratings, except the [loaded] song's; one pass at a time, and never a crash. */
     private fun flushRatings(loaded: String?) = viewModelScope.launch {
         try {
-            ratingFlush.withLock { ratingWriter.flush(loaded) }
+            // The loaded song is asked again for each file: one started during the pass is left alone.
+            ratingFlush.withLock { ratingWriter.flush { if (player.connected.value) player.state.value.path else loaded } }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -289,7 +288,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (ratingImport?.isActive == true) return
         ratingImport = viewModelScope.launch(Dispatchers.IO) {
             try {
-                val seen = ro.cristiancasapu.karaoke.library.tags.RatingSeen(File(getApplication<Application>().filesDir, "ratings-seen.txt"))
+                val seen = ro.cristiancasapu.karaoke.library.tags.RatingSeen.of(getApplication<Application>().filesDir)
                 val roots = Roots.normalize(settings.current().musicRoots)
                 val fresh = seen.fresh(Roots.within(roots, tracks).map { it.file.path })
                 for (chunk in fresh.chunked(50)) {
