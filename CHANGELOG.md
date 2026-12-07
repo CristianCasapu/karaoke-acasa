@@ -4,6 +4,9 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+### Schimbat
+- Butoanele de la versuri (mărimea textului, karaoke, căutare, variante, editare) dispar după 6 secunde fără atingere, ca versurile să aibă tot ecranul. Revin la prima atingere. Dacă versurile nu au fost găsite, butoanele rămân.
+- Ecranul nu se mai stinge cât timp aplicația e deschisă, nu doar cât rulează o melodie.
 
 ## [0.6.0] - 2026-12-07
 ### Adăugat

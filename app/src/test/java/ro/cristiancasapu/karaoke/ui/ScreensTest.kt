@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -34,6 +36,43 @@ class ScreensTest {
         rule.setContent {
             KaraokeTheme { LyricsPanel(LyricsUi.Shown(l, edited), font, false, -1, onFont, {}, onSearch, {}) }
         }
+
+    @Test
+    fun lyricsButtonsHideWhenTheScreenIsNotTouchedAndComeBackOnATouch() {
+        rule.mainClock.autoAdvance = false
+        panel(plain)
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithText("Caută din nou versurile").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Text mai mare").assertIsDisplayed()
+        rule.mainClock.advanceTimeBy(LYRICS_CONTROLS_HIDE_MS + 1_000)
+        rule.onNodeWithText("Caută din nou versurile").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Text mai mare").assertDoesNotExist()
+        rule.onNodeWithText("Primul vers").assertIsDisplayed()
+        rule.onNodeWithText("Primul vers").performTouchInput { click() }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("Caută din nou versurile").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Text mai mare").assertIsDisplayed()
+    }
+
+    @Test
+    fun aTouchKeepsTheLyricsButtonsUp() {
+        rule.mainClock.autoAdvance = false
+        panel(plain)
+        rule.mainClock.advanceTimeBy(LYRICS_CONTROLS_HIDE_MS - 1_000)
+        rule.onNodeWithText("Primul vers").performTouchInput { click() }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(LYRICS_CONTROLS_HIDE_MS - 1_000)
+        rule.onNodeWithText("Caută din nou versurile").assertIsDisplayed()
+    }
+
+    @Test
+    fun buttonsStayWhenTheLyricsWereNotFound() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { KaraokeTheme { LyricsPanel(LyricsUi.Message("Nu am găsit versurile acestei melodii."), 32, false, -1, {}, {}, {}, {}) } }
+        rule.mainClock.advanceTimeBy(LYRICS_CONTROLS_HIDE_MS + 1_000)
+        rule.onNodeWithText("Caută manual").assertIsDisplayed()
+    }
 
     @Test
     fun plainLyricsHaveNoKaraokeSwitch() {

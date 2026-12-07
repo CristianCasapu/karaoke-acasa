@@ -1,5 +1,6 @@
 package ro.cristiancasapu.karaoke
 
+import android.view.WindowManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -26,6 +27,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // While the app is on screen the screen stays lit (the owner: reading lyrics must not be cut by the screen
+        // going dark); it goes back to the phone's own timeout as soon as the app leaves the screen.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             KaraokeTheme {
                 val prefs = vm.prefs.collectAsState().value

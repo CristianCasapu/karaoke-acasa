@@ -1,5 +1,10 @@
 package ro.cristiancasapu.karaoke.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.animation.AnimatedVisibility
 import ro.cristiancasapu.karaoke.lyrics.ApiVersion
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -89,6 +94,9 @@ sealed interface LyricsUi {
     data class Suggest(val guess: TitleGuess) : LyricsUi
 }
 
+/** The lyrics buttons go away after this long without a touch, so the verses have the screen; a touch brings them back. */
+const val LYRICS_CONTROLS_HIDE_MS = 6_000L
+
 /** Right side of the player: all verses, one per line, scrolled by hand; karaoke mode is optional. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -113,11 +121,34 @@ fun LyricsPanel(
     var manual by remember { mutableStateOf<TitleGuess?>(null) }
     var pendingManual by remember { mutableStateOf<TitleGuess?>(null) }
     val edited = (state as? LyricsUi.Shown)?.edited == true
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    // The buttons step aside while the verses are read and come back on any touch. Only over shown lyrics: when the
+    // lyrics were not found, or a list or a dialog is open, the buttons are the way on.
+    var touches by remember { mutableIntStateOf(0) }
+    var controlsUp by remember { mutableStateOf(true) }
+    val dialogOpen = preview != null || pendingChoice != null || confirmRefresh || manual != null || pendingManual != null
+    val canHide = state is LyricsUi.Shown && !dialogOpen
+    LaunchedEffect(touches, canHide) {
+        controlsUp = true
+        if (canHide) {
+            delay(LYRICS_CONTROLS_HIDE_MS)
+            controlsUp = false
+        }
+    }
+    BoxWithConstraints(
+        modifier.fillMaxSize().pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    // Initial pass: see the touch without taking it from the button or the verses under it.
+                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                    if (e.type == PointerEventType.Press) touches++
+                }
+            }
+        },
+    ) {
     val short = maxHeight < 440.dp
     Column(Modifier.fillMaxSize()) {
         // Text size and karaoke only matter while lyrics are shown; the versions list needs the room.
-        if (state !is LyricsUi.Versions && state !is LyricsUi.Suggest) Row(
+        AnimatedVisibility(controlsUp && state !is LyricsUi.Versions && state !is LyricsUi.Suggest) { Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -141,7 +172,7 @@ fun LyricsPanel(
                     modifier = Modifier.testTag("karaoke").semantics { contentDescription = "karaoke" },
                 )
             }
-        }
+        } }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (state) {
                 LyricsUi.Loading -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -207,17 +238,19 @@ fun LyricsPanel(
                 }
             }
         }
-        if (short) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) { actions() }
-        } else {
-            FlowRow(
-                Modifier.fillMaxWidth().padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) { actions() }
+        AnimatedVisibility(controlsUp) {
+            if (short) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) { actions() }
+            } else {
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) { actions() }
+            }
         }
     }
     }
