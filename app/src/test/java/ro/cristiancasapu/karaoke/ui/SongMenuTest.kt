@@ -1,0 +1,132 @@
+package ro.cristiancasapu.karaoke.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import ro.cristiancasapu.karaoke.library.Entry
+import ro.cristiancasapu.karaoke.library.Roots
+import ro.cristiancasapu.karaoke.library.Sort
+import ro.cristiancasapu.karaoke.library.Track
+import ro.cristiancasapu.karaoke.meta.SongInfo
+import ro.cristiancasapu.karaoke.player.NowPlaying
+import ro.cristiancasapu.karaoke.ui.theme.KaraokeTheme
+import ro.cristiancasapu.karaoke.ui.theme.LocalUiSize
+import ro.cristiancasapu.karaoke.ui.theme.UiSize
+import ro.cristiancasapu.karaoke.ui.theme.UiStep
+import java.io.File
+
+/** Plan #44/#45 Task 3: every song in the library has its own ⋮ menu (owner, 2026-12-07). */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+class SongMenuTest {
+    @get:Rule val rule = createComposeRule()
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val music = File("/s/Music")
+    private val pop = File("/s/Music/Pop românesc")
+    private fun song(n: Int, file: File = File(pop, "Melodia numărul $n.mp3")) = Track(file, "Melodia numărul $n", "Artistul $n", 200_000, 0)
+    private var deleted: List<Track>? = null
+    private var again: Track? = null
+
+    private fun library(songs: List<Track>, playing: String? = null, step: UiStep = UiStep.SMALL, info: SongInfo? = null) = rule.setContent {
+        CompositionLocalProvider(LocalUiSize provides UiSize.of(step)) {
+            KaraokeTheme(dark = false) {
+                LibraryScreen(
+                    root = pop, roots = listOf(music), sort = Sort.AZ,
+                    entriesOf = { d, _, _ -> if (d == Roots.HOME) listOf(Entry.Folder(music, songs.size, 0, 0)) else songs.map { Entry.Song(it) } },
+                    nowPlaying = NowPlaying(playing, if (playing != null) "Melodia" else "", null, true, 200_000),
+                    onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                    onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                    onSettings = {}, onAbout = {}, refreshKey = 0,
+                    onDelete = { deleted = it }, onLyricsAgain = { again = it }, infoOf = { info },
+                )
+            }
+        }
+    }
+
+    private fun openMenu(n: Int) = rule.onNodeWithContentDescription("Acțiuni pentru „Melodia numărul $n”").performClick()
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun everySongHasItsMenu() {
+        library(listOf(song(1), song(2)))
+        openMenu(2)
+        listOf("Mută în…", "Stele…", "Marchează ca negativ", "Redenumește", "Șterge…", "Selectează", "Caută versurile din nou", "Detalii")
+            .forEach { rule.onNodeWithText(it).assertIsDisplayed() }
+    }
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun selectStartsTheSelection() {
+        library(listOf(song(1), song(2)))
+        openMenu(2)
+        rule.onNodeWithText("Selectează").performClick()
+        rule.onNodeWithText("o piesă selectată").assertExists()
+    }
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun deleteIsOffForThePlayingSong() {
+        val s = song(1)
+        library(listOf(s), playing = s.file.path)
+        openMenu(1)
+        rule.onNode(hasText("Șterge…")).assertIsNotEnabled()
+    }
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun deleteFromTheMenuAsksFirst() {
+        val s = song(1)
+        library(listOf(s))
+        openMenu(1)
+        rule.onNodeWithText("Șterge…").performClick()
+        assertEquals(null, deleted)
+        rule.onNodeWithText("Mută în coș").performClick()
+        assertEquals(listOf(s), deleted)
+    }
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun lyricsAgainForThisSong() {
+        val s = song(1)
+        library(listOf(s))
+        openMenu(1)
+        rule.onNodeWithText("Caută versurile din nou").performClick()
+        assertEquals(s, again)
+    }
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun detailsShowSizeFolderAndAlbum() {
+        val f = File(tmp.newFolder("Pop românesc"), "Melodia numărul 1.mp3").apply { writeBytes(ByteArray(1_572_864)) }
+        library(listOf(song(1, f)), info = SongInfo(album = "Albumul verii", year = 1998))
+        openMenu(1)
+        rule.onNodeWithText("Detalii").performClick()
+        rule.onNodeWithText("1,5 MB", substring = true).assertExists()
+        rule.onNodeWithText("Pop românesc", substring = true).assertExists()
+        rule.onNodeWithText("Albumul verii", substring = true).assertExists()
+        rule.onNodeWithText("1998", substring = true).assertExists()
+        rule.onNodeWithText("Durata: 3:20").assertExists()
+    }
+
+    @Test @Config(qualifiers = "ro-w360dp-h640dp-port-420dpi") @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun songRowFitsAtXLargeOnASmallPhone() {
+        library(listOf(song(1)), step = UiStep.XLARGE)
+        val width = rule.onRoot().fetchSemanticsNode().size.width
+        val b = rule.onNodeWithContentDescription("Acțiuni pentru „Melodia numărul 1”").fetchSemanticsNode()
+        val minPx = with(rule.density) { TOUCH.toPx() }
+        assertTrue("⋮ ${b.size}", b.size.width >= minPx - 1 && b.size.height >= minPx - 1)
+        assertTrue("⋮ în afara ecranului", b.positionInRoot.x + b.size.width <= width)
+        rule.onNodeWithText("Melodia numărul 1").assertIsDisplayed()
+        rule.onNodeWithText("3:20").assertIsDisplayed()
+    }
+}

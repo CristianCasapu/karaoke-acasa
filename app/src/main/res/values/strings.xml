@@ -378,4 +378,24 @@
         <item quantity="few">%d nu au putut fi puse înapoi (numele vechi e ocupat sau fișierul lipsește); le poți anula din nou din Organizare librărie.</item>
         <item quantity="other">%d nu au putut fi puse înapoi (numele vechi e ocupat sau fișierul lipsește); le poți anula din nou din Organizare librărie.</item>
     </plurals>
+    <!-- Meniu pe piesă și acțiuni în masă (#44, #45, 2026-12-07) -->
+    <string name="song_actions">Acțiuni pentru „%s”</string>
+    <string name="delete_menu">Șterge…</string>
+    <string name="select_one">Selectează</string>
+    <string name="lyrics_again">Caută versurile din nou</string>
+    <string name="details">Detalii</string>
+    <string name="details_duration">Durata: %s</string>
+    <string name="details_folder">Dosarul: %s</string>
+    <string name="details_size">Mărimea: %s</string>
+    <string name="details_format">Formatul: %s</string>
+    <string name="details_album">Albumul: %s</string>
+    <string name="details_year">Anul: %d</string>
+    <plurals name="trash_confirm">
+        <item quantity="one">Muți piesa în coș? O poți recupera din coșul telefonului sau din dosarul „Coș”.</item>
+        <item quantity="few">Muți %d piese în coș? Le poți recupera din coșul telefonului sau din dosarul „Coș”.</item>
+        <item quantity="other">Muți %d de piese în coș? Le poți recupera din coșul telefonului sau din dosarul „Coș”.</item>
+    </plurals>
+    <string name="trash_ok">Mută în coș</string>
+    <string name="select_all">Selectează tot</string>
+    <string name="find_all">Caută informații și versuri</string>
 </resources>

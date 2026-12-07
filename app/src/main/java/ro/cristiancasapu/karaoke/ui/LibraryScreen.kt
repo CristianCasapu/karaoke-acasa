@@ -151,6 +151,14 @@ fun LibraryScreen(
     onRate: (List<Track>, Int?) -> Unit = { _, _ -> },
     /** The folder shown last (back from the player, the settings): reopened if it is still one of the music folders. */
     startDir: File? = null,
+    /** #44/#45 (owner, 2026-12-07): to the trash (Android's, or the "Coș" folder), never away for good. */
+    onDelete: (List<Track>) -> Unit = {},
+    /** #45: the details and the lyrics of every selected song, one after the other. */
+    onFindAll: (List<Track>) -> Unit = {},
+    /** #44: the lyrics of one song, searched again without opening the player. */
+    onLyricsAgain: (Track) -> Unit = {},
+    /** #44 "Detalii": what the server found about the song (album, year), if anything. */
+    infoOf: (String) -> ro.cristiancasapu.karaoke.meta.SongInfo? = { null },
 ) {
     // Opens where it was, else on the first music folder, so songs are visible right away (the tree shows the others).
     val startRoot = startDir?.let { s -> roots.firstOrNull { s == it || s.path.startsWith(it.path + File.separator) } }
@@ -173,6 +181,11 @@ fun LibraryScreen(
     var renaming by remember { mutableStateOf<Track?>(null) }
     var moving by remember { mutableStateOf(false) }
     var rating by remember { mutableStateOf(false) }
+    // A song's own ⋮ acts on that song only, without entering the selection (#44).
+    var single by remember { mutableStateOf<Track?>(null) }
+    var deleting by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf<Track?>(null) }
+    val chosen = single?.let { listOf(it) } ?: selected.toList()
     var message by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableStateOf(0) }
 
@@ -425,6 +438,21 @@ fun LibraryScreen(
                                                 else onPlay(songs, songs.indexOf(t))
                                             },
                                             onLongClick = { selected = selected + t },
+                                            menu = if (selecting) null else { {
+                                                val neg = Kinds.of(t, marks) == Kind.NEGATIVE
+                                                SongMenuButton(t, neg, playing = nowPlaying.path == t.file.path) { a ->
+                                                    when (a) {
+                                                        SongAction.MOVE -> { single = t; moving = true }
+                                                        SongAction.STARS -> { single = t; rating = true }
+                                                        SongAction.KIND -> onSetKind(listOf(t), if (neg) Kind.SONG else Kind.NEGATIVE)
+                                                        SongAction.RENAME -> renaming = t
+                                                        SongAction.DELETE -> { single = t; deleting = true }
+                                                        SongAction.SELECT -> selected = setOf(t)
+                                                        SongAction.LYRICS -> onLyricsAgain(t)
+                                                        SongAction.DETAILS -> details = t
+                                                    }
+                                                }
+                                            } },
                                         )
                                     }
                                 }
@@ -448,13 +476,12 @@ fun LibraryScreen(
             onRename(t, name).also { if (it == null) { selected = emptySet(); tick++ } }
         }
     }
-    if (rating && selected.isNotEmpty()) {
-        val chosen = selected.toList()
+    if (rating && chosen.isNotEmpty()) {
         val title = if (chosen.size == 1) starsTitle(chosen[0].label)
         else pluralStringResource(R.plurals.stars_title_many, chosen.size, chosen.size)
         // The current rating only when all the chosen songs share it.
         val initial = chosen.map { ratings[it.file.path] }.distinct().singleOrNull()
-        StarsDialog(title, initial, onSave = { s -> onRate(chosen, s); selected = emptySet(); rating = false }, onDismiss = { rating = false })
+        StarsDialog(title, initial, onSave = { s -> onRate(chosen, s); selected = emptySet(); single = null; rating = false }, onDismiss = { rating = false; single = null })
     }
     if (moving) {
         // The same numbers as the library shows (emulator 2026-12-07: a disk count disagreed with them).
@@ -462,13 +489,19 @@ fun LibraryScreen(
             val parent = if (d in roots) root else d.parentFile
             parent?.let { p -> entriesOf(p, sort, "").filterIsInstance<Entry.Folder>().firstOrNull { it.dir == d }?.trackCount }
         }
-        FolderPicker(root, selected.size, roots = roots, countOf = countOf, onDismiss = { moving = false }, onPick = { dest ->
+        FolderPicker(root, chosen.size, roots = roots, countOf = countOf, onDismiss = { moving = false; single = null }, onPick = { dest ->
             moving = false
-            message = onMove(selected.toList(), dest)
+            message = onMove(chosen, dest)
             selected = emptySet()
+            single = null
             tick++
         })
     }
+    if (deleting && chosen.isNotEmpty()) {
+        val doomed = chosen
+        TrashConfirmDialog(doomed.size, onDismiss = { deleting = false; single = null }) { onDelete(doomed); selected = emptySet(); tick++ }
+    }
+    details?.let { t -> SongDetailsDialog(t, infoOf(t.file.path)) { details = null } }
     message?.let { MessageDialog(it) { message = null } }
 }
 
@@ -536,7 +569,7 @@ private fun FolderRow(e: Entry.Folder, enabled: Boolean, onOpen: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boolean, negative: Boolean, showFolder: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, favorite: Boolean = false) {
+private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boolean, negative: Boolean, showFolder: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, favorite: Boolean = false, menu: (@Composable () -> Unit)? = null) {
     val palette = LocalPalette.current
     val ui = LocalUiSize.current
     val hasLyrics = remember(t.file) {
@@ -595,7 +628,7 @@ private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boo
             Spacer(Modifier.width(16.dp))
         }
         Text(formatTime(t.durationMs), fontSize = ui.label, lineHeight = ui.label * 1.3f, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(8.dp))
+        if (menu != null) menu() else Spacer(Modifier.width(8.dp))
     }
 }
 
