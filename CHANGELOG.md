@@ -4,6 +4,15 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+### Adăugat
+- Muzica favorită. În player, „Îmi place” dă piesei 4 stele, iar „O iubesc” 5 stele. Piesele cu 4 sau 5 stele apar în „Muzică favorită”, primul rând din bibliotecă, cele iubite primele.
+- Stele de la 1 la 5 pentru orice piesă: din ⋮ → „Stele…” în player sau pentru mai multe piese selectate deodată în bibliotecă. Lângă titlu, o inimă arată piesele favorite.
+- Stelele se scriu și în fișierul piesei, ca să le vadă și alte playere. Stelele puse deja de alte playere apar în aplicație.
+
+### Reparat
+- „Muzică favorită” arată imediat câte piese are, după ce dai stele.
+- Înapoi din player sau din Setări te duce în dosarul în care erai, nu la primul dosar.
+- O piesă căreia îi dai stele sau căreia îi anulezi organizarea rămâne în bibliotecă după repornirea aplicației.
 
 ## [0.7.3] - 2026-12-07
 ### Reparat
