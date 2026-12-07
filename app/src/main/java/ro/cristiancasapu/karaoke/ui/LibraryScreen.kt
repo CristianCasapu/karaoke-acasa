@@ -155,9 +155,13 @@ fun LibraryScreen(
     // Opens where it was, else on the first music folder, so songs are visible right away (the tree shows the others).
     val startRoot = startDir?.let { s -> roots.firstOrNull { s == it || s.path.startsWith(it.path + File.separator) } }
     // A folder deleted or emptied since (or a „Muzică favorită” with no ratings left) is not reopened (plan reparații B5).
+    // A folder still on disk, or favourites still in the ratings, are: the list may be empty only for now (the library
+    // still loading, or the filter showing the other kind) (final review #15).
     val start = remember(startDir) {
-        startDir?.takeIf { it == Roots.FAVORITES || startRoot != null }
-            ?.takeIf { it in roots || entriesOf(it, sort, "").isNotEmpty() }
+        startDir?.takeIf { it == Roots.FAVORITES || startRoot != null }?.takeIf {
+            it in roots || entriesOf(it, sort, "").isNotEmpty() ||
+                (if (it == Roots.FAVORITES) ratings.values.any { s -> s >= ro.cristiancasapu.karaoke.library.Stars.FAVORITE_MIN } else it.isDirectory)
+        }
     }
     var dir by remember(root) { mutableStateOf(start ?: if (root == Roots.HOME) roots.firstOrNull() ?: root else root) }
     var expanded by remember(root) { mutableStateOf((listOfNotNull(startRoot) + roots.take(1)).toSet()) }

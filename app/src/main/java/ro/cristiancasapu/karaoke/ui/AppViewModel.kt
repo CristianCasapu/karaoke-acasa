@@ -179,7 +179,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         retry = { p, stamp -> settings.pendingRetry(p, stamp) },
         // The copy renamed over a song takes it out of Android's index: ask for it again, or it leaves the library.
         index = { files -> withTimeoutOrNull(15_000) { MusicIndex.index(getApplication(), files) } },
-        allowed = { p -> Roots.normalize(settings.current().musicRoots).let { rs -> rs.isEmpty() || rs.any { r -> p.startsWith(r.path + File.separator) } } },
+        allowed = { p -> Roots.allows(Roots.normalize(settings.current().musicRoots), p) },
         written = { p, stars, stamp ->
             // Android dates the rewritten song "now": keep the date it had, for "Cele mai noi".
             (_library.value as? Library.Ready)?.tracks?.firstOrNull { it.file.path == p }?.let { t ->
@@ -282,8 +282,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     .filter { AudioFiles.allowed(it) }
                     .let { l -> tried.fresh(l.map { it.path }).toSet().let { f -> l.filter { it.path in f } } }
                 if (lost.isEmpty()) first else {
-                    tried.add(lost.map { it.path })
-                    withTimeoutOrNull(15_000) { MusicIndex.index(getApplication(), lost) }
+                    // Counted as tried only once Android answered: a timed-out request is asked again (final review #18).
+                    if (withTimeoutOrNull(15_000) { MusicIndex.index(getApplication(), lost) } != null) tried.add(lost.map { it.path })
                     AppLog.i("library", "note reindexate", mapOf("files" to lost.size))
                     (scanner.scan() + migrated).distinctBy { it.file.path }.filter { it.file.isFile }
                 }
@@ -707,7 +707,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (local == null && fetcher != null && manual == null) budget.step(ro.cristiancasapu.karaoke.lyrics.SearchBudget.META_MS) { metaFor(path) }
             val loaded = when {
                 local != null -> local
-                force && fetcher != null -> repo.refreshWithin(budget, audio, manual ?: guess(audio), duration)
+                // A manual title still sends the file name, for the server's AI step (final review #17).
+                force && fetcher != null -> repo.refreshWithin(budget, audio, manual?.withRaw(audio.nameWithoutExtension) ?: guess(audio), duration)
                 else -> fetcher?.let { repo.loadWithin(budget, audio, guess(audio), duration) }
             }
             if (path != lyricsFor) return@body

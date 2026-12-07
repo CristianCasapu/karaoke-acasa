@@ -74,7 +74,8 @@ class RatingWriterTest {
         val q = Queue(listOf(entry(a), entry(b)), mapOf(a.path to 5, b.path to 4))
         val written = mutableListOf<String>()
         val w = q.writer { f, s -> written += f.path; ok(f, s) }
-        RatingWriter(w.pending, w.ratings, w.done, w.retry, w.write, allowed = { it == a.path }).flush { null }
+        // Final review (#14): the one left out counts as given up, so it reaches the log.
+        assertEquals(FlushResult(1, 1, 0), RatingWriter(w.pending, w.ratings, w.done, w.retry, w.write, allowed = { it == a.path }).flush { null })
         assertEquals(listOf(a.path), written)
         assertTrue(q.q.isEmpty())
     }

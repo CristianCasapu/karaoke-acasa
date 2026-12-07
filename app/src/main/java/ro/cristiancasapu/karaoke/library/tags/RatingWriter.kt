@@ -42,7 +42,7 @@ class RatingWriter(
         val wrote = mutableListOf<File>()
         for (e in pending()) {
             if (e.path == loaded()) continue
-            if (!allowed(e.path)) { done(e.path); continue }
+            if (!allowed(e.path)) { done(e.path); dropped++; continue }
             val f = File(e.path)
             val stamp = withContext(Dispatchers.IO) { if (f.isFile) f.length() to f.lastModified() else null }
             // Its folder is missing too: a card not mounted. The entry waits for it without spending attempts (final
@@ -55,7 +55,10 @@ class RatingWriter(
                 else -> {
                     // The rating as it is now, not as it was when the pass started.
                     val want = ratings()[e.path]
-                    if (withContext(Dispatchers.IO) { write(f, want) } is WriteResult.Ok) {
+                    val result = withContext(Dispatchers.IO) { write(f, want) }
+                    // The reason reaches the log (class or code only, never a name): "frames", "format", "verify"… (#9).
+                    if (result is WriteResult.Failed) AppLog.w("rating", "nescris", mapOf("why" to result.why.substringBefore(':')))
+                    if (result is WriteResult.Ok) {
                         val now = withContext(Dispatchers.IO) { if (f.isFile) f.length() to f.lastModified() else null }
                         written(e.path, want, now); ok++; wrote += f
                     } else if (e.attempts + 1 >= MAX_ATTEMPTS) { done(e.path); dropped++ } else retry(e.path, null)

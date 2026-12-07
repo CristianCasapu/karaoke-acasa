@@ -75,4 +75,13 @@ class RootsTest {
         assertEquals(Roots.HOME, Roots.up(Roots.FAVORITES, listOf(File("/s/Music"), File("/s/Download"))))
         assertEquals(File("/s/Music"), Roots.up(Roots.FAVORITES, listOf(File("/s/Music"))))
     }
+
+    /** Final review (#14): a path inside a chosen folder is allowed; with no folder chosen yet, everything is. */
+    @Test
+    fun rootsAllowOnlyPathsInside() {
+        val roots = listOf(java.io.File("/s/Muzică"))
+        org.junit.Assert.assertTrue(Roots.allows(roots, "/s/Muzică/Pop/a.mp3"))
+        org.junit.Assert.assertFalse(Roots.allows(roots, "/s/Muzică veche/a.mp3"))
+        org.junit.Assert.assertTrue(Roots.allows(emptyList(), "/oriunde/a.mp3"))
+    }
 }

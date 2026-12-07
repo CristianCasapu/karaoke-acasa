@@ -8,6 +8,7 @@ import ro.cristiancasapu.karaoke.library.SongName
  * it is not part of equality.
  */
 data class TitleGuess(val artist: String?, val title: String) {
+    /** The raw file name, for the server's AI step; outside equality, and not kept by copy(): use [withRaw]. */
     var raw: String? = null
         private set
 

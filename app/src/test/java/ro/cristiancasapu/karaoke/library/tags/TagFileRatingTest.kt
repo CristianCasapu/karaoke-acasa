@@ -197,6 +197,46 @@ class TagFileRatingTest {
         assertArrayEquals(before, f.readBytes())
     }
 
+    private fun tag(version: Int, body: ByteArray, flags: Int = 0): ByteArray {
+        val n = body.size
+        return byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), version.toByte(), 0, flags.toByte(),
+            ((n shr 21) and 0x7F).toByte(), ((n shr 14) and 0x7F).toByte(), ((n shr 7) and 0x7F).toByte(), (n and 0x7F).toByte()) + body
+    }
+
+    /** Final review (#9): iTunes writes v2.4 frame sizes as plain numbers; the frames are still walked. */
+    @Test
+    fun aV24TagWithPlainFrameSizesIsWalked() {
+        val text = ByteArray(200) { 'a'.code.toByte() }
+        val frame = "TXXX".toByteArray(Charsets.ISO_8859_1) + byteArrayOf(0, 0, 0, 200.toByte(), 0, 0) + text
+        val f = File(tmp.root, "x.mp3").apply { writeBytes(tag(4, frame) + ByteArray(64)) }
+        assertEquals(listOf("TXXX"), TagFile.rawFrames(f)!!.map { it.id })
+    }
+
+    /** Final review (#9): the app's own frame carrying frame flags (v2.4 unsynchronised) is not patched by hand. */
+    @Test
+    fun anOwnFrameWithFlagsIsNotPatched() {
+        val (f, audio) = onlyOwnRating()
+        val b = f.readBytes()
+        var end = id3Size(b)
+        while (end > 10 && b[end - 1] == 0.toByte()) end--
+        val body = b.copyOfRange(10, end)
+        val popm = String(body, Charsets.ISO_8859_1).indexOf("POPM")
+        // v2.3 grouping flag: one group byte goes in front of the own POPM's body (its size grows by one).
+        val size = ((body[popm + 4].toInt() and 0xFF) shl 24) or ((body[popm + 5].toInt() and 0xFF) shl 16) or
+            ((body[popm + 6].toInt() and 0xFF) shl 8) or (body[popm + 7].toInt() and 0xFF)
+        val grouped = body.copyOfRange(0, popm + 4) +
+            byteArrayOf(((size + 1) shr 24).toByte(), ((size + 1) shr 16).toByte(), ((size + 1) shr 8).toByte(), (size + 1).toByte(), body[popm + 8], 0x20, 7) +
+            body.copyOfRange(popm + 10, body.size)
+        body.fill(0); val b2 = grouped
+        val extra = "ZZZZ".toByteArray(Charsets.ISO_8859_1) + byteArrayOf(0, 0, 0, 4, 0, 0x40, 1, 2, 3, 4)
+        f.writeBytes(tag(3, b2 + extra) + audio)
+        assertEquals("the library reads the grouped frame", 5, TagFile.readRating(f))
+        val before = f.readBytes()
+        val r = TagFile.writeRating(f, null)
+        assertTrue(r.toString(), r is WriteResult.Failed)
+        assertArrayEquals(before, f.readBytes())
+    }
+
     /** A file whose ID3v2 tag holds only the app's rating, and the audio bytes that follow the tag. */
     private fun onlyOwnRating(): Pair<File, ByteArray> {
         val f = fixture("sine.mp3")
@@ -291,6 +331,28 @@ class TagFileRatingTest {
         assertEquals("80", tag.getFirst("----:com.apple.iTunes:RATING"))
         assertTrue(TagFile.writeRating(f, null) is WriteResult.Ok)
         assertEquals("", (AudioFileIO.read(f).tag as org.jaudiotagger.tag.mp4.Mp4Tag).getFirst("----:com.apple.iTunes:RATING"))
+    }
+
+    /** Final review (#11): some taggers write the freeform name in lower case; it is read too. */
+    @Test
+    fun m4aLowerCaseRatingIsRead() {
+        val f = fixture("sine.m4a")
+        val af = AudioFileIO.read(f)
+        (af.tagOrCreateAndSetDefault as org.jaudiotagger.tag.mp4.Mp4Tag).setField(org.jaudiotagger.tag.mp4.field.Mp4TagReverseDnsField("----:com.apple.iTunes:rating", "com.apple.iTunes", "rating", "60"))
+        AudioFileIO.write(af)
+        assertEquals(3, TagFile.readRating(f))
+    }
+
+    /** Final review (#11): a RATING another player keeps on the 1–5 scale stays on that scale. */
+    @Test
+    fun m4aRatingKeepsTheOtherPlayersScale() {
+        val f = fixture("sine.m4a")
+        val af = AudioFileIO.read(f)
+        (af.tagOrCreateAndSetDefault as org.jaudiotagger.tag.mp4.Mp4Tag).setField(org.jaudiotagger.tag.mp4.field.Mp4TagReverseDnsField("----:com.apple.iTunes:RATING", "com.apple.iTunes", "RATING", "3"))
+        AudioFileIO.write(af)
+        assertTrue(TagFile.writeRating(f, 5) is WriteResult.Ok)
+        assertEquals("5", (AudioFileIO.read(f).tag as org.jaudiotagger.tag.mp4.Mp4Tag).getFirst("----:com.apple.iTunes:RATING"))
+        assertEquals(5, TagFile.readRating(f))
     }
 
     /** Clearing the app's stars leaves a RATING another player changed since. */

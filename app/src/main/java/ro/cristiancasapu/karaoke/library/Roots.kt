@@ -16,7 +16,10 @@ object Roots {
     fun withFavorites(dir: File, roots: List<File>, listed: List<Entry>, favorites: Int): List<Entry> =
         if (dir in roots) favoritesRow(favorites) + listed else listed
 
-    private fun inside(f: File, dir: File) = f.path.startsWith(dir.path + "/")
+    fun inside(f: File, dir: File) = f.path.startsWith(dir.path + "/")
+
+    /** [path] lies in one of [roots]; with no roots chosen yet (a new install) everything counts. */
+    fun allows(roots: List<File>, path: String): Boolean = roots.isEmpty() || roots.any { inside(File(path), it) }
 
     /** Keeps the order, drops duplicates and folders already inside another one. */
     fun normalize(paths: List<String>): List<File> {

@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -110,5 +112,29 @@ class RatingUiTest {
         assertEquals("Artistul Unu - Melodia Unu", ro.cristiancasapu.karaoke.player.NowPlaying(path = "/m/Artistul Unu - Melodia Unu.mp3").label)
         rule.setContent { KaraokeTheme { androidx.compose.material3.Text(starsTitle("  ")) } }
         rule.onNodeWithText("Câte stele are piesa?").assertExists()
+    }
+
+    /** Final review (#16): on the narrowest Android phone (320 dp) at a density with fractional pixels, one row. */
+    @Test @Config(qualifiers = "ro-w320dp-h640dp-port-420dpi")
+    fun fiveStarsOnOneRowAtAnOddWidth() {
+        rule.setContent { KaraokeTheme { StarsDialog("Câte stele are „Melodia Unu”?", null, onSave = {}, onDismiss = {}) } }
+        val tops = (1..5).map { n ->
+            rule.onNodeWithContentDescription(if (n == 1) "o stea din 5" else "$n stele din 5").fetchSemanticsNode().boundsInRoot.top
+        }
+        assertEquals("one row: $tops", 1, tops.distinct().size)
+    }
+
+    /** Final review (#16): with a large font on a phone held sideways, „Salvează” can still be reached. */
+    @Test @Config(qualifiers = "ro-w640dp-h320dp-land", fontScale = 2.0f)
+    fun saveStaysReachableWithALargeFont() {
+        rule.setContent { KaraokeTheme { StarsDialog("Câte stele are „Melodia Unu”?", 5, onSave = {}, onDismiss = {}) } }
+        rule.onNodeWithText("Salvează").performScrollTo().assertIsDisplayed()
+    }
+
+    /** Final review (#16): TalkBack reads the dialog's question as its heading. */
+    @Test @Config(qualifiers = "ro")
+    fun theQuestionIsAHeading() {
+        rule.setContent { KaraokeTheme { StarsDialog("Câte stele are „Melodia Unu”?", null, onSave = {}, onDismiss = {}) } }
+        rule.onNodeWithText("Câte stele are „Melodia Unu”?").assert(androidx.compose.ui.test.isHeading())
     }
 }

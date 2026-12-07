@@ -1,6 +1,7 @@
 package ro.cristiancasapu.karaoke.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -40,6 +41,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -115,10 +117,13 @@ fun StarsDialog(title: String, initial: Int?, onSave: (Int?) -> Unit, onDismiss:
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.padding(horizontal = 8.dp).widthIn(max = 560.dp),
         ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+            // Scrolls with a large font on a phone held sideways, so „Salvează” is always reachable (final review #16).
+            // 8 dp at the sides: on a 320 dp phone five 56 dp stars then fit with a few pixels to spare at any density.
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 8.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).semantics { heading() })
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val size = (maxWidth / 5).coerceIn(TOUCH, 64.dp)
+                    // Whole pixels per star: a size rounded up could push the fifth star to a second row.
+                    val size = with(androidx.compose.ui.platform.LocalDensity.current) { (constraints.maxWidth / 5).toDp() }.coerceIn(TOUCH, 64.dp)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         for (n in 1..5) {
                             val label = starsLabel(n)

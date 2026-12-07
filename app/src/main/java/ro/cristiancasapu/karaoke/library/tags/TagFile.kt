@@ -109,7 +109,7 @@ object TagFile {
     private fun ownFrames(t: AbstractID3v2Tag): Int = popms(t).count { popmBody(it)?.emailToUser == POPM_EMAIL }
 
     /** A frame of the file's ID3v2 tag as written: its id and where its body starts in the file. */
-    internal data class RawFrame(val id: String, val bodyAt: Int, val size: Int)
+    internal data class RawFrame(val id: String, val bodyAt: Int, val size: Int, val flags: Int = 0, val extended: Boolean = false)
 
     /**
      * The frames really written in the file's ID3v2 tag (v2.3/v2.4), walked from the bytes; null for an
@@ -126,16 +126,22 @@ object TagFile {
             fun plain(b: ByteArray, o: Int) = ((b[o].toInt() and 0xFF) shl 24) or ((b[o + 1].toInt() and 0xFF) shl 16) or
                 ((b[o + 2].toInt() and 0xFF) shl 8) or (b[o + 3].toInt() and 0xFF)
             val body = ByteArray(syncsafe(h, 6)).let { b -> b.copyOf(ro.cristiancasapu.karaoke.library.FileOps.readFull(input, b)) }
-            var i = 0
-            if (flags and 0x40 != 0) i = if (v == 4) syncsafe(body, 0) else plain(body, 0) + 4
-            val out = ArrayList<RawFrame>()
-            while (i + 10 <= body.size && body[i] != 0.toByte()) {
-                val size = if (v == 4) syncsafe(body, i + 4) else plain(body, i + 4)
-                if (size < 0 || i + 10 + size > body.size) return null
-                out += RawFrame(String(body, i, 4, Charsets.ISO_8859_1), 10 + i + 10, size)
-                i += 10 + size
+            val extended = flags and 0x40 != 0
+            val start = if (!extended) 0 else if (v == 4) syncsafe(body, 0) else plain(body, 0) + 4
+            fun walk(synchsafe: Boolean): List<RawFrame>? {
+                var i = start
+                val out = ArrayList<RawFrame>()
+                while (i + 10 <= body.size && body[i] != 0.toByte()) {
+                    val size = if (synchsafe) syncsafe(body, i + 4) else plain(body, i + 4)
+                    if (size < 0 || i + 10 + size > body.size) return null
+                    val ff = ((body[i + 8].toInt() and 0xFF) shl 8) or (body[i + 9].toInt() and 0xFF)
+                    out += RawFrame(String(body, i, 4, Charsets.ISO_8859_1), 10 + i + 10, size, ff, extended)
+                    i += 10 + size
+                }
+                return out
             }
-            out
+            // v2.4 sizes are synchsafe, but iTunes wrote plain ones: those are tried when the first walk fails (#9).
+            if (v == 4) walk(true) ?: walk(false) else walk(false)
         }
     }.getOrNull()
 
@@ -146,11 +152,14 @@ object TagFile {
     private fun patchOwnPopm(from: File, to: File, stars: Int?): Boolean {
         val mark = (POPM_EMAIL + "\u0000").toByteArray(Charsets.ISO_8859_1)
         val frames = rawFrames(from) ?: return false
+        // By hand only in a plain tag: no extended header (its CRC would go stale), no flags on the own frame (#9).
+        if (frames.any { it.extended }) return false
         from.copyTo(to, overwrite = true)
         java.io.RandomAccessFile(to, "rw").use { raf ->
             val own = frames.firstOrNull { fr ->
                 fr.id == "POPM" && fr.size > mark.size && ByteArray(mark.size).also { raf.seek(fr.bodyAt.toLong()); raf.readFully(it) }.contentEquals(mark)
             } ?: return false
+            if (own.flags != 0) return false
             raf.seek(own.bodyAt.toLong() + mark.size)
             raf.write(if (stars == null) 0 else RatingScale.toPopm(stars))
         }
@@ -180,7 +189,8 @@ object TagFile {
      * "----:com.apple.iTunes:RATING" atom, 0–100 or 1–5. Read only; the app keeps writing its own score atom.
      */
     private fun freeformStars(t: Mp4Tag): Int? {
-        val v = runCatching { t.getFirst(FREEFORM_RATING) }.getOrNull()?.trim()?.toDoubleOrNull() ?: return null
+        fun of(key: String) = runCatching { t.getFirst(key) }.getOrNull()?.trim()?.toDoubleOrNull()
+        val v = of(FREEFORM_RATING) ?: of("----:com.apple.iTunes:rating") ?: return null
         val stars = when {
             v <= 0 || v > 100 -> return null
             v <= 5 -> kotlin.math.round(v).toInt()
@@ -216,8 +226,11 @@ object TagFile {
                         if (mine != null && freeformStars(tag) == mine) tag.deleteField(FREEFORM_RATING)
                     } else {
                         tag.setField(Mp4FieldKey.SCORE, RatingScale.toMp4(stars).toString())
+                        // The scale another player already uses (1–5) is kept; otherwise 0–100 (final review #11).
+                        val fiveScale = runCatching { tag.getFirst(FREEFORM_RATING) }.getOrNull()?.trim()?.toDoubleOrNull()?.let { it in 1.0..5.0 } == true
+                        val value = if (fiveScale) stars.toString() else RatingScale.toMp4(stars).toString()
                         tag.deleteField(FREEFORM_RATING)
-                        tag.setField(org.jaudiotagger.tag.mp4.field.Mp4TagReverseDnsField(FREEFORM_RATING, "com.apple.iTunes", "RATING", RatingScale.toMp4(stars).toString()))
+                        tag.setField(org.jaudiotagger.tag.mp4.field.Mp4TagReverseDnsField(FREEFORM_RATING, "com.apple.iTunes", "RATING", value))
                     }
                     Unit
                 }

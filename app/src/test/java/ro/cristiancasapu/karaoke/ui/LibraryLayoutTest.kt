@@ -323,10 +323,10 @@ class LibraryLayoutTest {
         assertTrue(rule.onAllNodesWithText("3 piese").fetchSemanticsNodes().isNotEmpty())
     }
 
-    private fun reopened(start: File?, emptied: File? = null) = rule.setContent {
+    private fun reopened(start: File?, emptied: File? = null, roots: List<File> = listOf(music), ratings: Map<String, Int> = emptyMap()) = rule.setContent {
         KaraokeTheme(dark = false) {
             LibraryScreen(
-                root = music, roots = listOf(music), sort = Sort.AZ,
+                root = roots.first(), roots = roots, sort = Sort.AZ, ratings = ratings,
                 entriesOf = { d, _, _ -> if (d == music) listOf(Entry.Folder(pop, 12, 0, 0)) else if (d == emptied) emptyList() else songs },
                 nowPlaying = NowPlaying(),
                 onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
@@ -367,5 +367,28 @@ class LibraryLayoutTest {
     fun anEmptyFavoritesIsNotReopened() {
         reopened(ro.cristiancasapu.karaoke.library.Roots.FAVORITES, emptied = ro.cristiancasapu.karaoke.library.Roots.FAVORITES)
         rule.onNodeWithText("Pop românesc").assertIsDisplayed()
+    }
+
+    /**
+     * Final review (#15): a folder still on disk is reopened even when the list is empty for now (the library still
+     * loading, or only songs of the other kind under the filter).
+     */
+    @Test
+    fun aFolderStillOnDiskIsReopenedEvenIfTheListIsEmptyForNow() {
+        val disk = java.nio.file.Files.createTempDirectory("muzica").toFile()
+        val sub = File(disk, "Petrecere").apply { mkdirs() }
+        try {
+            reopened(sub, emptied = sub, roots = listOf(disk))
+            rule.onNodeWithContentDescription("Înapoi").assertIsDisplayed()
+        } finally {
+            disk.deleteRecursively()
+        }
+    }
+
+    /** Final review (#15): „Muzică favorită” with favourites in the ratings is reopened before its list is ready. */
+    @Test
+    fun favoritesWithRatingsAreReopened() {
+        reopened(ro.cristiancasapu.karaoke.library.Roots.FAVORITES, emptied = ro.cristiancasapu.karaoke.library.Roots.FAVORITES, ratings = mapOf("/s/Music/Pop românesc/a.mp3" to 5))
+        rule.onNodeWithContentDescription("Înapoi").assertIsDisplayed()
     }
 }
