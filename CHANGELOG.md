@@ -4,6 +4,8 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+
+## [0.7.0] - 2026-12-07
 ### Schimbat
 - Design aerisit, cu conținutul pe primul loc. Biblioteca are un singur rând sus: titlul, căutarea, „Arată și ordonează” și meniul ⋮. Lista are tot restul ecranului. „Creează negativ”, „Organizare librărie”, „Dosar nou”, Setările și „Despre” sunt în ⋮.
 - Setări → „Aspect”: mărimea butoanelor (Mici, Medii, Mari, Foarte mari), spațiul versurilor în player (50–80%) și mărimea textului. Previzualizarea textului nu se mai suprapune la mărimile mari.
