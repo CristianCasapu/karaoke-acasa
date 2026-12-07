@@ -107,6 +107,12 @@ class NegativeClient(
         onStage(NegStage.Saving)
         val file = download(job, dest)
         saveLyrics(job, file)
+        // The song with the voice, for the player's switch (#42); without it the negative is still done.
+        try {
+            downloadOriginal(job, file)
+        } catch (e: IOException) {
+        } catch (e: Stop) {
+        }
         return NegStage.Done(file)
     }
 
@@ -147,6 +153,19 @@ class NegativeClient(
             tmp.delete()
         }
         target
+    }
+
+    private fun downloadOriginal(job: Job, negative: File) = client.newCall(get("/api/v1/jobs/${job.id}/audio")).execute().use { r ->
+        check(r)
+        val target = Originals.prepare(negative)
+        val tmp = File(target.parentFile, ".${target.name}.part")
+        try {
+            r.body!!.byteStream().use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
+            target.delete()
+            if (!tmp.renameTo(target)) throw IOException("nu pot salva originalul")
+        } finally {
+            tmp.delete()
+        }
     }
 
     private fun fileName(cd: String?): String? {

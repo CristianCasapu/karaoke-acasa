@@ -580,7 +580,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val paths = moved.entries.associate { it.key.path to it.value.path }
             settings.remapEdited(paths)
             settings.remapKinds(paths)
-        settings.remapTranspose(paths)
             settings.remapTranspose(paths)
             settings.remapRatings(paths)
             rescan(*(moved.keys + moved.values).toTypedArray())
@@ -612,7 +611,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun remapMarks(moves: Map<File, File>) = viewModelScope.launch {
         val paths = moves.entries.associate { it.key.path to it.value.path }
-        withContext(Dispatchers.IO) { metaStore.remap(paths) }
+        withContext(Dispatchers.IO) {
+            metaStore.remap(paths)
+            // #42: a negative's hidden original goes where the negative went.
+            ro.cristiancasapu.karaoke.negative.Originals.follow(moves)
+        }
         _meta.value = _meta.value.entries.associate { (k, v) -> (paths[k] ?: k) to v }
         settings.remapEdited(paths)
         settings.remapKinds(paths)

@@ -205,7 +205,9 @@ object Cleanup {
             journal, store, meta,
             onMoved = { m ->
                 val paths = m.entries.associate { it.key.path to it.value.path }
-                runBlocking { settings.remapKinds(paths); settings.remapEdited(paths); settings.remapRatings(paths) }
+                runBlocking { settings.remapKinds(paths); settings.remapEdited(paths); settings.remapRatings(paths); settings.remapTranspose(paths) }
+                // #42: a renamed negative keeps its hidden original.
+                ro.cristiancasapu.karaoke.negative.Originals.follow(m)
                 emitMoved(m)
             },
             scan = { paths -> MediaScannerConnection.scanFile(ctx, paths.toTypedArray(), null, null) },

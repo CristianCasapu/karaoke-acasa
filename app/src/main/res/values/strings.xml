@@ -419,4 +419,7 @@
     <string name="transpose_general_lower">Tonul general mai jos</string>
     <string name="transpose_general_higher">Tonul general mai sus</string>
     <string name="transpose_general_hint">Se aplică tuturor pieselor; o piesă reglată din player își păstrează tonul ei.</string>
+    <!-- #42: negativ / original în player -->
+    <string name="voice_negative">Negativ</string>
+    <string name="voice_original">Original</string>
 </resources>

@@ -51,6 +51,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -286,6 +287,12 @@ private fun Controls(
                 StarsLine(rating.stars)
                 RatingButtons(rating.stars, Modifier.fillMaxWidth(), r)
             }
+        }
+        // #42: only a negative made in the app has its original next to it.
+        val hasOriginal = remember(now.path) { now.path?.let { ro.cristiancasapu.karaoke.negative.Originals.has(java.io.File(it)) } == true }
+        if (hasOriginal) {
+            val original by player.original.collectAsState()
+            VoiceSwitch(original, { player.switchOriginal(it) })
         }
         val dur = now.durationMs.coerceAtLeast(1)
         val seekLabel = stringResource(R.string.seek_position)

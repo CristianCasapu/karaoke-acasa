@@ -69,6 +69,7 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
     private fun refresh() {
         val c = controller ?: return
         val md = c.mediaMetadata
+        if (switched != null && c.currentMediaItem?.mediaId != switched?.mediaId) backToNegative(c)
         _state.value = NowPlaying(
             path = c.currentMediaItem?.mediaId,
             title = md.title?.toString().orEmpty(),
@@ -114,6 +115,36 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
         controller?.run { stop(); clearMediaItems() }
         _state.value = NowPlaying()
     }
+    private val _original = MutableStateFlow(false)
+    /** #42: the song that plays is its original (with the voice); each song starts on its negative. */
+    val original: StateFlow<Boolean> = _original
+    private var switched: MediaItem? = null
+
+    /** Negative ↔ original for the song that plays, from the same second; its id stays the negative's path. */
+    fun switchOriginal(on: Boolean) {
+        val c = controller ?: return
+        val item = c.currentMediaItem ?: return
+        val negative = java.io.File(item.mediaId)
+        val file = if (on) ro.cristiancasapu.karaoke.negative.Originals.of(negative).takeIf { it.isFile } ?: return else negative
+        val pos = c.currentPosition
+        val i = c.currentMediaItemIndex
+        if (on) switched = item.buildUpon().setUri(Uri.fromFile(negative)).build()
+        c.replaceMediaItem(i, item.buildUpon().setUri(Uri.fromFile(file)).build())
+        c.seekTo(i, pos)
+        if (!on) switched = null
+        _original.value = on
+    }
+
+    /** Another song started: the one left on its original goes back to its negative in the queue. */
+    private fun backToNegative(c: MediaController) {
+        val back = switched ?: return
+        switched = null
+        _original.value = false
+        for (i in 0 until c.mediaItemCount) {
+            if (i != c.currentMediaItemIndex && c.getMediaItemAt(i).mediaId == back.mediaId) { c.replaceMediaItem(i, back); break }
+        }
+    }
+
     /** Songs gone to the trash leave the queue, so playback never reaches a missing file (review I5). */
     fun forget(paths: Set<String>) {
         val c = controller ?: return

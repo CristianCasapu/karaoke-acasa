@@ -40,6 +40,7 @@ class NegativeClientTest {
             MockResponse().setBody("AUDIO")
                 .setHeader("Content-Disposition", "attachment; filename*=UTF-8''Lumenar%20-%20Zefirul%20%28negativ%29.m4a"),
         )
+        server.enqueue(MockResponse().setBody("ORIGINAL"))
         val stages = mutableListOf<NegStage>()
         val r = neg.create(link, tmp.root) { stages += it }
         r as NegStage.Done
@@ -93,5 +94,32 @@ class NegativeClientTest {
         assertEquals("https://music.youtube.com/watch?v=abc", Links.youtube("https://music.youtube.com/watch?v=abc"))
         assertEquals("https://www.youtube.com/shorts/abc", Links.youtube("x https://www.youtube.com/shorts/abc"))
         assertNull(Links.youtube("https://vimeo.com/1"))
+    }
+
+    /** #42 (owner, 2026-12-07): the song with the voice comes too, hidden next to its negative, for the player's switch. */
+    @Test
+    fun theOriginalIsSavedHiddenNextToTheNegative() = runTest {
+        server.enqueue(job("done"))
+        server.enqueue(job("done", ""","instrumental":{"status":"done","progress":100}"""))
+        server.enqueue(MockResponse().setBody("NEG").setHeader("Content-Disposition", "attachment; filename*=UTF-8''Lumenar%20-%20Zefirul%20%28negativ%29.mp3"))
+        server.enqueue(MockResponse().setBody("ORIGINAL"))
+        val r = neg.create(link, tmp.root) {} as NegStage.Done
+        val original = Originals.of(r.file)
+        assertEquals(File(File(tmp.root, ".originale"), "Lumenar - Zefirul (negativ).mp4"), original)
+        assertEquals("ORIGINAL", original.readText())
+        assertTrue(File(original.parentFile, ".nomedia").isFile)
+        repeat(3) { server.takeRequest() }
+        assertEquals("/api/v1/jobs/j1/audio", server.takeRequest().path)
+    }
+
+    @Test
+    fun aFailedOriginalStillKeepsTheNegative() = runTest {
+        server.enqueue(job("done"))
+        server.enqueue(job("done", ""","instrumental":{"status":"done","progress":100}"""))
+        server.enqueue(MockResponse().setBody("NEG").setHeader("Content-Disposition", "attachment; filename*=UTF-8''Lumenar%20-%20Zefirul%20%28negativ%29.mp3"))
+        server.enqueue(MockResponse().setResponseCode(500))
+        val r = neg.create(link, tmp.root) {} as NegStage.Done
+        assertEquals("NEG", r.file.readText())
+        assertTrue(!Originals.of(r.file).exists())
     }
 }
