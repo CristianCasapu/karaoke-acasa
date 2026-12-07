@@ -81,6 +81,29 @@ class RatingWriterTest {
         assertEquals(listOf<Int?>(null), got)
         assertTrue(q.q.isEmpty())
     }
+    /**
+     * Emulator test 2026-12-07: a written file left Android's media index (the copy is renamed over it), and after a
+     * restart the song was gone from the library. Every written file is handed over to be indexed again.
+     */
+    @Test
+    fun writtenFilesAreHandedForIndexing() = runBlocking {
+        val a = song("Melodia Unu.mp3"); val b = song("Melodia Doi.mp3"); val c = song("Melodia Trei.mp3")
+        val q = Queue(listOf(entry(a), entry(b), entry(c).copy(size = 999)), mapOf(a.path to 5, b.path to 4, c.path to 4))
+        val indexed = mutableListOf<File>()
+        val w = q.writer(ok)
+        RatingWriter(w.pending, w.ratings, w.done, w.retry, w.write, index = { indexed += it })
+            .flush(b.path)
+        assertEquals(listOf(a), indexed)
+    }
+
+    /** Songs with a stored rating that exist on disk but are missing from the scan go back to the index. */
+    @Test
+    fun lostRatedFilesAreFound() {
+        val a = song("Melodia Unu.mp3"); val b = song("Melodia Doi.mp3")
+        val gone = File(tmp.root, "Melodia Trei.mp3").path
+        val lost = RatingIndex.lost(listOf(a.path, b.path, gone), shown = setOf(b.path))
+        assertEquals(listOf(a), lost)
+    }
 }
 
 class RatingTriggersTest {
@@ -99,4 +122,5 @@ class RatingTriggersTest {
         assertEquals(listOf("/m/a.mp3", "/m/b.mp3", null), got.toList())
         job.cancel()
     }
+
 }

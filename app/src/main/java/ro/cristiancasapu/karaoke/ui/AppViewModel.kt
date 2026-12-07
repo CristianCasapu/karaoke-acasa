@@ -63,6 +63,7 @@ import ro.cristiancasapu.karaoke.library.MusicRoot
 import ro.cristiancasapu.karaoke.library.MusicScanner
 import ro.cristiancasapu.karaoke.library.FileName
 import ro.cristiancasapu.karaoke.player.ExternalAudio
+import ro.cristiancasapu.karaoke.library.AudioFiles
 import ro.cristiancasapu.karaoke.library.MusicIndex
 import ro.cristiancasapu.karaoke.library.Roots
 import ro.cristiancasapu.karaoke.library.Sort
@@ -179,6 +180,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ratings = { settings.current().ratings },
         done = { settings.pendingDone(it) },
         retry = { p, stamp -> settings.pendingRetry(p, stamp) },
+        // The copy renamed over a song takes it out of Android's index: ask for it again, or it leaves the library.
+        index = { files -> withTimeoutOrNull(15_000) { MusicIndex.index(getApplication(), files) } },
     )
 
     /** Writes the queued ratings, except the [loaded] song's; one pass at a time, and never a crash. */
@@ -255,7 +258,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val tracks = withContext(Dispatchers.IO) {
                 val scanner = MusicScanner(getApplication())
                 val migrated = migrateLegacyNegatives(scanner)
-                (scanner.scan() + migrated).distinctBy { it.file.path }.filter { it.file.isFile }
+                val first = (scanner.scan() + migrated).distinctBy { it.file.path }.filter { it.file.isFile }
+                // Emulator test 2026-12-07: rated songs whose index entry was lost come back before they are shown.
+                val lost = ro.cristiancasapu.karaoke.library.tags.RatingIndex
+                    .lost(settings.current().ratings.keys, first.mapTo(HashSet()) { it.file.path })
+                    .filter { AudioFiles.allowed(it) }
+                if (lost.isEmpty()) first else {
+                    withTimeoutOrNull(15_000) { MusicIndex.index(getApplication(), lost) }
+                    AppLog.i("library", "note reindexate", mapOf("files" to lost.size))
+                    (scanner.scan() + migrated).distinctBy { it.file.path }.filter { it.file.isFile }
+                }
             }
             val known = _meta.value
             val withMeta = tracks.map { t -> t.with(known[t.file.path]) }

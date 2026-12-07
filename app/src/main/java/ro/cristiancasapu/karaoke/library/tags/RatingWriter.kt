@@ -24,9 +24,12 @@ class RatingWriter(
     val done: suspend (String) -> Unit,
     val retry: suspend (String, Pair<Long, Long>?) -> Unit,
     val write: (File, Int?) -> WriteResult = TagFile::writeRating,
+    /** Gets the files written in a pass: the rename over them takes them out of Android's media index. */
+    val index: suspend (List<File>) -> Unit = {},
 ) {
     suspend fun flush(loadedPath: String?): FlushResult {
         var written = 0; var dropped = 0; var postponed = 0
+        val wrote = mutableListOf<File>()
         val stars = ratings()
         for (e in pending()) {
             if (e.path == loadedPath) continue
@@ -35,16 +38,23 @@ class RatingWriter(
             when {
                 stamp == null -> { done(e.path); dropped++ }
                 stamp != e.size to e.modified -> { retry(e.path, stamp); postponed++ }
-                withContext(Dispatchers.IO) { write(f, stars[e.path]) } is WriteResult.Ok -> { done(e.path); written++ }
+                withContext(Dispatchers.IO) { write(f, stars[e.path]) } is WriteResult.Ok -> { done(e.path); written++; wrote += f }
                 e.attempts + 1 >= MAX_ATTEMPTS -> { done(e.path); dropped++ }
                 else -> retry(e.path, null)
             }
         }
         if (dropped > 0) AppLog.w("rating", "renunțat", mapOf("count" to dropped))
+        if (wrote.isNotEmpty()) index(wrote)
         return FlushResult(written, dropped, postponed)
     }
 
     companion object { const val MAX_ATTEMPTS = 3 }
+}
+
+/** Rated songs that are on disk but not in the scan (their index entry was lost): to be indexed again. */
+object RatingIndex {
+    fun lost(rated: Collection<String>, shown: Set<String>): List<File> =
+        rated.filter { it !in shown }.map(::File).filter { it.isFile }
 }
 
 object RatingTriggers {
