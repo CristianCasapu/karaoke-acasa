@@ -56,3 +56,21 @@ object Favorites {
         .sortedWith(compareByDescending<Pair<Track, Int>> { it.second }.thenBy { it.first.label.lowercase() })
         .map { it.first }
 }
+
+/** The files whose rating still has to be written: "path\tsize\tmodified\tattempts" (the stamp taken when rated). */
+object PendingWrites {
+    data class Entry(val path: String, val size: Long, val modified: Long, val attempts: Int)
+
+    fun encode(entries: Collection<Entry>): Set<String> = entries.map { "${it.path}\t${it.size}\t${it.modified}\t${it.attempts}" }.toSet()
+
+    fun decode(s: Set<String>): List<Entry> = s.mapNotNull { line ->
+        val parts = line.split('\t')
+        if (parts.size < 4) return@mapNotNull null
+        val n = parts.size
+        val size = parts[n - 3].toLongOrNull() ?: return@mapNotNull null
+        val modified = parts[n - 2].toLongOrNull() ?: return@mapNotNull null
+        val attempts = parts[n - 1].toIntOrNull() ?: return@mapNotNull null
+        val path = parts.subList(0, n - 3).joinToString("\t").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        Entry(path, size, modified, attempts)
+    }.associateBy { it.path }.values.toList()
+}

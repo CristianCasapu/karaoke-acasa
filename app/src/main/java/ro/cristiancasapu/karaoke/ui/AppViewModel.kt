@@ -444,6 +444,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val paths = moved.entries.associate { it.key.path to it.value.path }
             settings.remapEdited(paths)
             settings.remapKinds(paths)
+            settings.remapRatings(paths)
             rescan(*(moved.keys + moved.values).toTypedArray())
         }
         return tracks
@@ -477,6 +478,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _meta.value = _meta.value.entries.associate { (k, v) -> (paths[k] ?: k) to v }
         settings.remapEdited(paths)
         settings.remapKinds(paths)
+        settings.remapRatings(paths)
     }
 
     fun move(tracks: List<Track>, dest: File): String? {

@@ -1,0 +1,46 @@
+package ro.cristiancasapu.karaoke.settings
+
+import ro.cristiancasapu.karaoke.library.PendingWrites
+import ro.cristiancasapu.karaoke.library.RatingMarks
+import ro.cristiancasapu.karaoke.library.Stars
+
+/** How [Settings] changes the stored ratings and the write queue; pure, so it is tested without a DataStore. */
+object RatingEdits {
+    data class State(val ratings: Set<String>, val pending: Set<String>)
+
+    /** [stars] null removes the rating; either way the file is queued, so the tag follows. */
+    fun set(s: State, paths: List<String>, stars: Int?, stamp: (String) -> Pair<Long, Long>): State {
+        val r = RatingMarks.decode(s.ratings).toMutableMap()
+        val q = PendingWrites.decode(s.pending).associateBy { it.path }.toMutableMap()
+        for (p in paths) {
+            if (stars != null && Stars.valid(stars)) r[p] = stars else r.remove(p)
+            val (size, modified) = stamp(p)
+            q[p] = PendingWrites.Entry(p, size, modified, 0)
+        }
+        return State(RatingMarks.encode(r), PendingWrites.encode(q.values))
+    }
+
+    fun remap(s: State, moves: Map<String, String>): State = State(
+        RatingMarks.remap(s.ratings, moves),
+        PendingWrites.encode(PendingWrites.decode(s.pending).map { e -> moves[e.path]?.let { e.copy(path = it) } ?: e }),
+    )
+
+    fun done(s: State, path: String): State = s.copy(pending = PendingWrites.encode(PendingWrites.decode(s.pending).filter { it.path != path }))
+
+    /** [stamp] null: one more failed attempt; a stamp: the file changed, so only the stamp is renewed. */
+    fun retry(s: State, path: String, stamp: Pair<Long, Long>?): State = s.copy(
+        pending = PendingWrites.encode(PendingWrites.decode(s.pending).map { e ->
+            when {
+                e.path != path -> e
+                stamp == null -> e.copy(attempts = e.attempts + 1)
+                else -> e.copy(size = stamp.first, modified = stamp.second)
+            }
+        }),
+    )
+
+    /** Ratings read from the files: only for songs without one in the app; nothing to write back. */
+    fun adopt(s: State, found: Map<String, Int>): State {
+        val r = RatingMarks.decode(s.ratings)
+        return s.copy(ratings = RatingMarks.encode(found.filterValues { Stars.valid(it) } + r))
+    }
+}

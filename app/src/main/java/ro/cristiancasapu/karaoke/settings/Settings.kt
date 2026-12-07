@@ -48,6 +48,10 @@ data class Prefs(
     val lastUpdateCheck: Long = 0,
     val uiSize: ro.cristiancasapu.karaoke.ui.theme.UiStep = ro.cristiancasapu.karaoke.ui.theme.UiStep.SMALL,
     val lyricsShare: Int = LYRICS_SHARE_DEFAULT,
+    /** Stars 1–5 per song (path -> stars), the source of truth for „Muzică favorită”. */
+    val ratings: Map<String, Int> = emptyMap(),
+    /** Files whose tag still has to get the rating (spec „Favorite și stele”). */
+    val ratingPending: List<ro.cristiancasapu.karaoke.library.PendingWrites.Entry> = emptyList(),
 ) {
     companion object {
         const val FONT_MIN = 18
@@ -84,6 +88,8 @@ class Settings(
         val lastCheck = longPreferencesKey("last_update_check")
         val uiSize = stringPreferencesKey("ui_size")
         val lyricsShare = intPreferencesKey("lyrics_share")
+        val ratings = stringSetPreferencesKey("rating_marks")
+        val ratingPending = stringSetPreferencesKey("rating_pending")
     }
 
     val prefs: Flow<Prefs> = context.store.data.map { p -> read(p) }
@@ -105,6 +111,8 @@ class Settings(
         lastUpdateCheck = p[K.lastCheck] ?: 0,
         uiSize = ro.cristiancasapu.karaoke.ui.theme.UiStep.parse(p[K.uiSize]),
         lyricsShare = lyricsShareClamp(p[K.lyricsShare] ?: Prefs.LYRICS_SHARE_DEFAULT),
+        ratings = ro.cristiancasapu.karaoke.library.RatingMarks.decode(p[K.ratings].orEmpty()),
+        ratingPending = ro.cristiancasapu.karaoke.library.PendingWrites.decode(p[K.ratingPending].orEmpty()),
     )
 
     suspend fun current(): Prefs = prefs.first()
@@ -146,6 +154,17 @@ class Settings(
     suspend fun setLastUpdateCheck(v: Long) = context.store.edit { it[K.lastCheck] = v }
     suspend fun setUiSize(v: ro.cristiancasapu.karaoke.ui.theme.UiStep) = context.store.edit { it[K.uiSize] = v.name }
     suspend fun setLyricsShare(v: Int) = context.store.edit { it[K.lyricsShare] = lyricsShareClamp(v) }
+
+    private suspend fun ratingEdit(change: (RatingEdits.State) -> RatingEdits.State) = context.store.edit {
+        val next = change(RatingEdits.State(it[K.ratings].orEmpty(), it[K.ratingPending].orEmpty()))
+        it[K.ratings] = next.ratings
+        it[K.ratingPending] = next.pending
+    }
+    suspend fun setRating(paths: List<String>, stars: Int?, stamp: (String) -> Pair<Long, Long>) = ratingEdit { RatingEdits.set(it, paths, stars, stamp) }
+    suspend fun remapRatings(moves: Map<String, String>) = ratingEdit { RatingEdits.remap(it, moves) }
+    suspend fun pendingDone(path: String) = ratingEdit { RatingEdits.done(it, path) }
+    suspend fun pendingRetry(path: String, stamp: Pair<Long, Long>?) = ratingEdit { RatingEdits.retry(it, path, stamp) }
+    suspend fun adoptRatings(found: Map<String, Int>) = ratingEdit { RatingEdits.adopt(it, found) }
 }
 
 /** The API token is stored encrypted with an AES-GCM key that never leaves the Android Keystore. */

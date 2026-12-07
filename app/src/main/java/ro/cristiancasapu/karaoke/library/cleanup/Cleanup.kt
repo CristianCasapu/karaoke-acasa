@@ -205,7 +205,7 @@ object Cleanup {
             journal, store, meta,
             onMoved = { m ->
                 val paths = m.entries.associate { it.key.path to it.value.path }
-                runBlocking { settings.remapKinds(paths); settings.remapEdited(paths) }
+                runBlocking { settings.remapKinds(paths); settings.remapEdited(paths); settings.remapRatings(paths) }
                 emitMoved(m)
             },
             scan = { paths -> MediaScannerConnection.scanFile(ctx, paths.toTypedArray(), null, null) },
