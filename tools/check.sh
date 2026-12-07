@@ -26,7 +26,7 @@ SRC=(--exclude-dir=superpowers --exclude-dir=.superpowers --include='*.kt' --inc
 
 step diacritice-sedila nu_gasi -rnP '[\x{015E}\x{015F}\x{0162}\x{0163}]' "${SRC[@]}" .
 step secrete nu_gasi -rnE '(KEYSTORE_PASSWORD|KEY_PASSWORD|API_TOKEN)\s*=\s*"[^"$]{6,}' "${SRC[@]}" .
-step gradle bash tools/dev.sh ./gradlew --no-daemon --console=plain lintDebug testDebugUnitTest assembleDebug
+step gradle bash tools/dev.sh ./gradlew --console=plain lintDebug testDebugUnitTest assembleDebug
 
 printf '\n=== REZUMAT: %s pași, %s eșecuri ===\n' "$RAN" "${#FAILED[@]}"
 if [ ${#FAILED[@]} -gt 0 ]; then echo "EȘEC: ${FAILED[*]}"; exit 1; fi
