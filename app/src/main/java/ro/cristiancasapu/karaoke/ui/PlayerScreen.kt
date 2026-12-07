@@ -60,6 +60,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -246,12 +248,13 @@ private fun Controls(
             }
         }
         val dur = now.durationMs.coerceAtLeast(1)
+        val seekLabel = stringResource(R.string.seek_position)
         val seek = @Composable { m: Modifier ->
             Slider(
                 value = if (dragging) dragValue else (position.toFloat() / dur).coerceIn(0f, 1f),
                 onValueChange = { dragging = true; dragValue = it },
                 onValueChangeFinished = { val ms = (dragValue * dur).toLong(); player.seekTo(ms); onSeek(ms); dragging = false },
-                modifier = m,
+                modifier = m.semantics { contentDescription = seekLabel },
                 colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.25f)),
             )
         }

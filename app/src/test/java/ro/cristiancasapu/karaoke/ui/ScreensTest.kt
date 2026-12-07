@@ -392,4 +392,38 @@ class ScreensTest {
         assertEquals(1, undone)
     }
 
+    /** Visual test 2026-12-07: on a tablet the ten letters ă…Ț stay on one row (Ț used to wrap alone). */
+    @Test @Config(sdk = [35], qualifiers = "w1280dp-h800dp-land")
+    fun editorLettersFitOneRowOnTablet() {
+        rule.setContent { KaraokeTheme { EditorScreen(Lyrics(false, emptyList(), "un vers"), 32, {}, {}) } }
+        val tops = listOf("ă", "â", "î", "ș", "ț", "Ă", "Â", "Î", "Ș", "Ț").map {
+            rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top
+        }.toSet()
+        assertEquals("rows: $tops", 1, tops.size)
+    }
+
+    /** Visual test 2026-12-07: the server fields have a section title, like the other sections. */
+    @Test
+    fun settingsServerHasSectionTitle() {
+        rule.setContent {
+            KaraokeTheme {
+                SettingsScreen(
+                    ro.cristiancasapu.karaoke.settings.Prefs(), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" },
+                    onFont = {}, onAddRoot = {}, onRemoveRoot = {},
+                )
+            }
+        }
+        rule.onNodeWithText("Serverul de versuri").assertExists()
+    }
+
+    /** Visual test 2026-12-07: the whole "Actualizări automate" row toggles, at least 56 dp high. */
+    @Test
+    fun autoUpdateRowTogglesAndIsTall() {
+        var auto = true
+        rule.setContent { KaraokeTheme { AutoUpdateRow(auto) { auto = it } } }
+        rule.onNodeWithText("Actualizări automate").performClick()
+        assertEquals(false, auto)
+        rule.assertAllClickablesAtLeast()
+    }
+
 }

@@ -8,6 +8,10 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 - Căutarea: rezultatele se văd în timp ce scrii. Tastatura împingea biblioteca sub ea și ecranul rămânea alb.
 - „Rezultate: o piesă” (era „1 piese”).
 - „Creează negativ” fără server spune că negativul are nevoie de server (pomenea de versuri).
+- În bibliotecă, semnul „se cântă” apare doar cât piesa chiar cântă; după pauză sau la final rămâne doar titlul colorat.
+- Editorul de versuri: pe tabletă, literele ă â î ș ț Ă Â Î Ș Ț stau pe un singur rând.
+- Setări: serverul are titlul lui de secțiune, iar „Actualizări” arată ca celelalte secțiuni; tot rândul „Actualizări automate” se poate atinge.
+- Cititorul de ecran anunță bara de poziție din player și piesa care se cântă.
 
 ## [0.7.2] - 2026-12-07
 ### Reparat

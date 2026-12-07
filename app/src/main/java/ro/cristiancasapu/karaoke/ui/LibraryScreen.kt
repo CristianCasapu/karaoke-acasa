@@ -389,7 +389,7 @@ fun LibraryScreen(
                                         val t = e.track
                                         val isSel = t in selected
                                         SongRow(
-                                            t, isSel, playing = nowPlaying.path == t.file.path,
+                                            t, isSel, playing = nowPlaying.path == t.file.path, sounding = nowPlaying.path == t.file.path && nowPlaying.playing,
                                             negative = Kinds.of(t, marks) == Kind.NEGATIVE,
                                             showFolder = searching,
                                             onClick = {
@@ -487,7 +487,7 @@ private fun FolderRow(e: Entry.Folder, enabled: Boolean, onOpen: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SongRow(t: Track, selected: Boolean, playing: Boolean, negative: Boolean, showFolder: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boolean, negative: Boolean, showFolder: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val palette = LocalPalette.current
     val ui = LocalUiSize.current
     val hasLyrics = remember(t.file) {
@@ -504,7 +504,9 @@ private fun SongRow(t: Track, selected: Boolean, playing: Boolean, negative: Boo
     ) {
         CoverArt(
             t.file, Modifier.size(ui.button), 14.dp, ui.icon, maxPx = 168,
-            overlay = when { selected -> Icons.Filled.CheckCircle; playing -> Icons.Filled.GraphicEq; else -> null },
+            // Visual test 2026-12-07: the waveform means "sounding now"; a paused or ended song keeps only its coloured title.
+            overlay = when { selected -> Icons.Filled.CheckCircle; sounding -> Icons.Filled.GraphicEq; else -> null },
+            overlayLabel = if (!selected && sounding) stringResource(R.string.now_sounding) else null,
             accent = Color(palette.accent),
         )
         Spacer(Modifier.width(16.dp))

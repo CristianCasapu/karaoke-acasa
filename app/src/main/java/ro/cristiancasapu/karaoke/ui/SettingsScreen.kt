@@ -127,6 +127,7 @@ fun SettingsScreen(
             )
             Text(stringResource(R.string.text_preview), fontSize = prefs.fontSp.sp, lineHeight = (prefs.fontSp * 1.25f).sp)
             HorizontalDivider()
+            SectionTitle(stringResource(R.string.settings_server_title))
             OutlinedTextField(
                 url, { url = it },
                 label = { Text(stringResource(R.string.api_url)) },

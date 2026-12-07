@@ -9,6 +9,9 @@
     <string name="perm_notif_explain">Ca să vezi melodia și butoanele și cu ecranul blocat, permite notificările.</string>
     <string name="root_found">Am găsit muzica în %1$s (%2$d piese). Folosim acest dosar?</string>
     <string name="root_none">Nu am găsit muzică pe tabletă. Dacă ai copiat piese, apasă „Caută din nou” sau alege dosarul în care sunt.</string>
+    <string name="settings_server_title">Serverul de versuri</string>
+    <string name="now_sounding">Se cântă acum</string>
+    <string name="seek_position">Poziția în piesă</string>
     <string name="root_pick">Alege dosarul</string>
     <string name="root_use">Da, folosește-l</string>
     <string name="root_other">Alege alt dosar</string>

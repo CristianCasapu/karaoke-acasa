@@ -137,8 +137,9 @@ fun EditorScreen(
             info?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
           }
             // On a narrow phone the letters go on a second line instead of being squeezed under 56 dp.
+            // 3 dp gaps: 10 x 56 dp + 9 x 3 dp = 587 dp, inside the 592 dp tablet column (Ț used to wrap alone).
             androidx.compose.foundation.layout.FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 LETTERS.forEach { l ->

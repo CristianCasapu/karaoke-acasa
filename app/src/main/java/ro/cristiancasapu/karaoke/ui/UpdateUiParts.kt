@@ -28,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -106,11 +108,8 @@ fun UpdateSection(vm: AppViewModel, auto: Boolean) {
     if (installing == InstallEvents.State.Installing) Text(stringResource(R.string.update_installing), style = MaterialTheme.typography.titleMedium)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         HorizontalDivider()
-        Text(stringResource(R.string.updates), style = MaterialTheme.typography.titleLarge)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.auto_update), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Switch(auto, { vm.setAutoUpdate(it) })
-        }
+        SectionTitle(stringResource(R.string.updates))
+        AutoUpdateRow(auto) { vm.setAutoUpdate(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton({ vm.checkUpdates(manual = true) }, Modifier.heightIn(min = TOUCH), enabled = u !is UpdateUi.Checking && u !is UpdateUi.Downloading) {
                 Text(stringResource(R.string.check_updates))
@@ -174,4 +173,16 @@ fun ShareButton(vm: AppViewModel) {
 private fun InstallFailure() {
     val st by InstallEvents.state.collectAsState()
     if (st == InstallEvents.State.Failed) MessageDialog(stringResource(R.string.install_failed)) { InstallEvents.state.value = InstallEvents.State.Idle }
+}
+
+/** The "Actualizări automate" switch with its label. */
+@Composable
+fun AutoUpdateRow(auto: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = TOUCH).toggleable(value = auto, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.auto_update), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Switch(auto, null)
+    }
 }

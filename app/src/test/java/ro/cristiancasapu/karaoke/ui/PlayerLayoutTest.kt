@@ -240,4 +240,11 @@ class PlayerLayoutTest {
         rule.onNodeWithText("Organizez librăria", substring = true).performClick()
         assertTrue(opened)
     }
+
+    /** Visual test 2026-12-07: TalkBack names the position bar. */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land")
+    fun seekBarHasALabel() {
+        player()
+        rule.onNodeWithContentDescription("Poziția în piesă").assertExists()
+    }
 }

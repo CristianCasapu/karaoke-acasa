@@ -205,4 +205,17 @@ class LibraryLayoutTest {
         listOf("Caută", "Arată și ordonează", "Meniu").forEach { rule.onNodeWithContentDescription(it).assertIsDisplayed() }
         rule.assertAllClickablesAtLeast()
     }
+
+    /** Visual test 2026-12-07: the "sounding" mark shows only while the song plays, not when paused. */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land")
+    fun soundingMarkOnlyWhilePlaying() {
+        library(now = playing.copy(playing = false))
+        assertEquals(0, rule.onAllNodesWithContentDescription("Se cântă acum").fetchSemanticsNodes().size)
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land")
+    fun soundingMarkWhilePlaying() {
+        library()
+        rule.onNodeWithContentDescription("Se cântă acum").assertExists()
+    }
 }

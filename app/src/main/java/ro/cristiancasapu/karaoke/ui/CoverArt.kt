@@ -65,6 +65,7 @@ fun CoverArt(
     iconSize: Dp,
     maxPx: Int = 192,
     overlay: ImageVector? = null,
+    overlayLabel: String? = null,
     accent: Color = Color(0xFFFF6F4B),
 ) {
     val version by CoverCache.version.collectAsState()
@@ -81,10 +82,10 @@ fun CoverArt(
             Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             if (overlay != null) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
-                Icon(overlay, null, Modifier.size(iconSize), tint = Color.White)
+                Icon(overlay, overlayLabel, Modifier.size(iconSize), tint = Color.White)
             }
         } else {
-            Icon(overlay ?: Icons.Filled.MusicNote, null, Modifier.size(iconSize), tint = Color.White.copy(alpha = 0.92f))
+            Icon(overlay ?: Icons.Filled.MusicNote, if (overlay != null) overlayLabel else null, Modifier.size(iconSize), tint = Color.White.copy(alpha = 0.92f))
         }
     }
 }
