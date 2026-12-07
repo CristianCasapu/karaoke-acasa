@@ -67,6 +67,18 @@ class SettingsRatingTest {
         assertEquals(mapOf("/m/b.mp3" to 4), RatingMarks.decode(s.ratings))
     }
 
+    /**
+     * Plan reparații B1: ratings of deleted songs are cleaned; a song on a card that is not mounted (its folder is
+     * missing too) keeps its rating.
+     */
+    @Test
+    fun pruneDropsOnlySongsWhoseFolderIsStillThere() {
+        val s = RatingEdits.set(none, listOf("/m/șters.mp3", "/m/există.mp3", "/card/x.mp3"), 4, stamp)
+        val after = RatingEdits.prune(s, fileExists = { it == "/m/există.mp3" }, dirExists = { it == "/m" })
+        assertEquals(setOf("/m/există.mp3", "/card/x.mp3"), RatingMarks.decode(after.ratings).keys)
+        assertEquals(setOf("/m/există.mp3", "/card/x.mp3"), PendingWrites.decode(after.pending).map { it.path }.toSet())
+    }
+
     @Test
     fun pendingDoneRemoves() {
         val s = RatingEdits.done(RatingEdits.set(none, listOf("/m/a.mp3"), 4, stamp), "/m/a.mp3")

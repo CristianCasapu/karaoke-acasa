@@ -99,6 +99,21 @@ object SongName {
         return t.substring(0, cut).ifBlank { t }
     }
 
+    /**
+     * A title or artist read from the tags, without the junk a negative carries there too: brackets, "karaoke",
+     * "negativ", "backing track"… Empty when nothing else is left (plan reparații A2).
+     */
+    fun cleanTag(tag: String): String {
+        var s = tag.trim()
+        while (true) {
+            val t = ANY_BRACKETS.replace(s, " ")
+            if (t == s) break
+            s = t
+        }
+        s = UNCLOSED.replace(s, "").replace('_', ' ')
+        return tidy(FEAT.replace(s, ""))
+    }
+
     private fun tidy(s: String): String {
         var t = s
         while (true) {

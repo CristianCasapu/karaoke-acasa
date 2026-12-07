@@ -31,6 +31,8 @@ class RatingWriter(
      * same; otherwise it keeps it with the new stamp, so the next pass writes the newer rating (final review 2026-12-07).
      */
     val written: suspend (String, Int?, Pair<Long, Long>?) -> Unit = { p, _, _ -> done(p) },
+    /** Only songs inside the folders chosen in Settings are written; the others leave the queue (plan reparații B3). */
+    val allowed: suspend (String) -> Boolean = { true },
 ) {
     suspend fun flush(loadedPath: String?): FlushResult = flush { loadedPath }
 
@@ -40,10 +42,12 @@ class RatingWriter(
         val wrote = mutableListOf<File>()
         for (e in pending()) {
             if (e.path == loaded()) continue
+            if (!allowed(e.path)) { done(e.path); continue }
             val f = File(e.path)
             val stamp = withContext(Dispatchers.IO) { if (f.isFile) f.length() to f.lastModified() else null }
             when {
-                stamp == null -> { done(e.path); dropped++ }
+                // Missing: maybe mid-rename (the queue is remapped right after); it waits, then is given up.
+                stamp == null -> if (e.attempts + 1 >= MAX_ATTEMPTS) { done(e.path); dropped++ } else { retry(e.path, null); postponed++ }
                 stamp != e.size to e.modified -> { retry(e.path, stamp); postponed++ }
                 else -> {
                     // The rating as it is now, not as it was when the pass started.
@@ -65,8 +69,9 @@ class RatingWriter(
 
 /** Rated songs that are on disk but not in the scan (their index entry was lost): to be indexed again. */
 object RatingIndex {
-    fun lost(rated: Collection<String>, shown: Set<String>): List<File> =
-        rated.filter { it !in shown }.map(::File).filter { it.isFile }
+    /** [tried]: files already handed to the index once; Android may never list them (.nomedia, ringtones). */
+    fun lost(rated: Collection<String>, shown: Set<String>, tried: Set<String> = emptySet()): List<File> =
+        rated.filter { it !in shown && it !in tried }.map(::File).filter { it.isFile }
 }
 
 object RatingTriggers {

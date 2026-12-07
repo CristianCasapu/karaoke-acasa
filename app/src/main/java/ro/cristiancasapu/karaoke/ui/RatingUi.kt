@@ -75,11 +75,17 @@ fun LoveToggle(stars: Int?, onRate: (Int?) -> Unit) {
     val on = stars == Stars.LOVE
     IconButton(
         onClick = { onRate(if (on) null else Stars.LOVE) },
-        modifier = Modifier.size(TOUCH).semantics { selected = on },
+        // As big as the buttons next to it (72 dp at „Foarte mari”), never under 56 dp.
+        modifier = Modifier.size(maxOf(TOUCH, ro.cristiancasapu.karaoke.ui.theme.LocalUiSize.current.button)).semantics { selected = on },
     ) {
         Icon(if (on) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, stringResource(R.string.rate_love), tint = MaterialTheme.colorScheme.primary)
     }
 }
+
+/** „Câte stele are „…”?”, or a plain question when the song has no name to show (plan reparații B8). */
+@Composable
+fun starsTitle(name: String): String =
+    if (name.isBlank()) stringResource(R.string.stars_title_plain) else stringResource(R.string.stars_title, name.trim())
 
 @Composable
 private fun starsLabel(n: Int) = pluralStringResource(R.plurals.stars_label, n, n)
@@ -101,13 +107,16 @@ fun StarsLine(stars: Int?, modifier: Modifier = Modifier) {
 @Composable
 fun StarsDialog(title: String, initial: Int?, onSave: (Int?) -> Unit, onDismiss: () -> Unit) {
     var chosen by remember { mutableStateOf(initial?.takeIf { Stars.valid(it) }) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = 12.dp).widthIn(max = 560.dp),
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Plan reparații B6: a dialog with narrow margins, so five stars of at least 56 dp fit one row on a 320 dp phone
+    // (the platform dialog's 24 dp padding left 248 dp: the stars broke 4 + 1).
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.material3.Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.padding(horizontal = 8.dp).widthIn(max = 560.dp),
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val size = (maxWidth / 5).coerceIn(TOUCH, 64.dp)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
@@ -126,18 +135,14 @@ fun StarsDialog(title: String, initial: Int?, onSave: (Int?) -> Unit, onDismiss:
                     }
                 }
                 if ((chosen ?: 0) >= Stars.FAVORITE_MIN) {
-                    Text(stringResource(R.string.stars_fav_hint), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.stars_fav_hint), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 12.dp))
+                }
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { onSave(null) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.stars_none)) }
+                    TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.cancel)) }
+                    TextButton(onClick = { onSave(chosen) }, enabled = chosen != null, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.save)) }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(chosen) }, enabled = chosen != null, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = { onSave(null) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.stars_none)) }
-                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.cancel)) }
-            }
-        },
-    )
+        }
+    }
 }

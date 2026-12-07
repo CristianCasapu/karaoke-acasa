@@ -47,6 +47,7 @@
     <string name="sort_newest">Cele mai noi</string>
     <string name="sort_oldest">Cele mai vechi</string>
     <string name="empty_folder">Dosarul e gol.</string>
+    <string name="rating_not_saved">Nu am putut salva nota. Verifică dacă tableta mai are loc liber și încearcă din nou.</string>
     <string name="no_results">Nicio piesă găsită.</string>
     <string name="up">Înapoi</string>
     <string name="new_folder">Dosar nou</string>
@@ -333,6 +334,7 @@
     <string name="rate_love">O iubesc</string>
     <string name="stars_menu">Stele…</string>
     <string name="stars_title">Câte stele are „%1$s”?</string>
+    <string name="stars_title_plain">Câte stele are piesa?</string>
     <string name="stars_none">Fără stele</string>
     <string name="stars_fav_hint">Apare în „Muzică favorită”</string>
     <plurals name="stars_label">

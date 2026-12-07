@@ -77,6 +77,7 @@ import ro.cristiancasapu.karaoke.lyrics.LyricsFetcher
 import ro.cristiancasapu.karaoke.lyrics.LyricsRepository
 import ro.cristiancasapu.karaoke.lyrics.Lyrics
 import ro.cristiancasapu.karaoke.lyrics.LyricsSource
+import ro.cristiancasapu.karaoke.lyrics.Loaded
 import ro.cristiancasapu.karaoke.lyrics.TitleGuess
 import ro.cristiancasapu.karaoke.player.PlayerConnection
 import ro.cristiancasapu.karaoke.settings.Prefs
@@ -179,6 +180,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         retry = { p, stamp -> settings.pendingRetry(p, stamp) },
         // The copy renamed over a song takes it out of Android's index: ask for it again, or it leaves the library.
         index = { files -> withTimeoutOrNull(15_000) { MusicIndex.index(getApplication(), files) } },
+        allowed = { p -> Roots.normalize(settings.current().musicRoots).let { rs -> rs.isEmpty() || rs.any { r -> p.startsWith(r.path + File.separator) } } },
         written = { p, stars, stamp ->
             // Android dates the rewritten song "now": keep the date it had, for "Cele mai noi".
             (_library.value as? Library.Ready)?.tracks?.firstOrNull { it.file.path == p }?.let { t ->
@@ -202,7 +204,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** [stars] 1–5, or null to remove the rating; saved at once, written to the files later. */
     fun rate(paths: List<String>, stars: Int?) = viewModelScope.launch {
-        withContext(Dispatchers.IO) { settings.setRating(paths, stars) { p -> File(p).let { it.length() to it.lastModified() } } }
+        ro.cristiancasapu.karaoke.settings.SafeSave.run({ e ->
+            AppLog.w("rating", "nesalvat", mapOf("type" to e.javaClass.simpleName, "count" to paths.size))
+            _notice.value = str(R.string.rating_not_saved)
+        }) {
+            withContext(Dispatchers.IO) { settings.setRating(paths, stars) { p -> File(p).let { it.length() to it.lastModified() } } }
+        } ?: return@launch
         if (player.connected.value) flushRatings(player.state.value.path)
     }
 
@@ -266,10 +273,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val migrated = migrateLegacyNegatives(scanner)
                 val first = (scanner.scan() + migrated).distinctBy { it.file.path }.filter { it.file.isFile }
                 // Emulator test 2026-12-07: rated songs whose index entry was lost come back before they are shown.
+                // Ratings of songs deleted meanwhile go; a file Android never lists is asked for once only.
+                settings.pruneRatings()
+                val tried = ro.cristiancasapu.karaoke.library.tags.RatingSeen(File(getApplication<Application>().filesDir, "reindex-tried.txt"))
                 val lost = ro.cristiancasapu.karaoke.library.tags.RatingIndex
                     .lost(settings.current().ratings.keys, first.mapTo(HashSet()) { it.file.path })
                     .filter { AudioFiles.allowed(it) }
+                    .let { l -> tried.fresh(l.map { it.path }).toSet().let { f -> l.filter { it.path in f } } }
                 if (lost.isEmpty()) first else {
+                    tried.add(lost.map { it.path })
                     withTimeoutOrNull(15_000) { MusicIndex.index(getApplication(), lost) }
                     AppLog.i("library", "note reindexate", mapOf("files" to lost.size))
                     (scanner.scan() + migrated).distinctBy { it.file.path }.filter { it.file.isFile }
@@ -662,19 +674,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val repo = LyricsRepository(fetcher ?: LyricsFetcher { _, _, _ -> ApiResult.Error("") })
             val local = if (force) null else withContext(Dispatchers.IO) { repo.readLocal(audio) }
             wasLocal = local != null
-            // Lyrics are looked up with the artist and title the metadata found, the file name being the fallback.
-            if (local == null && fetcher != null && manual == null) withTimeoutOrNull(12_000) { metaFor(path) }
+            // Owner 2026-12-07: every step of the search together ends in under a minute.
+            val budget = ro.cristiancasapu.karaoke.lyrics.SearchBudget()
+            // Lyrics are looked up with the artist and title the metadata found, the file name being the fallback;
+            // the details get a few seconds only, so they never eat the minute.
+            if (local == null && fetcher != null && manual == null) budget.step(ro.cristiancasapu.karaoke.lyrics.SearchBudget.META_MS) { metaFor(path) }
+            val cut = Loaded(LyricsSource.NONE, null, ApiResult.NotFound)
             val loaded = when {
                 local != null -> local
-                force && fetcher != null -> repo.refresh(audio, manual ?: guess(audio), duration)
-                else -> fetcher?.let { repo.load(audio, guess(audio), duration) }
+                force && fetcher != null -> budget.step { repo.refresh(audio, manual ?: guess(audio), duration) } ?: cut
+                else -> fetcher?.let { budget.step { repo.load(audio, guess(audio), duration) } ?: cut }
             }
             if (path != lyricsFor) return@body
             if (loaded?.source == LyricsSource.API && !loaded.lyrics!!.synced) settings.markEdited(path, false)
             val notFound = loaded != null && loaded.lyrics == null && (loaded.problem == null || loaded.problem == ApiResult.NotFound)
             if (notFound && fetcher != null) {
                 // Not found as "artist + title": every version by title, then the AI's reading of the file name.
-                val next = findVersions(fetcher, audio, manual ?: guess(audio), duration, back = null, askAi = manual == null)
+                val next = findVersions(fetcher, audio, manual ?: guess(audio), duration, back = null, askAi = manual == null, budget = budget)
                 if (path == lyricsFor) _lyrics.value = next
                 return@body
             }
@@ -705,16 +721,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun findVersions(
         api: LyricsApi, audio: File, start: TitleGuess, duration: Double?, back: LyricsUi?, askAi: Boolean,
+        budget: ro.cristiancasapu.karaoke.lyrics.SearchBudget = ro.cristiancasapu.karaoke.lyrics.SearchBudget(),
     ): LyricsUi {
-        when (val r = api.versions(start.artist, start.title, duration)) {
+        // Each step only while the minute lasts; a step cut by it counts as "not found".
+        when (val r = budget.step { api.versions(start.artist, start.title, duration, start.raw ?: audio.nameWithoutExtension) } ?: VersionsResult.NotFound) {
             is VersionsResult.Found -> return LyricsUi.Versions(r.versions, back)
             is VersionsResult.Failed -> return LyricsUi.Message(message(r.problem))
             VersionsResult.NotFound -> Unit
         }
         if (!askAi) return LyricsUi.Suggest(start)
-        val ai = api.parse(audio.nameWithoutExtension)?.let { TitleGuess(it.artist, it.title) }
+        val ai = budget.step { api.parse(audio.nameWithoutExtension) }?.let { TitleGuess(it.artist, it.title) }
         if (ai == null || ai == start) return LyricsUi.Suggest(start)
-        return when (val r = api.versions(ai.artist, ai.title, duration)) {
+        return when (val r = budget.step { api.versions(ai.artist, ai.title, duration, audio.nameWithoutExtension) }) {
             is VersionsResult.Found -> LyricsUi.Versions(r.versions, back)
             else -> LyricsUi.Suggest(ai)
         }

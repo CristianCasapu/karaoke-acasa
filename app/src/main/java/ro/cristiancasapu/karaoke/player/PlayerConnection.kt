@@ -21,7 +21,10 @@ data class NowPlaying(
     val durationMs: Long = 0,
     val hasPrevious: Boolean = false,
     val hasNext: Boolean = false,
-)
+) {
+    /** The title, else the file name: never empty while a song is loaded (plan reparații B8). */
+    val label: String get() = title.ifBlank { path?.let { java.io.File(it).nameWithoutExtension }.orEmpty() }
+}
 
 /** The UI side of PlaybackService: a MediaController plus the state the screens show. */
 /** [connect] false: no playback session (screenshots on the JVM). */

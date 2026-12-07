@@ -323,11 +323,11 @@ class LibraryLayoutTest {
         assertTrue(rule.onAllNodesWithText("3 piese").fetchSemanticsNodes().isNotEmpty())
     }
 
-    private fun reopened(start: File?) = rule.setContent {
+    private fun reopened(start: File?, emptied: File? = null) = rule.setContent {
         KaraokeTheme(dark = false) {
             LibraryScreen(
                 root = music, roots = listOf(music), sort = Sort.AZ,
-                entriesOf = { d, _, _ -> if (d == music) listOf(Entry.Folder(pop, 12, 0, 0)) else songs },
+                entriesOf = { d, _, _ -> if (d == music) listOf(Entry.Folder(pop, 12, 0, 0)) else if (d == emptied) emptyList() else songs },
                 nowPlaying = NowPlaying(),
                 onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
                 onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
@@ -351,5 +351,21 @@ class LibraryLayoutTest {
         reopened(File("/s/Altceva"))
         rule.onNodeWithText("Pop românesc").assertIsDisplayed()
         assertEquals(0, rule.onAllNodesWithText("Melodia numărul 1").fetchSemanticsNodes().size)
+    }
+
+    /** Plan reparații B5: a remembered folder that was deleted or emptied is not reopened: the first music folder is. */
+    @Test
+    fun aRememberedFolderThatIsGoneIsNotReopened() {
+        val gone = File("/s/Music/Șters")
+        reopened(gone, emptied = gone)
+        rule.onNodeWithText("Pop românesc").assertIsDisplayed()
+        assertEquals(0, rule.onAllNodesWithText("Dosarul e gol.").fetchSemanticsNodes().size)
+    }
+
+    /** Plan reparații B5: an empty „Muzică favorită” (all ratings removed) is not reopened. */
+    @Test
+    fun anEmptyFavoritesIsNotReopened() {
+        reopened(ro.cristiancasapu.karaoke.library.Roots.FAVORITES, emptied = ro.cristiancasapu.karaoke.library.Roots.FAVORITES)
+        rule.onNodeWithText("Pop românesc").assertIsDisplayed()
     }
 }

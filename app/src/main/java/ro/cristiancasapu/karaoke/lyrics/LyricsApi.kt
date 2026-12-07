@@ -1,6 +1,7 @@
 package ro.cristiancasapu.karaoke.lyrics
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -82,7 +83,8 @@ sealed interface BatchResult {
 }
 
 interface LyricsVersions {
-    suspend fun versions(artist: String?, title: String, durationSec: Double?): VersionsResult
+    /** [rawTitle]: the file name without extension (ringtone-api 0.7.2 reads it at the AI step; older ones ignore it). */
+    suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String? = null): VersionsResult
     /** Null when no AI is available or it could not read the name. */
     suspend fun parse(fileName: String): ApiGuess?
 }
@@ -98,17 +100,24 @@ private data class Health(val version: String = "?")
 
 fun interface LyricsFetcher {
     suspend fun fetch(artist: String?, title: String, durationSec: Double?): ApiResult
+
+    /** With the raw file name for the server's AI step; fetchers that do not use it answer as without. */
+    suspend fun fetch(artist: String?, title: String, durationSec: Double?, rawTitle: String?): ApiResult = fetch(artist, title, durationSec)
 }
 
 class LyricsApi(private val baseUrl: String, private val token: String, private val client: OkHttpClient) : LyricsFetcher, LyricsVersions {
+    private companion object { const val RAW_MAX = 300 }
     private val json = Json { ignoreUnknownKeys = true }
 
-    override suspend fun fetch(artist: String?, title: String, durationSec: Double?): ApiResult = withContext(Dispatchers.IO) {
+    override suspend fun fetch(artist: String?, title: String, durationSec: Double?): ApiResult = fetch(artist, title, durationSec, null)
+
+    override suspend fun fetch(artist: String?, title: String, durationSec: Double?, rawTitle: String?): ApiResult = runInterruptible(Dispatchers.IO) {
         val url = "$baseUrl/api/v1/lyrics".toHttpUrlOrNull()?.newBuilder()
             ?.addQueryParameter("title", title)
             ?.apply { if (!artist.isNullOrBlank()) addQueryParameter("artist", artist) }
             ?.apply { if (durationSec != null && durationSec > 0) addQueryParameter("duration", durationSec.toString()) }
-            ?.build() ?: return@withContext ApiResult.Error("adresă invalidă")
+            ?.apply { if (!rawTitle.isNullOrBlank()) addQueryParameter("raw_title", rawTitle.take(RAW_MAX)) }
+            ?.build() ?: return@runInterruptible ApiResult.Error("adresă invalidă")
         val req = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
         try {
             client.newCall(req).execute().use { r ->
@@ -135,9 +144,11 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
         return Request.Builder().url(url).header("Authorization", "Bearer $token").build()
     }
 
-    override suspend fun versions(artist: String?, title: String, durationSec: Double?): VersionsResult = withContext(Dispatchers.IO) {
-        val req = get("lyrics/versions", mapOf("title" to title, "artist" to artist, "duration" to durationSec?.takeIf { it > 0 }?.toString()))
-            ?: return@withContext VersionsResult.Failed(ApiResult.Error("adresă invalidă"))
+    override suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String?): VersionsResult = runInterruptible(Dispatchers.IO) {
+        val req = get("lyrics/versions", mapOf(
+            "title" to title, "artist" to artist, "duration" to durationSec?.takeIf { it > 0 }?.toString(), "raw_title" to rawTitle?.take(RAW_MAX),
+        ))
+            ?: return@runInterruptible VersionsResult.Failed(ApiResult.Error("adresă invalidă"))
         try {
             client.newCall(req).execute().use { r ->
                 when (r.code) {
@@ -157,8 +168,8 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
         }
     }
 
-    override suspend fun parse(fileName: String): ApiGuess? = withContext(Dispatchers.IO) {
-        val req = get("parse", mapOf("name" to fileName.take(300))) ?: return@withContext null
+    override suspend fun parse(fileName: String): ApiGuess? = runInterruptible(Dispatchers.IO) {
+        val req = get("parse", mapOf("name" to fileName.take(300))) ?: return@runInterruptible null
         try {
             client.newCall(req).execute().use { r ->
                 if (r.code == 200) json.decodeFromString<ApiGuess>(r.body?.string().orEmpty()).takeIf { it.title.isNotBlank() } else null

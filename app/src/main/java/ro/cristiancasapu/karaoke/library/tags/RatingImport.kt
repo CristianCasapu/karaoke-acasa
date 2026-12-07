@@ -39,6 +39,10 @@ object RatingImport {
     /** Reads that outlive their time limit finish here, away from the caller. */
     private val stray = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** Reads still running past their limit; each holds an IO thread (plan reparații B2). */
+    private val stuck = java.util.concurrent.atomic.AtomicInteger()
+    const val MAX_STUCK = 3
+
     /** Ratings to adopt: only for paths without one in [known]; a file slower than [perFileMs] is skipped. */
     suspend fun run(
         paths: List<String>,
@@ -50,10 +54,16 @@ object RatingImport {
         for (p in paths) {
             coroutineContext.ensureActive()
             if (p in known) continue
+            // A few files that never finish reading are enough: the rest waits for the next pass.
+            if (stuck.get() >= MAX_STUCK) break
             val one = stray.async { runInterruptible { runCatching { read(File(p)) }.getOrNull() } }
             val stars = try {
                 withTimeoutOrNull(perFileMs) { one.await() }
             } finally {
+                if (one.isActive) {
+                    stuck.incrementAndGet()
+                    one.invokeOnCompletion { stuck.decrementAndGet() }
+                }
                 one.cancel()
             }
             if (stars != null) found[p] = stars

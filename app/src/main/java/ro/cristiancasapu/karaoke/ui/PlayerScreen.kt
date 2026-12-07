@@ -115,7 +115,7 @@ fun PlayerScreen(
     var position by remember { mutableLongStateOf(0L) }
     var starsDialog by remember { mutableStateOf(false) }
     if (starsDialog && onRate != null) {
-        StarsDialog(stringResource(R.string.stars_title, now.title), stars, onSave = { onRate(it); starsDialog = false }, onDismiss = { starsDialog = false })
+        StarsDialog(starsTitle(now.label), stars, onSave = { onRate(it); starsDialog = false }, onDismiss = { starsDialog = false })
     }
     LaunchedEffect(now.path) {
         while (true) {

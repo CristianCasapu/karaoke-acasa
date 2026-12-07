@@ -32,6 +32,18 @@ class LyricsApiTest {
         assertTrue(r.lyrics.diacritics_restored)
     }
 
+    /** Plan reparații A1: the raw file name goes along (ringtone-api 0.7.2 reads it at the AI step; 0.7.1 ignores it). */
+    @Test
+    fun rawTitleIsSentAndCapped() = runTest {
+        server.enqueue(MockResponse().setResponseCode(404))
+        server.enqueue(MockResponse().setResponseCode(404))
+        api.fetch("Artistul", "Melodia", null, "Artistul - Melodia (negativ)")
+        assertTrue(server.takeRequest().path!!.endsWith("&raw_title=Artistul%20-%20Melodia%20%28negativ%29"))
+        api.versions(null, "Melodia", null, "x".repeat(400))
+        val q = server.takeRequest().requestUrl!!
+        assertEquals(300, q.queryParameter("raw_title")!!.length)
+    }
+
     @Test
     fun statusCodesMapToResults() = runTest {
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":{"code":"LYRICS_NOT_FOUND"}}"""))

@@ -43,10 +43,30 @@ class RatingWriterTest {
         assertEquals(setOf(a.path), q.q.keys)
     }
 
+    /**
+     * Plan reparații B4: a file missing at write time may be in the middle of a rename (the queue is remapped right
+     * after); it waits a pass per attempt and is dropped only after MAX_ATTEMPTS.
+     */
     @Test
-    fun missingFileDropped() = runBlocking {
+    fun missingFileWaitsThenDrops() = runBlocking {
         val q = Queue(listOf(PendingWrites.Entry(File(tmp.root, "dispărut.mp3").path, 1, 1, 0)), emptyMap())
-        assertEquals(FlushResult(0, 1, 0), q.writer(ok).flush(null))
+        val w = q.writer(ok)
+        assertEquals(FlushResult(0, 0, 1), w.flush(null))
+        assertEquals(1, q.q.values.single().attempts)
+        assertEquals(FlushResult(0, 0, 1), w.flush(null))
+        assertEquals(FlushResult(0, 1, 0), w.flush(null))
+        assertTrue(q.q.isEmpty())
+    }
+
+    /** Plan reparații B3: a song outside the folders chosen in Settings is never written; it leaves the queue. */
+    @Test
+    fun songsOutsideTheChosenFoldersAreNotWritten() = runBlocking {
+        val a = song("Melodia Unu.mp3"); val b = song("Melodia Doi.mp3")
+        val q = Queue(listOf(entry(a), entry(b)), mapOf(a.path to 5, b.path to 4))
+        val written = mutableListOf<String>()
+        val w = q.writer { f, s -> written += f.path; ok(f, s) }
+        RatingWriter(w.pending, w.ratings, w.done, w.retry, w.write, allowed = { it == a.path }).flush { null }
+        assertEquals(listOf(a.path), written)
         assertTrue(q.q.isEmpty())
     }
 
@@ -130,6 +150,13 @@ class RatingWriterTest {
         val w = q.writer(ok)
         RatingWriter(w.pending, w.ratings, w.done, w.retry, w.write, written = { p, s, st -> reported += Triple(p, s, st) }).flush { null }
         assertEquals(listOf(Triple(a.path, 3, a.length() to a.lastModified())), reported)
+    }
+
+    /** Plan reparații B1: a file Android never lists (.nomedia, a ringtone) is asked for once, not at every scan. */
+    @Test
+    fun aFileAlreadyTriedIsNotAskedAgain() {
+        val a = song("Melodia Unu.mp3"); val b = song("Melodia Doi.mp3")
+        assertEquals(listOf(b), RatingIndex.lost(listOf(a.path, b.path), shown = emptySet(), tried = setOf(a.path)))
     }
 
     /** Songs with a stored rating that exist on disk but are missing from the scan go back to the index. */

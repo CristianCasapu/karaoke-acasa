@@ -56,6 +56,24 @@ class RatingImportTest {
         assertTrue(System.currentTimeMillis() - t0 < 2_000)
     }
 
+    /** Plan reparații B2: files that never stop reading keep threads busy; after a few the pass stops. */
+    @Test
+    fun importStopsAfterAFewStuckFiles() = runBlocking {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val reads = AtomicInteger()
+        val stuck: (File) -> Int? = {
+            reads.incrementAndGet()
+            while (release.count > 0) try { release.await() } catch (e: InterruptedException) { /* ignores interrupts, like a stuck device read */ }
+            null
+        }
+        try {
+            RatingImport.run(listOf("/m/1.mp3", "/m/2.mp3", "/m/3.mp3", "/m/4.mp3", "/m/5.mp3"), emptyMap(), read = stuck, perFileMs = 50)
+            assertEquals(RatingImport.MAX_STUCK, reads.get())
+        } finally {
+            release.countDown()
+        }
+    }
+
     @Test
     fun importStopsOnCancel() = runBlocking {
         val reads = AtomicInteger()

@@ -2,17 +2,24 @@ package ro.cristiancasapu.karaoke.lyrics
 
 import ro.cristiancasapu.karaoke.library.SongName
 
-/** Artist and title for the lyrics lookup: from tags when present, else from the file name (see SongName). */
+/**
+ * Artist and title for the lyrics lookup: from tags when present (cleaned like the file name), else from the file
+ * name (see SongName). [raw] is the file name without extension, for the server's AI step (ringtone-api 0.7.2);
+ * it is not part of equality.
+ */
 data class TitleGuess(val artist: String?, val title: String) {
+    var raw: String? = null
+        private set
+
+    fun withRaw(r: String?): TitleGuess = copy().also { it.raw = r }
+
     companion object {
         fun from(tagArtist: String?, tagTitle: String?, fileName: String): TitleGuess {
-            val file = fromFileName(fileName)
-            val artist = tagArtist?.trim()?.takeIf { it.isNotEmpty() } ?: file.artist
-            val title = tagTitle?.trim()?.takeIf { it.isNotEmpty() } ?: file.title
-            return TitleGuess(artist, title)
+            val base = fileName.substringBeforeLast('.', fileName)
+            val file = SongName.parse(base).let { TitleGuess(it.artist, it.title) }
+            val artist = tagArtist?.let(SongName::cleanTag)?.takeIf { it.isNotEmpty() } ?: file.artist
+            val title = tagTitle?.let(SongName::cleanTag)?.takeIf { it.isNotEmpty() } ?: file.title
+            return TitleGuess(artist, title).withRaw(base)
         }
-
-        private fun fromFileName(fileName: String): TitleGuess =
-            SongName.parse(fileName.substringBeforeLast('.', fileName)).let { TitleGuess(it.artist, it.title) }
     }
 }

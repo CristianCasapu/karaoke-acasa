@@ -49,6 +49,18 @@ object RatingEdits {
         }),
     )
 
+    /**
+     * Ratings (and queued writes) of songs deleted from disk go; a song whose folder is missing too (a card not
+     * mounted) keeps its rating (plan reparații B1).
+     */
+    fun prune(s: State, fileExists: (String) -> Boolean, dirExists: (String) -> Boolean): State {
+        fun gone(p: String) = !fileExists(p) && (java.io.File(p).parent?.let(dirExists) ?: false)
+        return State(
+            RatingMarks.encode(RatingMarks.decode(s.ratings).filterKeys { !gone(it) }),
+            PendingWrites.encode(PendingWrites.decode(s.pending).filter { !gone(it.path) }),
+        )
+    }
+
     /** Ratings read from the files: only for songs without one in the app; nothing to write back. */
     fun adopt(s: State, found: Map<String, Int>): State {
         val r = RatingMarks.decode(s.ratings)

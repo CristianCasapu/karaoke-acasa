@@ -85,7 +85,7 @@ class LyricsRepository(private val api: LyricsFetcher) {
     }
 
     private suspend fun fetchAndSave(audio: File, guess: TitleGuess, durationSec: Double?, replaceOther: Boolean): Loaded {
-        return when (val r = api.fetch(guess.artist, guess.title, durationSec)) {
+        return when (val r = api.fetch(guess.artist, guess.title, durationSec, guess.raw)) {
             is ApiResult.Found -> {
                 val lyrics = toLyrics(r.lyrics) ?: return Loaded(LyricsSource.NONE, null, ApiResult.NotFound)
                 try {

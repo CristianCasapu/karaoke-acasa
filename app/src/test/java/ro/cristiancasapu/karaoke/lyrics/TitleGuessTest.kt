@@ -25,4 +25,24 @@ class TitleGuessTest {
     fun tagTitleWithoutArtistUsesFileArtist() {
         assertEquals(TitleGuess("Iris", "De vei pleca"), TitleGuess.from(null, "De vei pleca", "Iris - De vei pleca.mp3"))
     }
+
+    /** Plan reparații A2: a negative's tags carry the same junk as its file name; the lyrics search gets the clean title. */
+    @Test
+    fun tagTitleOfANegativeIsCleaned() {
+        assertEquals(TitleGuess("Artistul Unu", "Melodia Unu"), TitleGuess.from("Artistul Unu", "Melodia Unu (Backing Track) (MDX v2 Voc FT)", "x.mp3"))
+        assertEquals(TitleGuess("Artistul Unu", "Melodia Doi"), TitleGuess.from("Artistul Unu [Karaoke]", "Melodia Doi - negativ", "x.mp3"))
+        assertEquals("Melodia Trei", TitleGuess.from(null, "Melodia Trei karaoke instrumental", "y.mp3").title)
+    }
+
+    /** A tag that is nothing but junk falls back to the file name, never to an empty search. */
+    @Test
+    fun aJunkOnlyTagFallsBackToTheFileName() {
+        assertEquals("Melodia Patru", TitleGuess.from(null, "(Instrumental)", "Artistul Doi - Melodia Patru.mp3").title)
+    }
+
+    /** Plan reparații A1: the raw file name (without extension) travels with the guess, for the server's AI step. */
+    @Test
+    fun rawFileNameTravelsWithTheGuess() {
+        assertEquals("Artistul Doi - Melodia Patru (negativ)", TitleGuess.from(null, null, "Artistul Doi - Melodia Patru (negativ).mp3").raw)
+    }
 }

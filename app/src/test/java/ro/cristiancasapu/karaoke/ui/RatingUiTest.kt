@@ -77,4 +77,38 @@ class RatingUiTest {
         for (n in names) rule.onNodeWithContentDescription(n).assertIsDisplayed().assertWidthIsAtLeast(56.dp).assertHeightIsAtLeast(56.dp)
         rule.assertAllClickablesAtLeast()
     }
+
+    /** Plan reparații B6: on a 320 dp phone the five stars stay on one row, each at least 56 dp. */
+    @Test @Config(qualifiers = "ro-w320dp-h640dp-port")
+    fun fiveStarsOnOneRowOnANarrowPhone() {
+        rule.setContent { KaraokeTheme { StarsDialog("Câte stele are „Melodia Unu”?", null, onSave = {}, onDismiss = {}) } }
+        val tops = (1..5).map { n ->
+            val label = if (n == 1) "o stea din 5" else "$n stele din 5"
+            val node = rule.onNodeWithContentDescription(label)
+            node.assertWidthIsAtLeast(56.dp).assertHeightIsAtLeast(56.dp)
+            node.fetchSemanticsNode().boundsInRoot.top
+        }
+        assertEquals("one row: $tops", 1, tops.distinct().size)
+    }
+
+    /** Plan reparații B6: the heart is as big as the buttons next to it at „Foarte mari”. */
+    @Test @Config(qualifiers = "ro")
+    fun loveToggleFollowsTheButtonSize() {
+        rule.setContent {
+            KaraokeTheme {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    ro.cristiancasapu.karaoke.ui.theme.LocalUiSize provides ro.cristiancasapu.karaoke.ui.theme.UiSize.of(ro.cristiancasapu.karaoke.ui.theme.UiStep.XLARGE),
+                ) { LoveToggle(null) {} }
+            }
+        }
+        rule.onNodeWithContentDescription("O iubesc").assertWidthIsAtLeast(72.dp)
+    }
+
+    /** Plan reparații B8: a song without a title is named by its file; with neither, the question has no empty quotes. */
+    @Test @Config(qualifiers = "ro")
+    fun starsTitleNeverHasEmptyQuotes() {
+        assertEquals("Artistul Unu - Melodia Unu", ro.cristiancasapu.karaoke.player.NowPlaying(path = "/m/Artistul Unu - Melodia Unu.mp3").label)
+        rule.setContent { KaraokeTheme { androidx.compose.material3.Text(starsTitle("  ")) } }
+        rule.onNodeWithText("Câte stele are piesa?").assertExists()
+    }
 }
