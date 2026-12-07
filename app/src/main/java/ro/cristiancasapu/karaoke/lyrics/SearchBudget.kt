@@ -23,8 +23,8 @@ class SearchBudget(private val totalMs: Long = TOTAL_MS, private val now: () -> 
          * The song details (artist, title, cover) help the search, but may not eat the minute: what is left must
          * hold the server's whole search and a second of network (final review #1).
          */
-        const val META_MS = 3_000L
-        /** The server's own budget for one search (ringtone-api 0.7.1+). */
-        const val SERVER_MS = 55_000L
+        const val META_MS = 8_000L
+        /** The server's own budget for one search (ringtone-api 0.7.2+: 50 s, /meta 7 s). */
+        const val SERVER_MS = 50_000L
     }
 }

@@ -168,6 +168,32 @@ class MetaTest {
         assertEquals("Norii tai" to "Orizont", t.with(SongInfo(title = "Alt", artist = "Altul", origin = Origin.AI)).let { it.title to it.artist })
     }
 
+    /** #49: after "Caută manual", the album, year and cover are asked again with the names the owner typed. */
+    @Test
+    fun theOwnersNamesBringTheAlbumYearAndCover() = runTest {
+        val audio = song("Piesa 7.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        store.put(audio.path, SongInfo(checked = true, origin = Origin.NONE))
+        val asked = mutableListOf<Pair<String?, String>>()
+        val repo = MetaRepository(store, { a, t, _ -> asked += a to t; MetaResult.Found(ApiMeta("Norii Tăi", "ORIZONT", "Undeva departe", 1996, "$base/c.jpg", "itunes")) },
+            { url, to -> if (url == "$base/c.jpg") to.writeText("JPEG").let { true } else false })
+        val info = repo.details(Track(audio, "Piesa 7", null, 232_000, 0), TitleGuess("Orizont", "Norii tăi"))!!
+        assertEquals(listOf<Pair<String?, String>>("Orizont" to "Norii tăi"), asked)
+        assertEquals("Norii tăi" to "Orizont", info.title to info.artist)
+        assertEquals(Origin.OWNER, info.origin)
+        assertEquals("Undeva departe" to 1996, info.album to info.year)
+        assertEquals("JPEG", Covers.of(audio).readText())
+        assertEquals(info, store.get(audio.path))
+    }
+
+    @Test
+    fun theOwnersNamesStayWhenNothingIsFound() = runTest {
+        val audio = song("Piesa 7.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val repo = MetaRepository(store, { _, _, _ -> MetaResult.NotFound }, { _, _ -> false })
+        assertNull(repo.details(Track(audio, "Piesa 7", null, 1, 0), TitleGuess("Orizont", "Norii tăi")))
+    }
+
     @Test
     fun anAiReadingNeverRenamesATaggedSong() {
         val t = Track(File("/x.mp3"), "Norii tăi", "Orizont", 1, 0, tagged = true)

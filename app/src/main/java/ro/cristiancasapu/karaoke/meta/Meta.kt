@@ -200,6 +200,17 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         return keep(track, SongInfo(title = read?.title, artist = read?.artist, checked = true, origin = if (read != null) Origin.AI else Origin.NONE))
     }
 
+    /**
+     * #49, "Caută manual": album, year and cover asked with the names the owner typed; those names stay (OWNER).
+     * Null when nothing is found or the server cannot be reached: what the song has is kept.
+     */
+    suspend fun details(track: Track, owner: TitleGuess): SongInfo? {
+        val duration = track.durationMs.takeIf { it > 0 }?.div(1000.0)
+        val m = (fetcher.fetch(owner.artist, owner.title, duration) as? MetaResult.Found)?.meta ?: return null
+        m.cover_url?.let { covers.download(it, Covers.of(track.file)) }
+        return keep(track, store.get(track.file.path).ownedBy(owner.artist, owner.title).copy(album = m.album, year = m.year))
+    }
+
     private suspend fun found(track: Track, m: ApiMeta): SongInfo {
         m.cover_url?.let { covers.download(it, Covers.of(track.file)) }
         return SongInfo(title = m.title, artist = m.artist, album = m.album, year = m.year, origin = Origin.PROVIDER)

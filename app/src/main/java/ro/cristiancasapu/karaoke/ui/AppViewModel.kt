@@ -280,6 +280,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val info = withContext(Dispatchers.IO) { metaStore.get(path).ownedBy(g.artist, g.title).also { metaStore.put(path, it) } }
         _meta.value = _meta.value + (path to info)
         replaceTracks { all -> all.map { if (it.file.path == path) it.with(info) else it } }
+        // #49: the album, year and cover for the names typed (the owner's names stay).
+        val p = settings.current(); val token = settings.token()
+        val track = trackFor(path)
+        if (p.apiUrl.isBlank() || token.isNullOrBlank() || track == null) return@launch
+        val api = MetaApi(p.apiUrl, token, http)
+        val more = withTimeoutOrNull(ro.cristiancasapu.karaoke.lyrics.SearchBudget.META_MS) {
+            MetaRepository(metaStore, api, api).details(track, g)
+        } ?: return@launch
+        _meta.update { it + (path to more) }
+        CoverCache.changed()
+        replaceTracks { all -> all.map { if (it.file.path == path) it.with(more) else it } }
     }
 
     private fun str(id: Int, vararg args: Any) = getApplication<Application>().getString(id, *args)

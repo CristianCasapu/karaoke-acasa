@@ -43,9 +43,10 @@ class SearchBudgetTest {
         assertNull(b.step(capMs = 100) { delay(5_000); 1 })
     }
 
-    /** Final review (#1): the song details leave the server its whole 55 s inside the minute. */
+    /** Final review (#1) and #47: the details get 8 s and still leave the server its whole 50 s inside the minute. */
     @Test
     fun theDetailsLeaveTheServerItsTime() {
+        assertTrue(SearchBudget.META_MS >= 8_000)
         assertTrue(SearchBudget.META_MS + SearchBudget.SERVER_MS + 1_000 <= SearchBudget.TOTAL_MS)
     }
 }
