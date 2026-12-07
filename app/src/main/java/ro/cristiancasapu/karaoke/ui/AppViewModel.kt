@@ -8,6 +8,14 @@ import android.os.storage.StorageManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import ro.cristiancasapu.karaoke.library.cleanup.CleanupWorker
+import ro.cristiancasapu.karaoke.ui.activity.TaskKind
+import ro.cristiancasapu.karaoke.ui.activity.Task
+import ro.cristiancasapu.karaoke.ui.activity.Outcome
+import ro.cristiancasapu.karaoke.ui.activity.DoneAction
+import ro.cristiancasapu.karaoke.ui.activity.Done
+import ro.cristiancasapu.karaoke.ui.activity.BackgroundNotifier
+import ro.cristiancasapu.karaoke.ui.activity.ActivityCenter
 import ro.cristiancasapu.karaoke.library.cleanup.CleanupState
 import ro.cristiancasapu.karaoke.library.cleanup.Cleanup
 import kotlinx.coroutines.delay
@@ -129,6 +137,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         startLog()
         watchCleanup()
+        notifyInBackground()
         viewModelScope.launch {
             _meta.value = withContext(Dispatchers.IO) { metaStore.all() }
             // Looked up when a song starts: by the time the owner opens the player the cover is usually there.
@@ -145,6 +154,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun fetchMeta(path: String): SongInfo? {
+        if (settings.current().apiUrl.isBlank() || trackFor(path) == null) return null
+        return ActivityCenter.track(TaskKind.META, str(R.string.activity_meta, File(path).nameWithoutExtension)) { _ ->
+            val info = fetchMetaNow(path)
+            Outcome(info, info?.album?.let { str(R.string.toast_meta_found, it) })
+        }
+    }
+
+    private suspend fun fetchMetaNow(path: String): SongInfo? {
         val p = settings.current()
         val token = settings.token()
         if (p.apiUrl.isBlank() || token.isNullOrBlank()) return null
@@ -208,6 +225,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             states.collect { s ->
                 val was = _cleanup.value.running
                 _cleanup.value = s
+                ActivityCenter.external(CLEANUP_TASK, if (s.running) {
+                    Task(0, TaskKind.CLEANUP, str(R.string.cleanup_title) + (if (s.phase.isNotBlank()) " · ${s.phase}" else ""),
+                        s.done.takeIf { s.total > 0 }, s.total.takeIf { it > 0 }, s.what.ifBlank { null })
+                } else null)
+                if (was && !s.running) {
+                    val id = s.lastId
+                    val r = id?.let { withContext(Dispatchers.IO) { Cleanup.report(app, it) } }
+                    if (r != null) ActivityCenter.finish(Done(TaskKind.CLEANUP, CleanupWorker.summary(app, r), true, DoneAction.Report(id)))
+                }
                 // A batch ended: names and metadata changed on disk.
                 if (was && !s.running) {
                     _meta.value = withContext(Dispatchers.IO) { metaStore.all() }
@@ -245,6 +271,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun stopCleanup() { runCatching { Cleanup.cancel(getApplication()) } }
+
+    /** The batch whose report is open (Task 10's screen), from the toast's "Raport". */
+    val reportOpen = MutableStateFlow<String?>(null)
+
+    fun onDoneAction(a: DoneAction) = when (a) {
+        is DoneAction.Report -> reportOpen.value = a.batchId
+    }
+
+    private fun notifyInBackground() = viewModelScope.launch {
+        ActivityCenter.finished.collect { d ->
+            // The cleanup's own worker posts its result; the rest is posted here when the app is not on screen.
+            if (!Cleanup.visible && d.kind != TaskKind.CLEANUP) BackgroundNotifier.post(getApplication(), d)
+        }
+    }
+
+    private companion object {
+        const val CLEANUP_TASK = -1L
+    }
 
     // The tree asks for every visible folder: the filtered tracks and each listing are computed once,
     // until the library, the filter, the marks or the folders on disk change.
@@ -343,6 +387,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             replaceTracks { all -> all.map { t -> moved[t.file]?.let { t.copy(file = it) } ?: t } }
             remapMarks(moved)
             rescan(*(moved.keys + moved.values).toTypedArray())
+            ActivityCenter.finish(Done(TaskKind.MOVE, str(R.string.toast_moved, moved.size, dest.name), true, null))
             null
         }
         is MoveResult.Conflict -> str(R.string.move_conflict, r.names.joinToString(", "))
@@ -357,6 +402,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             replaceTracks { all -> all.map { if (it.file == track.file) it.copy(file = r.file, title = null) else it } }
             remapMarks(mapOf(track.file to r.file))
             rescan(track.file, r.file)
+            ActivityCenter.finish(Done(TaskKind.RENAME, str(R.string.toast_renamed, r.file.name), true, null))
             null
         }
         FileOpResult.InvalidName -> str(R.string.name_invalid)
@@ -423,11 +469,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         lyricsFor = path
         _lyrics.value = LyricsUi.Loading
         viewModelScope.launch {
+          ActivityCenter.track(TaskKind.LYRICS, str(R.string.activity_lyrics, File(path).nameWithoutExtension)) { _ ->
+           var wasLocal = false
+           run body@{
             val audio = File(path)
             val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
             val fetcher = api()
             val repo = LyricsRepository(fetcher ?: LyricsFetcher { _, _, _ -> ApiResult.Error("") })
             val local = if (force) null else withContext(Dispatchers.IO) { repo.readLocal(audio) }
+            wasLocal = local != null
             // Lyrics are looked up with the artist and title the metadata found, the file name being the fallback.
             if (local == null && fetcher != null && manual == null) withTimeoutOrNull(12_000) { metaFor(path) }
             val loaded = when {
@@ -435,14 +485,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 force && fetcher != null -> repo.refresh(audio, manual ?: guess(audio), duration)
                 else -> fetcher?.let { repo.load(audio, guess(audio), duration) }
             }
-            if (path != lyricsFor) return@launch
+            if (path != lyricsFor) return@body
             if (loaded?.source == LyricsSource.API && !loaded.lyrics!!.synced) settings.markEdited(path, false)
             val notFound = loaded != null && loaded.lyrics == null && (loaded.problem == null || loaded.problem == ApiResult.NotFound)
             if (notFound && fetcher != null) {
                 // Not found as "artist + title": every version by title, then the AI's reading of the file name.
                 val next = findVersions(fetcher, audio, manual ?: guess(audio), duration, back = null, askAi = manual == null)
                 if (path == lyricsFor) _lyrics.value = next
-                return@launch
+                return@body
             }
             _lyrics.value = when {
                 loaded == null -> if (force && previous is LyricsUi.Shown) previous else LyricsUi.NoServer
@@ -451,6 +501,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (loaded?.lyrics != null && loaded.problem != null) _notice.value = message(loaded.problem)
             if (force && loaded == null) _notice.value = str(R.string.lyrics_no_server)
+           }
+           lyricsOutcome(path, quiet = wasLocal)
+          }
+        }
+    }
+
+    /** The toast after a lyrics search: what the panel now shows (nothing for lyrics read from disk). */
+    private fun lyricsOutcome(path: String, quiet: Boolean): Outcome<Unit> {
+        if (quiet || path != lyricsFor) return Outcome(Unit, null)
+        return when (val l = _lyrics.value) {
+            is LyricsUi.Shown -> Outcome(Unit, str(R.string.toast_lyrics_found, File(path).nameWithoutExtension))
+            is LyricsUi.Versions -> Outcome(Unit, str(R.string.versions_found, l.versions.size))
+            is LyricsUi.Suggest -> Outcome(Unit, str(R.string.lyrics_not_found), ok = false)
+            is LyricsUi.Message -> Outcome(Unit, l.text, ok = false)
+            else -> Outcome(Unit, null)
         }
     }
 
@@ -479,13 +544,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         lyricsFor = path
         _lyrics.value = LyricsUi.Loading
         viewModelScope.launch {
+          ActivityCenter.track(TaskKind.VERSIONS, str(R.string.activity_versions, File(path).nameWithoutExtension)) { _ ->
+           run body@{
             val audio = File(path)
             val api = api()
             val next = if (api == null) LyricsUi.NoServer else {
                 val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
                 findVersions(api, audio, start ?: guess(audio), duration, back, askAi = start == null)
             }
-            if (path != lyricsFor) return@launch
+            if (path != lyricsFor) return@body
             // Nothing new by hand: keep the lyrics the song had and say so.
             if (next is LyricsUi.Suggest && back is LyricsUi.Shown) {
                 _lyrics.value = back
@@ -493,6 +560,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 _lyrics.value = next
             }
+           }
+           lyricsOutcome(path, quiet = false)
+          }
         }
     }
 
@@ -505,6 +575,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val l = loaded.lyrics ?: run { _notice.value = message(loaded.problem); return@launch }
             if (!l.synced) settings.markEdited(path, false)
             _lyrics.value = LyricsUi.Shown(l, isEdited(path, l))
+            ActivityCenter.finish(Done(TaskKind.LYRICS, str(R.string.toast_version_saved), true, null))
             if (loaded.problem != null) _notice.value = message(loaded.problem)
         }
     }
@@ -554,7 +625,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val token = settings.token()
             if (p.apiUrl.isBlank() || token.isNullOrBlank()) return@launch
             _negative.value = NegStage.Downloading(0)
-            val r = NegativeClient(p.apiUrl, token, http).create(text, dest) { _negative.value = it }
+            val r = ActivityCenter.track(TaskKind.NEGATIVE, str(R.string.activity_negative)) { pr ->
+                val out = NegativeClient(p.apiUrl, token, http).create(text, dest) { st ->
+                    _negative.value = st
+                    when (st) {
+                        is NegStage.Downloading -> pr.set(st.percent, 100)
+                        is NegStage.Separating -> pr.set(st.percent, 100)
+                        else -> Unit
+                    }
+                }
+                when (out) {
+                    is NegStage.Done -> Outcome(out, str(R.string.toast_negative_done, out.file.name))
+                    is NegStage.Failed -> Outcome(out, out.message ?: out.error.name, ok = false)
+                    else -> Outcome(out, null)
+                }
+            }
             if (r is NegStage.Done) {
                 val (artist, title) = FileName.complete(r.file, null, null)
                 val track = Track(r.file, title, artist, 0, System.currentTimeMillis() / 1000)
@@ -648,7 +733,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         updatesDir().listFiles()?.forEach { it.delete() }
         _update.value = UpdateUi.Downloading(rel, 0)
-        val apk = Downloader(http).fetch(rel.apkUrl, rel.size, target) { pct -> _update.value = UpdateUi.Downloading(rel, pct) }
+        val apk = ActivityCenter.track(TaskKind.UPDATE, str(R.string.activity_update, rel.version)) { pr ->
+            val f = Downloader(http).fetch(rel.apkUrl, rel.size, target) { pct -> _update.value = UpdateUi.Downloading(rel, pct); pr.set(pct, 100) }
+            if (f != null) Outcome(f, str(R.string.toast_update_done, rel.version)) else Outcome(null, str(R.string.update_failed, "descărcare"), ok = false)
+        }
         _update.value = if (apk != null) UpdateUi.Ready(rel, apk) else UpdateUi.Failed(str(R.string.update_failed, "descărcare"))
     }
 

@@ -198,4 +198,24 @@
     <string name="cleanup_summary">Am redenumit %1$d · %2$d nesigure · %3$d neschimbate</string>
     <string name="cleanup_summary_tags"> · %1$d fără tag-uri scrise</string>
     <string name="cleanup_summary_deferred"> · %1$d amânate (AI indisponibil)</string>
+    <!-- Centrul de activitate -->
+    <string name="close">Închide</string>
+    <string name="activity_title">Ce se întâmplă</string>
+    <string name="activity_idle">Nu rulează nimic acum.</string>
+    <string name="activity_recent">Ultimele rezultate</string>
+    <string name="activity_more">+%1$d</string>
+    <string name="activity_report">Raport</string>
+    <string name="activity_channel">Rezultatele operațiilor</string>
+    <string name="activity_lyrics">Caut versurile · %1$s</string>
+    <string name="activity_versions">Caut variante · %1$s</string>
+    <string name="activity_meta">Caut albumul și coperta · %1$s</string>
+    <string name="activity_negative">Fac negativul</string>
+    <string name="activity_update">Descarc actualizarea %1$s</string>
+    <string name="toast_lyrics_found">Am găsit versurile: %1$s</string>
+    <string name="toast_version_saved">Versurile alese au fost salvate</string>
+    <string name="toast_meta_found">Am găsit albumul: %1$s</string>
+    <string name="toast_negative_done">Negativul e gata: %1$s</string>
+    <string name="toast_update_done">Actualizarea %1$s e descărcată</string>
+    <string name="toast_moved">Am mutat %1$d fișiere în %2$s</string>
+    <string name="toast_renamed">Am redenumit: %1$s</string>
 </resources>

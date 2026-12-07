@@ -1,5 +1,10 @@
 package ro.cristiancasapu.karaoke.ui
 
+import kotlinx.coroutines.delay
+import ro.cristiancasapu.karaoke.ui.activity.Done
+import ro.cristiancasapu.karaoke.ui.activity.ActivityPanel
+import ro.cristiancasapu.karaoke.ui.activity.ActivityFrame
+import ro.cristiancasapu.karaoke.ui.activity.ActivityCenter
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -129,7 +134,14 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
     val lyrics by vm.lyrics.collectAsState()
     val meta by vm.meta.collectAsState()
     LaunchedEffect(now.path) { vm.loadLyrics(now.path) }
+    val running by ActivityCenter.running.collectAsState()
+    val recent by ActivityCenter.recent.collectAsState()
+    var toast by remember { mutableStateOf<Done?>(null) }
+    var panel by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { ActivityCenter.finished.collect { toast = it } }
+    LaunchedEffect(toast) { if (toast != null) { delay(6_000); toast = null } }
 
+    ActivityFrame(running, toast, onOpen = { panel = true }, onAction = vm::onDoneAction, onDismiss = { toast = null }) {
     when (screen) {
         Screen.Library -> Column(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) { UpdateBanner(vm) }
@@ -202,6 +214,8 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
         }
         Screen.About -> AboutScreen(firstTime = false, onClose = { vm.screen.value = Screen.Library }, extra = extraAbout)
     }
+    }
+    if (panel) ActivityPanel(running, recent, onStopCleanup = vm::stopCleanup, onAction = vm::onDoneAction, onClose = { panel = false })
     LaunchedEffect(lib) { refresh++ }
     notice?.let { MessageDialog(it) { vm.clearNotice() } }
 }

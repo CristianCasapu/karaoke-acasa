@@ -224,17 +224,25 @@ class PhoneShotTest {
         return audio
     }
 
-    private fun player(state: LyricsUi, name: String, title: String = "Dacă ploaia s-ar opri, iar cerul s-ar deschide peste noi doi") {
+    private fun player(
+        state: LyricsUi,
+        name: String,
+        title: String = "Dacă ploaia s-ar opri, iar cerul s-ar deschide peste noi doi",
+        running: List<ro.cristiancasapu.karaoke.ui.activity.Task> = emptyList(),
+        toast: ro.cristiancasapu.karaoke.ui.activity.Done? = null,
+    ) {
         val p = PlayerConnection(ApplicationProvider.getApplicationContext(), connect = false)
         val audio = songWithCover()
         rule.setContent {
             KaraokeTheme {
-                PlayerScreen(
-                    NowPlaying(audio.path, title, "Cargo și Prietenii de la Timișoara", true, 237_000),
-                    p, state, 32, false,
-                    onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
-                    info = ro.cristiancasapu.karaoke.meta.SongInfo(album = "Spiritus Sancti", year = 1995),
-                )
+                ro.cristiancasapu.karaoke.ui.activity.ActivityFrame(running, toast, onOpen = {}, onAction = {}, onDismiss = {}) {
+                    PlayerScreen(
+                        NowPlaying(audio.path, title, "Cargo și Prietenii de la Timișoara", true, 237_000),
+                        p, state, 32, false,
+                        onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
+                        info = ro.cristiancasapu.karaoke.meta.SongInfo(album = "Spiritus Sancti", year = 1995),
+                    )
+                }
             }
         }
         Thread.sleep(300) // the cover is decoded off the main thread
@@ -269,4 +277,22 @@ class PhoneShotTest {
 
     @Test @Config(qualifiers = "w600dp-h360dp-land-xhdpi")
     fun shownOnATinyPhoneSideways() = player(shown, "shown-tiny-land.png")
+
+    private val busy = listOf(
+        ro.cristiancasapu.karaoke.ui.activity.Task(1, ro.cristiancasapu.karaoke.ui.activity.TaskKind.CLEANUP, "Curăț biblioteca", 37, 412, "Cargo - Ploaia - negativ.mp3"),
+        ro.cristiancasapu.karaoke.ui.activity.Task(2, ro.cristiancasapu.karaoke.ui.activity.TaskKind.LYRICS, "Caut versurile · Cargo - Ploaia", null, null, null),
+    )
+    private val result = ro.cristiancasapu.karaoke.ui.activity.Done(
+        ro.cristiancasapu.karaoke.ui.activity.TaskKind.CLEANUP, "Am redenumit 372 · 21 nesigure · 7 neschimbate", true,
+        ro.cristiancasapu.karaoke.ui.activity.DoneAction.Report("b1"),
+    )
+
+    @Test @Config(qualifiers = "w390dp-h844dp-port-xxhdpi")
+    fun activityOnAPhoneUpright() = player(shown, "activity-phone-upright.png", running = busy, toast = result)
+
+    @Test @Config(qualifiers = "w600dp-h360dp-land-xhdpi")
+    fun activityOnATinyPhoneSideways() = player(shown, "activity-tiny-land.png", running = busy, toast = result)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun activityOnATablet() = player(shown, "activity-tablet.png", running = busy, toast = result)
 }

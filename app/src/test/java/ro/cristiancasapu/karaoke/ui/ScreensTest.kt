@@ -216,4 +216,26 @@ class ScreensTest {
         rule.setContent { KaraokeTheme { NegativeScreen("x", null, hasServer = false, dest = java.io.File("/s/Music"), roots = emptyList(), onStart = { _, _ -> }, onPlay = {}, onBack = {}) } }
         rule.onNodeWithText("Fă negativul").assertIsNotEnabled()
     }
+
+    @Test
+    fun spinnerShowsCurrentTaskText() {
+        var opened = false
+        val t = ro.cristiancasapu.karaoke.ui.activity.Task(1, ro.cristiancasapu.karaoke.ui.activity.TaskKind.LYRICS, "Caut versurile · Cargo - Ploaia", null, null, null)
+        rule.setContent { KaraokeTheme { ro.cristiancasapu.karaoke.ui.activity.ActivityBar(listOf(t)) { opened = true } } }
+        rule.onNodeWithText("Caut versurile · Cargo - Ploaia").assertIsDisplayed().performClick()
+        assertTrue(opened)
+    }
+
+    @Test
+    fun toastShowsResultAndAction() {
+        var action: ro.cristiancasapu.karaoke.ui.activity.DoneAction? = null
+        val d = ro.cristiancasapu.karaoke.ui.activity.Done(
+            ro.cristiancasapu.karaoke.ui.activity.TaskKind.CLEANUP, "Am redenumit 3 · 0 nesigure · 1 neschimbate", true,
+            ro.cristiancasapu.karaoke.ui.activity.DoneAction.Report("b1"),
+        )
+        rule.setContent { KaraokeTheme { ro.cristiancasapu.karaoke.ui.activity.DoneToast(d, onAction = { action = it }, onDismiss = {}) } }
+        rule.onNodeWithText("Am redenumit 3 · 0 nesigure · 1 neschimbate").assertIsDisplayed()
+        rule.onNodeWithText("Raport").performClick()
+        assertEquals(ro.cristiancasapu.karaoke.ui.activity.DoneAction.Report("b1"), action)
+    }
 }
