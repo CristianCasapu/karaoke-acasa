@@ -32,4 +32,16 @@ class FolderPickerTest {
         rule.onNodeWithText("Pop").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("În acest dosar: 3 piese").fetchSemanticsNodes().isNotEmpty() }
     }
+
+    /** Emulator 2026-12-07: the picker shows the same numbers as the library (its subfolders included), not a disk count. */
+    @Test
+    fun theLibrarysNumbersAreShown() {
+        val root = tmp.newFolder("Muzică")
+        val pop = File(root, "Pop").apply { mkdirs() }
+        File(pop, "Melodia 1.mp3").writeText("a")
+        rule.setContent { KaraokeTheme { FolderPicker(root, 0, onDismiss = {}, onPick = {}, confirmText = false, countOf = { if (it == pop) 7 else null }) } }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("7 piese").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Pop").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("În acest dosar: 7 piese").fetchSemanticsNodes().isNotEmpty() }
+    }
 }

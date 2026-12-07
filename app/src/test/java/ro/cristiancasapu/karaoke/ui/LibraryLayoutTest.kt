@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -224,6 +225,21 @@ class LibraryLayoutTest {
     }
 
     /** Visual test 2026-12-07: "1 selectate" read wrong; Romanian plurals for the selection count. */
+    /** Emulator 2026-12-07: on a phone the selection actions wrap below, all in sight, none behind a sideways scroll. */
+    @Test @Config(qualifiers = "ro-w411dp-h891dp-port-420dpi") @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun everySelectionActionIsInSightOnAPhone() {
+        library(step = UiStep.LARGE)
+        rule.onNodeWithText("Melodia numărul 2").performTouchInput { longClick() }
+        val width = rule.onRoot().fetchSemanticsNode().size.width
+        (listOf("Mută în…", "Stele…", "Marchează ca negativ", "Redenumește").map { rule.onNodeWithText(it) } + rule.onNodeWithContentDescription("Renunță")).forEach { n ->
+            // Unclipped: boundsInRoot is cut at the parent's edge and would hide a button pushed off screen.
+            val node = n.fetchSemanticsNode()
+            val left = node.positionInRoot.x
+            assertTrue("$left + ${node.size.width} în afara lățimii $width", left >= 0f && left + node.size.width <= width)
+        }
+        rule.assertAllClickablesAtLeast()
+    }
+
     @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
     fun selectionCountUsesRomanianPlurals() {
         library()

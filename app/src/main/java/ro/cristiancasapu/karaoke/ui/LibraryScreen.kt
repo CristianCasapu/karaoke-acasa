@@ -300,17 +300,17 @@ fun LibraryScreen(
             if (filter != KindFilter.ALL && !filterInMenu) room -= tagW
             val pillOnTop = sideways && playingNow && room >= NOW_PILL_MIN
             Column(Modifier.fillMaxSize().imePadding()) {
-                // ---- one row on top: where you are, then search, show/sort, menu (spec 5.2) ----
-                Row(
-                    Modifier.fillMaxWidth().testTag("top-row").heightIn(min = TOUCH)
-                        .then(if (selecting) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
-                        .padding(horizontal = pad - 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    if (selecting) {
+                // ---- selecting: the actions wrap onto more rows, all in sight (emulator 2026-12-07: a sideways
+                // scroll hid them on a phone, and took the ✕ away with it) ----
+                if (selecting) {
+                    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                    androidx.compose.foundation.layout.FlowRow(
+                        Modifier.fillMaxWidth().testTag("top-row").heightIn(min = TOUCH).padding(horizontal = pad - 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         TouchIconButton(Icons.Filled.Clear, stringResource(R.string.cancel), { selected = emptySet() })
-                        Text(pluralStringResource(R.plurals.selected, selected.size, selected.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(end = 8.dp))
+                        Text(pluralStringResource(R.plurals.selected, selected.size, selected.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp))
                         FilledTonalButton(onClick = { moving = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.move_to), fontSize = ui.label) }
                         FilledTonalButton(onClick = { rating = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.stars_menu), fontSize = ui.label) }
                         val allNeg = selected.all { Kinds.of(it, marks) == Kind.NEGATIVE }
@@ -321,7 +321,15 @@ fun LibraryScreen(
                         if (selected.size == 1) {
                             FilledTonalButton(onClick = { renaming = selected.first() }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.rename), fontSize = ui.label) }
                         }
-                    } else {
+                    }
+                } else {
+                // ---- one row on top: where you are, then search, show/sort, menu (spec 5.2) ----
+                Row(
+                    Modifier.fillMaxWidth().testTag("top-row").heightIn(min = TOUCH).padding(horizontal = pad - 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    run {
                         if (showSearch) {
                             SearchField(Modifier.weight(1f))
                         } else {
@@ -346,6 +354,7 @@ fun LibraryScreen(
                         if (pillOnTop) NowPill(nowPlaying, onOpenPlayer, onToggle, onStop, Modifier.widthIn(max = 300.dp))
                         MoreMenu(activityInMenu, filterInMenu)
                     }
+                }
                 }
 
                 Row(
@@ -448,7 +457,12 @@ fun LibraryScreen(
         StarsDialog(title, initial, onSave = { s -> onRate(chosen, s); selected = emptySet(); rating = false }, onDismiss = { rating = false })
     }
     if (moving) {
-        FolderPicker(root, selected.size, roots = roots, onDismiss = { moving = false }, onPick = { dest ->
+        // The same numbers as the library shows (emulator 2026-12-07: a disk count disagreed with them).
+        val countOf: (File) -> Int? = { d ->
+            val parent = if (d in roots) root else d.parentFile
+            parent?.let { p -> entriesOf(p, sort, "").filterIsInstance<Entry.Folder>().firstOrNull { it.dir == d }?.trackCount }
+        }
+        FolderPicker(root, selected.size, roots = roots, countOf = countOf, onDismiss = { moving = false }, onPick = { dest ->
             moving = false
             message = onMove(selected.toList(), dest)
             selected = emptySet()
@@ -696,6 +710,8 @@ fun FolderPicker(
     confirmText: Boolean = true,
     roots: List<File> = emptyList(),
     pickLabel: Int = R.string.root_use,
+    /** The library's own count for a folder (its subfolders included); null: counted on disk (folders not in it). */
+    countOf: (File) -> Int? = { null },
 ) {
     var at by remember { mutableStateOf(root) }
     var confirm by remember { mutableStateOf(false) }
@@ -708,10 +724,11 @@ fun FolderPicker(
     var here by remember(at) { mutableStateOf(0) }
     var counts by remember(subdirs) { mutableStateOf(emptyMap<File, Int>()) }
     LaunchedEffect(at, subdirs) {
+        // The library's numbers on the main thread (its listings are cached there); only the disk is asked off it.
+        val libHere = if (at == Roots.HOME) 0 else countOf(at)
+        val lib = subdirs.associateWith(countOf)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val h = if (at == Roots.HOME) 0 else songsIn(at)
-            val c = subdirs.associateWith(::songsIn)
-            h to c
+            (libHere ?: songsIn(at)) to lib.mapValues { (d, n) -> n ?: songsIn(d) }
         }.let { (h, c) -> here = h; counts = c }
     }
     AlertDialog(
