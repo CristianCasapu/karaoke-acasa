@@ -3,6 +3,7 @@ package ro.cristiancasapu.karaoke.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -65,7 +66,14 @@ internal fun sizeLabel(bytes: Long): String =
 
 /** "Detalii": read-only facts about one song; the album and the year only when the server found them. */
 @Composable
-fun SongDetailsDialog(t: Track, info: SongInfo?, onDismiss: () -> Unit) {
+fun SongDetailsDialog(t: Track, info: SongInfo?, onDismiss: () -> Unit, onSearchInfo: ((ro.cristiancasapu.karaoke.lyrics.TitleGuess) -> Unit)? = null) {
+    var searching by remember { mutableStateOf(false) }
+    if (searching && onSearchInfo != null) {
+        InfoSearchDialog(ro.cristiancasapu.karaoke.lyrics.TitleGuess(t.artist, t.title ?: t.label), onDismiss = { searching = false }) { g ->
+            searching = false; onDismiss(); onSearchInfo(g)
+        }
+        return
+    }
     val lines = buildList {
         add(stringResource(R.string.details_duration, formatTime(t.durationMs)))
         add(stringResource(R.string.details_folder, t.file.parentFile?.name ?: ""))
@@ -79,6 +87,32 @@ fun SongDetailsDialog(t: Track, info: SongInfo?, onDismiss: () -> Unit) {
         title = { Text(t.label) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { lines.forEach { Text(it, style = MaterialTheme.typography.titleMedium) } } },
         confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.close)) } },
+        // #49: album, year and cover by the names the owner gives.
+        dismissButton = onSearchInfo?.let { { TextButton(onClick = { searching = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.info_search)) } } },
+    )
+}
+
+/** #49: the artist and the title, filled in and correctable; "Caută" asks the server for the details. */
+@Composable
+private fun InfoSearchDialog(start: ro.cristiancasapu.karaoke.lyrics.TitleGuess, onDismiss: () -> Unit, onSearch: (ro.cristiancasapu.karaoke.lyrics.TitleGuess) -> Unit) {
+    var artist by remember { mutableStateOf(start.artist.orEmpty()) }
+    var title by remember { mutableStateOf(start.title) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.info_search)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                androidx.compose.material3.OutlinedTextField(artist, { artist = it }, singleLine = true, textStyle = MaterialTheme.typography.titleLarge,
+                    label = { Text(stringResource(R.string.info_artist)) }, modifier = Modifier.fillMaxWidth())
+                androidx.compose.material3.OutlinedTextField(title, { title = it }, singleLine = true, textStyle = MaterialTheme.typography.titleLarge,
+                    label = { Text(stringResource(R.string.info_title)) }, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSearch(ro.cristiancasapu.karaoke.lyrics.TitleGuess(artist.trim().ifEmpty { null }, title.trim())) },
+                enabled = title.isNotBlank(), modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.info_search_go)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

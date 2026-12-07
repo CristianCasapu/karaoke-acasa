@@ -157,6 +157,8 @@ fun LibraryScreen(
     onFindAll: (List<Track>) -> Unit = {},
     /** #44: the lyrics of one song, searched again without opening the player. */
     onLyricsAgain: (Track) -> Unit = {},
+    /** #49: "Caută informațiile" from a song's Detalii. */
+    onSearchInfo: (Track, ro.cristiancasapu.karaoke.lyrics.TitleGuess) -> Unit = { _, _ -> },
     /** #44 "Detalii": what the server found about the song (album, year), if anything. */
     infoOf: (String) -> ro.cristiancasapu.karaoke.meta.SongInfo? = { null },
 ) {
@@ -506,7 +508,7 @@ fun LibraryScreen(
         val doomed = chosen
         TrashConfirmDialog(doomed.size, onDismiss = { deleting = false; single = null }) { onDelete(doomed); selected = emptySet(); tick++ }
     }
-    details?.let { t -> SongDetailsDialog(t, infoOf(t.file.path)) { details = null } }
+    details?.let { t -> SongDetailsDialog(t, infoOf(t.file.path), onDismiss = { details = null }, onSearchInfo = { g -> onSearchInfo(t, g) }) }
     message?.let { MessageDialog(it) { message = null } }
 }
 

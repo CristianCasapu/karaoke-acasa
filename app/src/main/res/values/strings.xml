@@ -425,4 +425,11 @@
     <!-- #47: niciun rezultat „fără versuri”; arătăm pașii următori -->
     <string name="lyrics_try_other">Versurile: alege cum le căutăm mai departe.</string>
     <string name="versions_none_new">Altă variantă nu există încă; versurile de acum rămân.</string>
+    <!-- #49: căutarea informațiilor (album, an, copertă) -->
+    <string name="info_search">Caută informațiile</string>
+    <string name="info_artist">Artistul</string>
+    <string name="info_title">Titlul</string>
+    <string name="info_search_go">Caută</string>
+    <string name="info_found">Am găsit informațiile: %1$s.</string>
+    <string name="info_try_other">Informațiile: încearcă alt nume, de exemplu fără „feat.” sau cu diacritice.</string>
 </resources>

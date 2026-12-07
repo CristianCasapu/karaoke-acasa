@@ -275,6 +275,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return info
     }
 
+    /** #49, "Caută informațiile" from Detalii: the names typed become the song's, then album, year and cover. */
+    fun searchInfo(path: String, g: TitleGuess) = viewModelScope.launch {
+        val more = rememberOwnerIdentity(path, g).join().let { _meta.value[path] }
+        _notice.value = more?.album?.let { str(R.string.info_found, listOfNotNull(it, more.year?.toString()).joinToString(", ")) }
+            ?: str(R.string.info_try_other)
+    }
+
     /** "Caută manual": what the owner typed is the song's identity from now on (first in the order of sources). */
     private fun rememberOwnerIdentity(path: String, g: TitleGuess) = viewModelScope.launch {
         val info = withContext(Dispatchers.IO) { metaStore.get(path).ownedBy(g.artist, g.title).also { metaStore.put(path, it) } }
