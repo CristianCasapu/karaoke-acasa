@@ -19,15 +19,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       # Robolectric descarcă runtime-ul Android (android-all) din Maven la prima rulare; o descărcare
       # eșuată pică testele (run 47654549142). Cache-ul îl păstrează între rulări.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
@@ -37,14 +37,14 @@ jobs:
           ! grep -rnP '[\x{015E}\x{015F}\x{0162}\x{0163}]' --include='*.kt' --include='*.xml' --include='*.md' app README.md
       - name: Lint, teste, APK debug
         run: ./gradlew --console=plain lintDebug testDebugUnitTest assembleDebug
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: karaoke-acasa-debug
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 30
       - name: Rapoarte la eșec
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: rapoarte
           path: app/build/reports/
@@ -55,12 +55,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - name: Cheia de semnare (dacă e configurată)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
