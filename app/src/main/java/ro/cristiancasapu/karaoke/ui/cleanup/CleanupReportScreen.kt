@@ -93,9 +93,9 @@ fun CleanupReportScreen(report: Report, onUndo: () -> Unit, onBack: () -> Unit, 
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 item {
                     Text(
-                        stringResource(R.string.cleanup_summary, report.renamed, report.unsure, report.unchanged) +
+                        stringResource(R.string.cleanup_summary, report.renamed, pluralStringResource(R.plurals.unsure_n, report.unsure, report.unsure), pluralStringResource(R.plurals.unchanged_n, report.unchanged, report.unchanged)) +
                             (if (report.tagFailures > 0) stringResource(R.string.cleanup_summary_tags, report.tagFailures) else "") +
-                            (if (report.deferred > 0) stringResource(R.string.cleanup_summary_deferred, report.deferred) else ""),
+                            (if (report.deferred > 0) stringResource(R.string.cleanup_summary_deferred, pluralStringResource(R.plurals.deferred_n, report.deferred, report.deferred)) else ""),
                         fontSize = 20.sp,
                     )
                     FlowRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -197,7 +197,7 @@ fun OrganizeScreen(
         Text(stringResource(R.string.organize_scope), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
             running -> Text(
-                progress?.takeIf { it.second > 0 }?.let { (done, total) -> stringResource(R.string.organize_running_n, done, total) }
+                progress?.takeIf { it.second > 0 }?.let { (done, total) -> pluralStringResource(R.plurals.organize_running_n, total, done, total) }
                     ?: stringResource(R.string.organize_running),
                 style = MaterialTheme.typography.titleMedium,
             )
@@ -217,7 +217,7 @@ fun OrganizeScreen(
             for (b in batches) {
                 Column {
                     Text(
-                        stringResource(R.string.cleanup_batch_line, CleanupFormat.date(b.started), b.files,
+                        stringResource(R.string.cleanup_batch_line, CleanupFormat.date(b.started), pluralStringResource(R.plurals.files_n, b.files, b.files),
                             stringResource(if (b.manual) R.string.cleanup_batch_manual else R.string.cleanup_batch_auto)),
                         style = MaterialTheme.typography.bodyLarge,
                     )

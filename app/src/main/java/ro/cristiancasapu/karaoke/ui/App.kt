@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -354,7 +355,7 @@ private fun RootChooser(
     val count = lib.tracks.count { it.file.path.startsWith(suggested.path + "/") }
     Centered {
         Text(stringResource(R.string.welcome_title), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
-        Text(stringResource(R.string.root_found, suggested.path, count), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.root_found, suggested.path, pluralStringResource(R.plurals.songs, count, count)), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Button(onClick = { onPick(suggested) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.root_use), style = MaterialTheme.typography.titleLarge) }
             OutlinedButton(onClick = { other = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.root_other), style = MaterialTheme.typography.titleLarge) }

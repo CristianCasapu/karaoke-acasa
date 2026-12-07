@@ -7,7 +7,7 @@
     <string name="perm_explain">Ca să găsesc muzica de pe tabletă, să salvez versurile lângă melodii și să pot organiza piesele pe dosare, am nevoie de acces la fișiere.</string>
     <string name="perm_button">Dă acces la fișiere</string>
     <string name="perm_notif_explain">Ca să vezi melodia și butoanele și cu ecranul blocat, permite notificările.</string>
-    <string name="root_found">Am găsit muzica în %1$s (%2$d piese). Folosim acest dosar?</string>
+    <string name="root_found">Am găsit muzica în %1$s (%2$s). Folosim acest dosar?</string>
     <string name="root_none">Nu am găsit muzică pe tabletă. Dacă ai copiat piese, apasă „Caută din nou” sau alege dosarul în care sunt.</string>
     <string name="settings_server_title">Serverul de versuri</string>
     <string name="now_sounding">Se cântă acum</string>
@@ -46,7 +46,6 @@
     <string name="sort_za">Z–A</string>
     <string name="sort_newest">Cele mai noi</string>
     <string name="sort_oldest">Cele mai vechi</string>
-    <string name="folder_count">%1$d piese</string>
     <string name="empty_folder">Dosarul e gol.</string>
     <string name="no_results">Nicio piesă găsită.</string>
     <string name="up">Înapoi</string>
@@ -61,7 +60,11 @@
         <item quantity="few">%1$d piese selectate</item>
         <item quantity="other">%1$d de piese selectate</item>
     </plurals>
-    <string name="move_confirm">Muți %1$d piese în „%2$s”? Versurile salvate se mută odată cu ele.</string>
+    <plurals name="move_confirm">
+        <item quantity="one">Muți o piesă în „%2$s”? Versurile ei se mută odată cu ea.</item>
+        <item quantity="few">Muți %1$d piese în „%2$s”? Versurile lor se mută odată cu ele.</item>
+        <item quantity="other">Muți %1$d de piese în „%2$s”? Versurile lor se mută odată cu ele.</item>
+    </plurals>
     <string name="move_conflict">Nu am mutat nimic: în dosarul ales există deja %1$s.</string>
     <string name="name_invalid">Numele nu e valid.</string>
     <string name="name_exists">Există deja un fișier sau dosar cu acest nume.</string>
@@ -127,7 +130,11 @@
     <string name="find">Caută</string>
     <string name="replace_with">Înlocuiește cu</string>
     <string name="whole_words">Doar cuvinte întregi</string>
-    <string name="replaced_n">Am înlocuit de %1$d ori.</string>
+    <plurals name="replaced_n">
+        <item quantity="one">Am înlocuit o dată.</item>
+        <item quantity="few">Am înlocuit de %d ori.</item>
+        <item quantity="other">Am înlocuit de %d de ori.</item>
+    </plurals>
     <string name="save_failed">Nu am putut salva versurile. Verifică spațiul liber de pe tabletă.</string>
     <string name="busy_playing">Piesa se redă acum. Oprește-o sau pornește alta, apoi încearcă din nou.</string>
     <string name="update_installing">Se instalează actualizarea…</string>
@@ -208,9 +215,9 @@
     <string name="cleanup_phase_run">Redenumesc</string>
     <string name="cleanup_progress">%1$s · %2$d/%3$d · %4$s</string>
     <string name="cleanup_stop">Oprește</string>
-    <string name="cleanup_summary">Am redenumit %1$d · %2$d nesigure · %3$d neschimbate</string>
+    <string name="cleanup_summary">Am redenumit %1$d · %2$s · %3$s</string>
     <string name="cleanup_summary_tags">" · %1$d fără tag-uri scrise"</string>
-    <string name="cleanup_summary_deferred">" · %1$d amânate (AI indisponibil)"</string>
+    <string name="cleanup_summary_deferred">" · %1$s"</string>
     <!-- Centrul de activitate -->
     <string name="close">Închide</string>
     <string name="activity_title">Ce se întâmplă</string>
@@ -229,7 +236,7 @@
     <string name="toast_meta_found">Am găsit albumul: %1$s</string>
     <string name="toast_negative_done">Negativul e gata: %1$s</string>
     <string name="toast_update_done">Actualizarea %1$s e descărcată</string>
-    <string name="toast_moved">Am mutat %1$d fișiere în %2$s</string>
+    <string name="toast_moved">Am mutat %1$s în %2$s</string>
     <string name="toast_renamed">Am redenumit: %1$s</string>
     <!-- Ecranele organizării -->
     <string name="report_title">Raportul organizării</string>
@@ -252,10 +259,10 @@
     <string name="cleanup_auto">Organizează automat fișierele noi</string>
     <string name="cleanup_undo_list">Organizări anterioare</string>
     <string name="cleanup_undo_one">Anulează</string>
-    <string name="cleanup_batch_line">%1$s · %2$d fișiere · %3$s</string>
+    <string name="cleanup_batch_line">%1$s · %2$s · %3$s</string>
     <string name="cleanup_batch_manual">pornită de tine</string>
     <string name="cleanup_batch_auto">automată</string>
-    <string name="toast_undone">Am anulat organizarea: %1$d fișiere</string>
+    <string name="toast_undone">Am anulat organizarea: %1$s</string>
     <string name="undo_running">Anulez organizarea</string>
     <string name="busy_cleanup">Organizarea rulează acum; o poți anula după ce se termină.</string>
     <!-- Volum -->
@@ -271,9 +278,9 @@
     <string name="reason_rename_failed">Nu am putut redenumi fișierul</string>
     <string name="reason_tags_failed">Tag-urile nu au putut fi scrise</string>
     <string name="reason_error">A apărut o eroare la acest fișier</string>
-    <string name="cleanup_ai_reading">AI-ul citește %1$d nume</string>
+    <string name="cleanup_ai_reading">AI-ul citește %1$s</string>
     <string name="activity_failed">Nu a reușit. Detaliile sunt în jurnalul aplicației.</string>
-    <string name="toast_undone_partial">Am anulat organizarea pentru %1$d fișiere. %2$d nu au putut fi puse înapoi (numele vechi e ocupat sau fișierul lipsește); le poți anula din nou din Organizare librărie.</string>
+    <string name="toast_undone_partial">Am anulat organizarea pentru %1$s. %2$s</string>
     <!-- Ascultă și alege -->
     <string name="choose_open">Ascultă și alege</string>
     <string name="choose_title">Care e numele melodiei?</string>
@@ -313,7 +320,11 @@
     <string name="activity_menu">Activitate</string>
     <string name="filter_show_all">Arată toate (acum: %1$s)</string>
     <string name="lyrics_share_now">Pe ecranul acesta, cu butoanele alese, versurile primesc %1$d%%.</string>
-    <string name="organize_running_n">Organizarea rulează acum: %1$d din %2$d fișiere.</string>
+    <plurals name="organize_running_n">
+        <item quantity="one">Organizarea rulează acum: %1$d din un fișier.</item>
+        <item quantity="few">Organizarea rulează acum: %1$d din %2$d fișiere.</item>
+        <item quantity="other">Organizarea rulează acum: %1$d din %2$d de fișiere.</item>
+    </plurals>
     <string name="stop_playback">Oprește redarea</string>
     <!-- Favorite și stele (spec 2026-12-07) -->
     <string name="favorites_folder">Muzică favorită</string>
@@ -333,5 +344,35 @@
         <item quantity="one">Câte stele are piesa?</item>
         <item quantity="few">Câte stele au cele %1$d piese?</item>
         <item quantity="other">Câte stele au cele %1$d de piese?</item>
+    </plurals>
+    <plurals name="files_n">
+        <item quantity="one">un fișier</item>
+        <item quantity="few">%d fișiere</item>
+        <item quantity="other">%d de fișiere</item>
+    </plurals>
+    <plurals name="names_n">
+        <item quantity="one">un nume</item>
+        <item quantity="few">%d nume</item>
+        <item quantity="other">%d de nume</item>
+    </plurals>
+    <plurals name="unsure_n">
+        <item quantity="one">%d nesigur</item>
+        <item quantity="few">%d nesigure</item>
+        <item quantity="other">%d de nesigure</item>
+    </plurals>
+    <plurals name="unchanged_n">
+        <item quantity="one">%d neschimbat</item>
+        <item quantity="few">%d neschimbate</item>
+        <item quantity="other">%d de neschimbate</item>
+    </plurals>
+    <plurals name="deferred_n">
+        <item quantity="one">%d amânat (AI indisponibil)</item>
+        <item quantity="few">%d amânate (AI indisponibil)</item>
+        <item quantity="other">%d de amânate (AI indisponibil)</item>
+    </plurals>
+    <plurals name="undone_failed">
+        <item quantity="one">Unul nu a putut fi pus înapoi (numele vechi e ocupat sau fișierul lipsește); îl poți anula din nou din Organizare librărie.</item>
+        <item quantity="few">%d nu au putut fi puse înapoi (numele vechi e ocupat sau fișierul lipsește); le poți anula din nou din Organizare librărie.</item>
+        <item quantity="other">%d nu au putut fi puse înapoi (numele vechi e ocupat sau fișierul lipsește); le poți anula din nou din Organizare librărie.</item>
     </plurals>
 </resources>

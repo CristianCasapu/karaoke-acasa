@@ -21,7 +21,7 @@ import java.io.File
 
 /** Spec 5.4: "Organizare librărie" is its own screen, opened from ⋮; no banner, no section in Settings. */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35], qualifiers = "w360dp-h640dp-port")
+@Config(sdk = [35], qualifiers = "ro-w360dp-h640dp-port")
 class OrganizeScreenTest {
     @get:Rule val rule = createComposeRule()
 

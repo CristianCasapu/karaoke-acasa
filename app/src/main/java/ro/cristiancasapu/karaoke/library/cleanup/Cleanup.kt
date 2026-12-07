@@ -210,7 +210,7 @@ object Cleanup {
             },
             scan = { paths -> MediaScannerConnection.scanFile(ctx, paths.toTypedArray(), null, null) },
         )
-        val planner = CleanupPlanner(meta, { names -> lyrics.parseBatch(names) }, TagFile::read) { n -> ctx.getString(R.string.cleanup_ai_reading, n) }
+        val planner = CleanupPlanner(meta, { names -> lyrics.parseBatch(names) }, TagFile::read) { n -> ctx.getString(R.string.cleanup_ai_reading, ctx.resources.getQuantityString(R.plurals.names_n, n, n)) }
         return CleanupDeps(planner, runner, journal, dir(ctx), { store.all() }, { settings.current().kindMarks })
     }
 }

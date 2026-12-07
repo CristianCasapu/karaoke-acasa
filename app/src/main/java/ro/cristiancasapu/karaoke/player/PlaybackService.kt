@@ -13,6 +13,8 @@ import androidx.media3.session.MediaSessionService
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
 
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(ro.cristiancasapu.karaoke.ui.RoLocale.wrap(base))
+
     override fun onCreate() {
         super.onCreate()
         val player = ExoPlayer.Builder(this)

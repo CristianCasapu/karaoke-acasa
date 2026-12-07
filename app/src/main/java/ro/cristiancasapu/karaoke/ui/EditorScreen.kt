@@ -128,7 +128,7 @@ fun EditorScreen(
                             n += r.count
                             if (r.count > 0) fields[i] = TextFieldValue(r.text)
                         }
-                        info = ctx.getString(R.string.replaced_n, n)
+                        info = ctx.resources.getQuantityString(R.plurals.replaced_n, n, n)
                     },
                     enabled = find.isNotEmpty(),
                     modifier = Modifier.heightIn(min = TOUCH),

@@ -242,6 +242,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun str(id: Int, vararg args: Any) = getApplication<Application>().getString(id, *args)
+    private fun plural(id: Int, n: Int) = getApplication<Application>().resources.getQuantityString(id, n, n)
 
     fun volumeRoots(): Set<File> {
         val sm = getApplication<Application>().getSystemService(StorageManager::class.java)
@@ -446,7 +447,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_cleanup.value.running) { _notice.value = str(R.string.busy_cleanup); return@launch }
         val u = ActivityCenter.track(TaskKind.CLEANUP, str(R.string.undo_running)) { _ ->
             val r = CleanupJournal(Cleanup.dir(getApplication())).undo(id, metaStore) { m -> remapMarks(m) }
-            Outcome(r, if (r.failed == 0) str(R.string.toast_undone, r.restored) else str(R.string.toast_undone_partial, r.restored, r.failed), r.failed == 0)
+            Outcome(r, if (r.failed == 0) str(R.string.toast_undone, plural(R.plurals.files_n, r.restored)) else str(R.string.toast_undone_partial, plural(R.plurals.files_n, r.restored), plural(R.plurals.undone_failed, r.failed)), r.failed == 0)
         }
         AppLog.i("cleanup", "anulată", mapOf("id" to id, "files" to u.restored, "failed" to u.failed))
         // The undone files were renamed or rewritten: without this they can leave Android's index and the library.
@@ -577,7 +578,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             replaceTracks { all -> all.map { t -> moved[t.file]?.let { t.copy(file = it) } ?: t } }
             remapMarks(moved)
             rescan(*(moved.keys + moved.values).toTypedArray())
-            ActivityCenter.finish(Done(TaskKind.MOVE, str(R.string.toast_moved, moved.size, dest.name), true, null))
+            ActivityCenter.finish(Done(TaskKind.MOVE, str(R.string.toast_moved, plural(R.plurals.files_n, moved.size), dest.name), true, null))
             null
         }
         is MoveResult.Conflict -> str(R.string.move_conflict, r.names.joinToString(", "))

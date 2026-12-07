@@ -724,7 +724,7 @@ fun FolderPicker(
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            text = { Text(stringResource(R.string.move_confirm, count, at.name)) },
+            text = { Text(pluralStringResource(R.plurals.move_confirm, count, count, at.name)) },
             confirmButton = { TextButton(onClick = { confirm = false; onPick(at) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.move_here)) } },
             dismissButton = { TextButton(onClick = { confirm = false }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.cancel)) } },
         )

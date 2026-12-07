@@ -143,9 +143,9 @@ class CleanupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
 
         /** "Am redenumit 372 · 21 nesigure · 7 neschimbate" (spec 5.9). */
         fun summary(ctx: Context, r: Report): String = buildString {
-            append(ctx.getString(R.string.cleanup_summary, r.renamed, r.unsure, r.unchanged))
+            append(ctx.getString(R.string.cleanup_summary, r.renamed, ctx.resources.getQuantityString(R.plurals.unsure_n, r.unsure, r.unsure), ctx.resources.getQuantityString(R.plurals.unchanged_n, r.unchanged, r.unchanged)))
             if (r.tagFailures > 0) append(ctx.getString(R.string.cleanup_summary_tags, r.tagFailures))
-            if (r.deferred > 0) append(ctx.getString(R.string.cleanup_summary_deferred, r.deferred))
+            if (r.deferred > 0) append(ctx.getString(R.string.cleanup_summary_deferred, ctx.resources.getQuantityString(R.plurals.deferred_n, r.deferred, r.deferred)))
         }
     }
 }
