@@ -125,7 +125,7 @@ fun SettingsScreen(
                 valueRange = Prefs.FONT_MIN.toFloat()..Prefs.FONT_MAX.toFloat(),
                 steps = (Prefs.FONT_MAX - Prefs.FONT_MIN) / Prefs.FONT_STEP - 1,
             )
-            Text(stringResource(R.string.text_preview), fontSize = prefs.fontSp.sp)
+            Text(stringResource(R.string.text_preview), fontSize = prefs.fontSp.sp, lineHeight = (prefs.fontSp * 1.25f).sp)
             HorizontalDivider()
             OutlinedTextField(
                 url, { url = it },

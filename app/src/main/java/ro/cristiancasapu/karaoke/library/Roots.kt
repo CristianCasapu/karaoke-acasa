@@ -15,6 +15,10 @@ object Roots {
         return files.filter { f -> files.none { other -> other != f && inside(f, other) } }
     }
 
+    /** Only the songs inside the chosen music folders: what the app may rename or tag (never the rest of the phone). */
+    fun within(roots: List<File>, tracks: List<Track>): List<Track> =
+        tracks.filter { t -> roots.any { inside(t.file, it) } }
+
     fun home(roots: List<File>, tracks: List<Track>): List<Entry.Folder> = roots.map { r ->
         val ts = tracks.filter { inside(it.file, r) }
         Entry.Folder(r, ts.size, ts.maxOfOrNull { it.dateAddedSec } ?: 0, ts.minOfOrNull { it.dateAddedSec } ?: 0)

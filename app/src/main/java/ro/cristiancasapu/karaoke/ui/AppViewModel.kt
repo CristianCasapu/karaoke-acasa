@@ -272,7 +272,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val fresh = Cleanup.seen(app).update(tracks.map { it.file.path })
             if (Cleanup.autoBatch(fresh, settings.current().autoCleanup, Cleanup.firstDone(app))) {
                 val set = fresh.toHashSet()
-                if (Cleanup.start(app, manual = false, tracks.filter { it.file.path in set })) {
+                val batch = chosen(tracks).filter { it.file.path in set }
+                if (batch.isNotEmpty() && Cleanup.start(app, manual = false, batch)) {
                     AppLog.i("cleanup", "lot automat", mapOf("files" to fresh.size))
                 }
             }
@@ -284,8 +285,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val lib = _library.value as? Library.Ready ?: return false
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
-            val started = runCatching { Cleanup.start(app, manual = true, lib.tracks) }.getOrDefault(false)
-            AppLog.i("cleanup", if (started) "pornită manual" else "deja rulează", mapOf("files" to lib.tracks.size))
+            val mine = chosen(lib.tracks)
+            val started = mine.isNotEmpty() && runCatching { Cleanup.start(app, manual = true, mine) }.getOrDefault(false)
+            AppLog.i("cleanup", if (started) "pornită manual" else "nepornită", mapOf("files" to mine.size))
         }
         return true
     }
@@ -346,6 +348,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Files not yet in the owner's format, for the first-time banner; 0 once a manual cleanup ran (spec 5.7). */
+    /** Organizing renames and tags files: only inside the folders chosen in Settings, never the rest of the phone. */
+    private suspend fun chosen(tracks: List<Track>): List<Track> =
+        Roots.within(Roots.normalize(settings.current().musicRoots), tracks)
+
+    private fun recount() { (_library.value as? Library.Ready)?.let { countToClean(it.tracks) } }
+
     private val _toClean = MutableStateFlow(0)
     val toClean: StateFlow<Int> = _toClean
 
@@ -353,7 +361,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         if (Cleanup.firstDone(app)) { _toClean.value = 0; return@launch }
         val marks = settings.current().kindMarks
-        _toClean.value = tracks.count { !TargetName.isTarget(it.file.nameWithoutExtension, Kinds.of(it, marks)) }
+        _toClean.value = chosen(tracks).count { !TargetName.isTarget(it.file.nameWithoutExtension, Kinds.of(it, marks)) }
     }
 
     private val _batches = MutableStateFlow<List<JournalSummary>>(emptyList())
@@ -841,13 +849,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setAutoUpdate(v: Boolean) = viewModelScope.launch { settings.setAutoUpdate(v) }
 
     fun setFont(v: Int) = viewModelScope.launch { settings.setFont(v) }
+    fun stopPlayback() = player.stop()
     fun setUiSize(v: ro.cristiancasapu.karaoke.ui.theme.UiStep) = viewModelScope.launch { settings.setUiSize(v) }
     fun setLyricsShare(v: Int) = viewModelScope.launch { settings.setLyricsShare(v) }
     fun setPlayMode(m: ro.cristiancasapu.karaoke.player.PlayMode) = viewModelScope.launch { settings.setPlayMode(m) }
     fun setKaraoke(v: Boolean) = viewModelScope.launch { settings.setKaraoke(v) }
     fun setSort(v: Sort) = viewModelScope.launch { settings.setSort(v) }
-    fun setRoot(v: File) = viewModelScope.launch { settings.addMusicRoot(v.path) }
-    fun removeRoot(v: String) = viewModelScope.launch { settings.removeMusicRoot(v) }
+    fun setRoot(v: File) = viewModelScope.launch { settings.addMusicRoot(v.path); recount() }
+    fun removeRoot(v: String) = viewModelScope.launch { settings.removeMusicRoot(v); recount() }
     fun setAboutShown() = viewModelScope.launch { settings.setAboutShown() }
 
     override fun onCleared() {

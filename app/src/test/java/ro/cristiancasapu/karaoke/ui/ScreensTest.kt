@@ -1,5 +1,6 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
@@ -72,6 +73,26 @@ class ScreensTest {
         rule.setContent { KaraokeTheme { LyricsPanel(LyricsUi.Message("Nu am găsit versurile acestei melodii."), 32, false, -1, {}, {}, {}, {}) } }
         rule.mainClock.advanceTimeBy(LYRICS_CONTROLS_HIDE_MS + 1_000)
         rule.onNodeWithText("Caută manual").assertIsDisplayed()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp-port")
+    fun textPreviewLinesDoNotOverlapAtTheLargestSize() {
+        rule.setContent {
+            KaraokeTheme {
+                SettingsScreen(
+                    ro.cristiancasapu.karaoke.settings.Prefs(fontSp = 64), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" },
+                    onFont = {}, onAddRoot = {}, onRemoveRoot = {},
+                )
+            }
+        }
+        // Each line of the preview needs at least 64 x 1.2 dp, or wrapped lines are drawn over each other.
+        val node = rule.onNodeWithText("Așa arată versurile").fetchSemanticsNode()
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        val lines = layouts.first().lineCount
+        val h = node.size.height
+        with(rule.density) { assertTrue("preview ${h.toDp()} for $lines lines", h.toDp() >= (lines * 64 * 1.2f).dp) }
     }
 
     @Test

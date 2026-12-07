@@ -17,6 +17,14 @@ class RootsTest {
     }
 
     @Test
+    fun withinKeepsOnlyTheChosenFoldersAndNothingWhenNoneIsChosen() {
+        // The owner's report: 240 files "to organize" came from the whole phone (camera, WhatsApp), not the chosen folder.
+        val tracks = listOf(t("/s/Music/a.mp3"), t("/s/Music/x/b.mp3"), t("/s/DCIM/Camera/v.mp4"), t("/s/Musicale/c.mp3"))
+        assertEquals(listOf("/s/Music/a.mp3", "/s/Music/x/b.mp3"), Roots.within(listOf(File("/s/Music")), tracks).map { it.file.path })
+        assertEquals(emptyList<Track>(), Roots.within(emptyList(), tracks))
+    }
+
+    @Test
     fun homeListsEachRootWithItsSongs() {
         val tracks = listOf(t("/s/Music/a.mp3"), t("/s/Music/x/b.mp3"), t("/s/Download/c.mp3"), t("/s/Other/d.mp3"))
         val home = Roots.home(listOf(File("/s/Music"), File("/s/Download")), tracks)
