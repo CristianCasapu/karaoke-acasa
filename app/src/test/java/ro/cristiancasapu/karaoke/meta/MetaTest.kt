@@ -161,6 +161,13 @@ class MetaTest {
         assertEquals("Norii tăi", Track(audio, "Norii tai", "Orizont", 1, 0, tagged = true).with(info).title)
     }
 
+    /** #47, owner's order (2026-12-06): app, tags, file name, guessing, AI last: the AI fills only what the name lacks. */
+    @Test
+    fun anAiReadingNeverOverridesAnArtistTheFileNameGave() {
+        val t = Track(File("/Orizont - Norii tai.mp3"), "Norii tai", "Orizont", 1, 0)
+        assertEquals("Norii tai" to "Orizont", t.with(SongInfo(title = "Alt", artist = "Altul", origin = Origin.AI)).let { it.title to it.artist })
+    }
+
     @Test
     fun anAiReadingNeverRenamesATaggedSong() {
         val t = Track(File("/x.mp3"), "Norii tăi", "Orizont", 1, 0, tagged = true)

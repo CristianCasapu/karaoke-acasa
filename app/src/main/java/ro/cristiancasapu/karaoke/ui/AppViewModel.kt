@@ -753,10 +753,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     tracks.map { it.file },
                     hasLyrics = { f -> withContext(Dispatchers.IO) { repo.readLocal(f)?.lyrics != null } },
                     // Quietly: one "album found" toast per song would bury the result.
-                    meta = { f -> if (_meta.value[f.path] == null) fetchMetaNow(f.path) },
+                    meta = { f -> if (_meta.value[f.path] == null) withTimeoutOrNull(ro.cristiancasapu.karaoke.lyrics.SearchBudget.META_MS) { fetchMetaNow(f.path) } },
                     find = { f ->
                         val duration = trackFor(f.path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
-                        val l = repo.loadWithin(ro.cristiancasapu.karaoke.lyrics.SearchBudget(), f, guess(f), duration)
+                        // The whole chain (#47): artist + title, versions by title, the AI's reading; under a minute.
+                        val l = ro.cristiancasapu.karaoke.lyrics.QuietLyrics.find(repo, fetcher, f, guess(f), duration, ro.cristiancasapu.karaoke.lyrics.SearchBudget(), refresh = false)
                         if (l.lyrics == null && (l.problem == ApiResult.Offline || l.problem == ApiResult.Unauthorized)) throw ro.cristiancasapu.karaoke.lyrics.BulkLyrics.NoServer()
                         l.lyrics != null
                     },
@@ -779,7 +780,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val name = track.file.nameWithoutExtension
             ActivityCenter.track(TaskKind.LYRICS, str(R.string.activity_lyrics, name)) { _ ->
                 val duration = track.durationMs.takeIf { it > 0 }?.div(1000.0)
-                val l = LyricsRepository(fetcher).refreshWithin(ro.cristiancasapu.karaoke.lyrics.SearchBudget(), track.file, guess(track.file), duration)
+                val budget = ro.cristiancasapu.karaoke.lyrics.SearchBudget()
+                // The details first, so the lyrics are searched with the names they found (#47), then the whole chain.
+                budget.step(ro.cristiancasapu.karaoke.lyrics.SearchBudget.META_MS) { metaFor(path) }
+                val l = ro.cristiancasapu.karaoke.lyrics.QuietLyrics.find(LyricsRepository(fetcher), fetcher, track.file, guess(track.file), duration, budget, refresh = true)
                 Outcome(Unit, str(if (l.lyrics != null) R.string.toast_lyrics_found else R.string.lyrics_again_none, name), ok = l.lyrics != null)
             }
             forgetListings()

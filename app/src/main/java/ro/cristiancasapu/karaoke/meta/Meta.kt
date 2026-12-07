@@ -211,10 +211,12 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
     }
 }
 
-/** A track with what the app found for it (only where the tags have nothing). */
+/** A track with what the app found for it: confirmed details always, an AI reading only where the name says nothing. */
 fun Track.with(info: SongInfo?): Track = when {
     info == null -> this
-    info.trusted || !tagged -> copy(title = info.title ?: title, artist = info.artist ?: artist)
+    info.trusted -> copy(title = info.title ?: title, artist = info.artist ?: artist)
+    // The AI comes last (#47): it names an untagged song only when the file name gave no artist.
+    !tagged && artist == null -> copy(title = info.title ?: title, artist = info.artist ?: artist)
     else -> this
 }
 
