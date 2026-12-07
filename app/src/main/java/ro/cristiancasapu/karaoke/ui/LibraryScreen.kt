@@ -581,35 +581,9 @@ private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boo
         val base = t.file.nameWithoutExtension
         File(t.file.parentFile, "$base.lrc").exists() || File(t.file.parentFile, "$base.txt").exists()
     }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-            .heightIn(min = ui.row)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CoverArt(
-            t.file, Modifier.size(ui.button), 14.dp, ui.icon, maxPx = 168,
-            // Visual test 2026-12-07: the waveform means "sounding now"; a paused or ended song keeps only its coloured title.
-            overlay = when { selected -> Icons.Filled.CheckCircle; sounding -> Icons.Filled.GraphicEq; else -> null },
-            overlayLabel = if (!selected && sounding) stringResource(R.string.now_sounding) else null,
-            accent = Color(palette.accent),
-        )
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                t.label,
-                fontSize = ui.listTitle, lineHeight = ui.listTitle * 1.25f, fontWeight = FontWeight.SemiBold,
-                color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                listOfNotNull(t.artist ?: stringResource(R.string.unknown_artist), if (showFolder) t.file.parentFile?.name else null).joinToString("  ·  "),
-                fontSize = ui.label, lineHeight = ui.label * 1.3f, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
+    // The marks and the time: beside the title on a tablet, under it on a phone (emulator 2026-12-07: with ⋮ the
+    // title shrank to a few letters).
+    val extras: @Composable (Dp) -> Unit = { badgePad ->
         if (favorite) {
             Icon(Icons.Filled.Favorite, stringResource(R.string.favorite_mark), Modifier.size(ui.label.value.dp + 8.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(12.dp))
@@ -619,7 +593,7 @@ private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boo
                 stringResource(R.string.negative_badge),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = badgePad),
             )
             Spacer(Modifier.width(8.dp))
         }
@@ -628,12 +602,50 @@ private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boo
                 stringResource(R.string.lyrics_badge),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary).padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary).padding(horizontal = 12.dp, vertical = badgePad),
             )
             Spacer(Modifier.width(16.dp))
         }
         Text(formatTime(t.durationMs), fontSize = ui.label, lineHeight = ui.label * 1.3f, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (menu != null) menu() else Spacer(Modifier.width(8.dp))
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val narrow = maxWidth < 560.dp
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                .heightIn(min = ui.row)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CoverArt(
+                t.file, Modifier.size(ui.button), 14.dp, ui.icon, maxPx = 168,
+                // Visual test 2026-12-07: the waveform means "sounding now"; a paused or ended song keeps only its coloured title.
+                overlay = when { selected -> Icons.Filled.CheckCircle; sounding -> Icons.Filled.GraphicEq; else -> null },
+                overlayLabel = if (!selected && sounding) stringResource(R.string.now_sounding) else null,
+                accent = Color(palette.accent),
+            )
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    t.label,
+                    fontSize = ui.listTitle, lineHeight = ui.listTitle * 1.25f, fontWeight = FontWeight.SemiBold,
+                    color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                // On a phone the title keeps the whole width; the marks and the time share the artist's line.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        listOfNotNull(t.artist ?: stringResource(R.string.unknown_artist), if (showFolder) t.file.parentFile?.name else null).joinToString("  ·  "),
+                        fontSize = ui.label, lineHeight = ui.label * 1.3f, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (narrow) { Spacer(Modifier.width(8.dp)); extras(2.dp) }
+                }
+            }
+            if (!narrow) extras(6.dp)
+            if (menu != null) menu() else Spacer(Modifier.width(8.dp))
+        }
     }
 }
 

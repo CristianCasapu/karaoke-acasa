@@ -129,4 +129,23 @@ class SongMenuTest {
         rule.onNodeWithText("Melodia numărul 1").assertIsDisplayed()
         rule.onNodeWithText("3:20").assertIsDisplayed()
     }
+
+    /** Emulator 2026-12-07: with ⋮ on a phone the title shrank to "Belie…"; there the badges and time go under it. */
+    @Test @Config(qualifiers = "ro-w411dp-h891dp-port-420dpi") @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theTitleKeepsItsRoomOnAPhone() {
+        val dir = tmp.newFolder("Pop românesc")
+        // A short title, as on the emulator (8 letters); a long one is cut at this size whatever the layout.
+        val f = File(dir, "Melodia unu.mp3").apply { writeText("a") }
+        File(dir, "Melodia unu.lrc").writeText("[00:01]a")
+        library(listOf(Track(f, "Melodia unu", "Artistul 1", 200_000, 0)), step = UiStep.LARGE)
+        val title = rule.onNodeWithText("Melodia unu", useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        title.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        val lay = layouts.first()
+        val menu = rule.onNodeWithContentDescription("Acțiuni pentru „Melodia unu”").fetchSemanticsNode()
+        assertTrue("titlul e tăiat: ${title.size} la x=${title.positionInRoot.x}, text ${lay.multiParagraph.width}/${lay.size}, ⋮ la ${menu.positionInRoot.x}", !lay.isLineEllipsized(0))
+        rule.onNodeWithText("versuri").assertIsDisplayed()
+        rule.onNodeWithText("3:20").assertIsDisplayed()
+    }
 }
+
