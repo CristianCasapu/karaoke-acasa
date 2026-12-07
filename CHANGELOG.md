@@ -12,6 +12,7 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 - Editorul de versuri: pe tabletă, literele ă â î ș ț Ă Â Î Ș Ț stau pe un singur rând.
 - Setări: serverul are titlul lui de secțiune, iar „Actualizări” arată ca celelalte secțiuni; tot rândul „Actualizări automate” se poate atinge.
 - Cititorul de ecran anunță bara de poziție din player și piesa care se cântă.
+- „o piesă selectată” (era „1 selectate”).
 
 ## [0.7.2] - 2026-12-07
 ### Reparat

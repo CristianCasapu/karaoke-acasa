@@ -294,7 +294,7 @@ fun LibraryScreen(
                 ) {
                     if (selecting) {
                         TouchIconButton(Icons.Filled.Clear, stringResource(R.string.cancel), { selected = emptySet() })
-                        Text(stringResource(R.string.selected, selected.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(end = 8.dp))
+                        Text(pluralStringResource(R.plurals.selected, selected.size, selected.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(end = 8.dp))
                         FilledTonalButton(onClick = { moving = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.move_to), fontSize = ui.label) }
                         val allNeg = selected.all { Kinds.of(it, marks) == Kind.NEGATIVE }
                         FilledTonalButton(

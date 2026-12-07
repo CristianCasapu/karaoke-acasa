@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -217,5 +219,15 @@ class LibraryLayoutTest {
     fun soundingMarkWhilePlaying() {
         library()
         rule.onNodeWithContentDescription("Se cântă acum").assertExists()
+    }
+
+    /** Visual test 2026-12-07: "1 selectate" read wrong; Romanian plurals for the selection count. */
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun selectionCountUsesRomanianPlurals() {
+        library()
+        rule.onNodeWithText("Melodia numărul 2").performTouchInput { longClick() }
+        rule.onNodeWithText("o piesă selectată").assertExists()
+        rule.onNodeWithText("Melodia numărul 3").performClick()
+        rule.onNodeWithText("2 piese selectate").assertExists()
     }
 }

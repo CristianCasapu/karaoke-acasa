@@ -56,7 +56,11 @@
     <string name="move_here">Mută aici</string>
     <string name="rename">Redenumește</string>
     <string name="new_name">Numele nou</string>
-    <string name="selected">%1$d selectate</string>
+    <plurals name="selected">
+        <item quantity="one">o piesă selectată</item>
+        <item quantity="few">%1$d piese selectate</item>
+        <item quantity="other">%1$d de piese selectate</item>
+    </plurals>
     <string name="move_confirm">Muți %1$d piese în „%2$s”? Versurile salvate se mută odată cu ele.</string>
     <string name="move_conflict">Nu am mutat nimic: în dosarul ales există deja %1$s.</string>
     <string name="name_invalid">Numele nu e valid.</string>
