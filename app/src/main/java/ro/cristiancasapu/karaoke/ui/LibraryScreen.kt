@@ -149,10 +149,14 @@ fun LibraryScreen(
     onActivity: () -> Unit = {},
     ratings: Map<String, Int> = emptyMap(),
     onRate: (List<Track>, Int?) -> Unit = { _, _ -> },
+    /** The folder shown last (back from the player, the settings): reopened if it is still one of the music folders. */
+    startDir: File? = null,
 ) {
-    // Opens on the first music folder, so songs are visible right away (the tree shows the others).
-    var dir by remember(root) { mutableStateOf(if (root == Roots.HOME) roots.firstOrNull() ?: root else root) }
-    var expanded by remember(root) { mutableStateOf(roots.take(1).toSet()) }
+    // Opens where it was, else on the first music folder, so songs are visible right away (the tree shows the others).
+    val startRoot = startDir?.let { s -> roots.firstOrNull { s == it || s.path.startsWith(it.path + File.separator) } }
+    val start = startDir?.takeIf { it == Roots.FAVORITES || startRoot != null }
+    var dir by remember(root) { mutableStateOf(start ?: if (root == Roots.HOME) roots.firstOrNull() ?: root else root) }
+    var expanded by remember(root) { mutableStateOf((listOfNotNull(startRoot) + roots.take(1)).toSet()) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(setOf<Track>()) }
     var menu by remember { mutableStateOf(false) }

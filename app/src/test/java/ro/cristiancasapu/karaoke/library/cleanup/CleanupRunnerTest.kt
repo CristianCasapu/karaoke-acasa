@@ -108,6 +108,19 @@ class CleanupRunnerTest {
         assertTrue(journal.list().none { it.id == "b6" })
     }
 
+    /** Emulator test 2026-12-07: the files "Anulează" rewrote leave Android's index; they are reported to be indexed again. */
+    @Test
+    fun undoReportsTheFilesItWrote() = runTest {
+        val f = song("vechi.mp3"); val g = song("altul.mp3")
+        TagFile.write(f, Tags("Vechi", "Titlu vechi", null, null, null), setOf(Field.ARTIST, Field.TITLE))
+        runner.run("b7", listOf(
+            item(f, "Cargo", "Ploaia", meta = ApiMeta("Ploaia", "Cargo", "Album", 1995, null, "itunes")),
+            item(g, "Artist", "Titlu"),
+        ), manual = true) { _, _, _ -> }
+        val u = journal.undo("b7", store) {}
+        assertEquals(setOf(f, g), u.touched.toSet())
+    }
+
     private fun stopAt(at: Int): (Int, Int, String) -> Unit = { n, _, _ -> if (n == at) throw CancellationException("Oprește") }
 
     @Test

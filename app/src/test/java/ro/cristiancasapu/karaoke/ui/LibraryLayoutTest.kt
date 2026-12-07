@@ -322,4 +322,34 @@ class LibraryLayoutTest {
         assertEquals(0, rule.onAllNodesWithText("o piesă").fetchSemanticsNodes().size)
         assertTrue(rule.onAllNodesWithText("3 piese").fetchSemanticsNodes().isNotEmpty())
     }
+
+    private fun reopened(start: File?) = rule.setContent {
+        KaraokeTheme(dark = false) {
+            LibraryScreen(
+                root = music, roots = listOf(music), sort = Sort.AZ,
+                entriesOf = { d, _, _ -> if (d == music) listOf(Entry.Folder(pop, 12, 0, 0)) else songs },
+                nowPlaying = NowPlaying(),
+                onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                onSettings = {}, onAbout = {}, refreshKey = 0,
+                startDir = start,
+            )
+        }
+    }
+
+    /** Emulator test 2026-12-07: back from the player the library jumped to the first folder; it reopens where it was. */
+    @Test
+    fun reopensInTheFolderItWasIn() {
+        reopened(pop)
+        rule.onNodeWithText("Melodia numărul 1").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Înapoi").assertIsDisplayed()
+    }
+
+    /** A remembered folder outside the music folders (removed, or never one) is not opened. */
+    @Test
+    fun rememberedFolderOutsideTheRootsIsIgnored() {
+        reopened(File("/s/Altceva"))
+        rule.onNodeWithText("Pop românesc").assertIsDisplayed()
+        assertEquals(0, rule.onAllNodesWithText("Melodia numărul 1").fetchSemanticsNodes().size)
+    }
 }

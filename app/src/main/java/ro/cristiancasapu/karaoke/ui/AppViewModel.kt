@@ -449,6 +449,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Outcome(r, if (r.failed == 0) str(R.string.toast_undone, r.restored) else str(R.string.toast_undone_partial, r.restored, r.failed), r.failed == 0)
         }
         AppLog.i("cleanup", "anulată", mapOf("id" to id, "files" to u.restored, "failed" to u.failed))
+        // The undone files were renamed or rewritten: without this they can leave Android's index and the library.
+        if (u.touched.isNotEmpty()) withContext(Dispatchers.IO) { withTimeoutOrNull(30_000) { MusicIndex.index(getApplication(), u.touched) } }
         reportOpen.value = null
         _meta.value = withContext(Dispatchers.IO) { metaStore.all() }
         CoverCache.changed()

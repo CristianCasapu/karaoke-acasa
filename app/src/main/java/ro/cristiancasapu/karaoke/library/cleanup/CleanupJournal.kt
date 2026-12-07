@@ -42,7 +42,8 @@ data class JournalStep(
 private data class JournalFile(val id: String, val manual: Boolean, val started: Long, val finished: Boolean = false, val steps: List<JournalStep> = emptyList())
 
 /** What "Anulează" managed: files put back, and files that could not be (their steps stay in the journal). */
-data class UndoResult(val restored: Int, val failed: Int)
+/** [touched]: the files undo renamed or rewrote; Android must index them again or they leave the library. */
+data class UndoResult(val restored: Int, val failed: Int, val touched: List<File> = emptyList())
 
 data class JournalSummary(val id: String, val manual: Boolean, val started: Long, val files: Int, val finished: Boolean)
 
@@ -113,6 +114,7 @@ class CleanupJournal(private val dir: File) {
         val j = synchronized(this@CleanupJournal) { load(id) } ?: return@withContext UndoResult(0, 0)
         var restored = 0
         val failed = mutableListOf<JournalStep>()
+        val touched = mutableListOf<File>()
         for (s in j.steps.sortedByDescending { it.n }) {
             val from = File(s.from)
             val to = s.to?.let(::File)
@@ -120,7 +122,7 @@ class CleanupJournal(private val dir: File) {
                 // The process died around the rename: put it back only if it happened.
                 if (to != null && to != from && to.isFile && !from.exists()) {
                     val r = FileOps.rename(to, Sidecar.base(from))
-                    if (r is FileOpResult.Ok) { onMoved(mapOf(to to r.file)); store?.remap(mapOf(to.path to r.file.path)); restored++ }
+                    if (r is FileOpResult.Ok) { onMoved(mapOf(to to r.file)); store?.remap(mapOf(to.path to r.file.path)); restored++; touched += r.file }
                     else failed += s
                 }
                 continue
@@ -145,11 +147,11 @@ class CleanupJournal(private val dir: File) {
             if (!ok) { failed += s; continue }
             // What the cleanup wrote in the app's metadata goes too: the next look-up starts from the old state.
             if (s.info != null) store?.put(from.path, s.info) else store?.remove(from.path, s.to ?: s.from)
-            if (changed) restored++
+            if (changed) { restored++; touched += current }
         }
         synchronized(this@CleanupJournal) {
             if (failed.isEmpty()) delete(id) else save(j.copy(steps = failed))
         }
-        UndoResult(restored, failed.size)
+        UndoResult(restored, failed.size, touched)
     }
 }
