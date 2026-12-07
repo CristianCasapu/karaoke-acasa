@@ -170,7 +170,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** One step up or down for the song now playing (the menu stays open). */
     fun transposeBy(delta: Int) {
         val path = player.state.value.path ?: return
-        viewModelScope.launch { settings.setTranspose(path, Transpose.clamp(transposeNow.value + delta)) }
+        viewModelScope.launch { settings.shiftTranspose(path, delta) }
     }
 
     /** The song follows the general step again. */

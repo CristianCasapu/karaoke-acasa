@@ -161,7 +161,14 @@ class Settings(
         val m = Transpose.decode(it[K.transpose].orEmpty()) - path
         it[K.transpose] = Transpose.encode(if (n == null || Transpose.clamp(n) == general) m else m + (path to Transpose.clamp(n)))
     }
-    suspend fun setTransposeGeneral(n: Int) = context.store.edit { it[K.transposeGeneral] = Transpose.clamp(n) }
+    /** #41: one step for [path] inside the store's own edit, so quick taps add up. */
+    suspend fun shiftTranspose(path: String, delta: Int) = context.store.edit {
+        it[K.transpose] = Transpose.encode(Transpose.shift(Transpose.decode(it[K.transpose].orEmpty()), it[K.transposeGeneral] ?: 0, path, delta))
+    }
+    suspend fun setTransposeGeneral(n: Int) = context.store.edit {
+        it[K.transposeGeneral] = Transpose.clamp(n)
+        it[K.transpose] = Transpose.encode(Transpose.withGeneral(Transpose.decode(it[K.transpose].orEmpty()), n))
+    }
     suspend fun remapTranspose(moves: Map<String, String>) = context.store.edit {
         it[K.transpose] = Transpose.remap(it[K.transpose].orEmpty(), moves)
     }

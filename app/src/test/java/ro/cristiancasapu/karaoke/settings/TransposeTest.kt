@@ -42,4 +42,20 @@ class TransposeTest {
         assertEquals(3, Transpose.effective("/a.mp3", own, -1))
         assertEquals(-1, Transpose.effective("/b.mp3", own, -1))
     }
+
+    /** #41 review: two quick taps on "+" are two steps, each from what is stored, not from the screen's value. */
+    @Test
+    fun stepsAddUpFromWhatIsStored() {
+        var own = emptyMap<String, Int>()
+        repeat(2) { own = Transpose.shift(own, 0, "/m/a.mp3", +1) }
+        assertEquals(mapOf("/m/a.mp3" to 2), own)
+        assertEquals(emptyMap<String, Int>(), Transpose.shift(mapOf("/m/a.mp3" to 1), 0, "/m/a.mp3", -1))
+        assertEquals(mapOf("/m/a.mp3" to 4), Transpose.shift(mapOf("/m/a.mp3" to 4), 0, "/m/a.mp3", +1))
+    }
+
+    /** #41 review: a song set the same as the new general step needs no setting of its own. */
+    @Test
+    fun aNewGeneralStepDropsTheSongsThatMatchIt() {
+        assertEquals(mapOf("/m/b.mp3" to -1), Transpose.withGeneral(mapOf("/m/a.mp3" to 2, "/m/b.mp3" to -1), 2))
+    }
 }

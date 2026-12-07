@@ -18,6 +18,15 @@ object Transpose {
     /** The player's pitch factor (speed stays 1): 2^(n/12). */
     fun pitch(n: Int): Float = 2.0.pow(clamp(n) / 12.0).toFloat()
 
+    /** One step more or less for [path], from what is stored; a song equal to the general step keeps no setting. */
+    fun shift(own: Map<String, Int>, general: Int, path: String, delta: Int): Map<String, Int> {
+        val n = clamp(effective(path, own, general) + delta)
+        return if (n == clamp(general)) own - path else own + (path to n)
+    }
+
+    /** The settings that stay once the general step is [general]: the songs equal to it go. */
+    fun withGeneral(own: Map<String, Int>, general: Int): Map<String, Int> = own.filterValues { it != clamp(general) }
+
     fun encode(m: Map<String, Int>): Set<String> = m.map { (p, n) -> "$p\t$n" }.toSet()
 
     fun decode(s: Set<String>): Map<String, Int> = s.mapNotNull { line ->
