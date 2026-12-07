@@ -16,7 +16,13 @@ object SongName {
     private val UNCLOSED = Regex("""\s[(\[][^)\]]*$""")
     private val PREFIX = Regex("""^(?:AudioTranscriberAI|y2mate\.com|ytmp3|savefrom\.net)[\s_-]*""", RegexOption.IGNORE_CASE)
     private val TRACK_NO = Regex("""^\d{1,3}(?:\s*[.)]\s*|\s*-{1,2}\s*|\s+)(?=\p{L})""")
-    private val LEAD_HANDLE = Regex("""^\s*@([\p{L}\p{N}_.]+)\s*[-–—~:|]+\s*""")
+    // "@Unu - …", "@Unu și @Doi - …": the channels before the dash are the artists.
+    private val LEAD_HANDLE = Regex("""^\s*(@[\p{L}\p{N}_.]+(?:\s*(?:și|si|&|,|x)\s*@[\p{L}\p{N}_.]+)*)\s*[-–—~:|]+\s*""", RegexOption.IGNORE_CASE)
+    private val ONE_HANDLE = Regex("""@([\p{L}\p{N}_.]+)""")
+    // "Titlu - Artist oficial": a channel's own upload names the artist after the title.
+    private val OFFICIAL_TAIL = Regex("""^(.*\S)\s+(?:oficial|official)$""", RegexOption.IGNORE_CASE)
+    // A TV channel or a studio after the title ("… Nunta TV", "… Studioul X&Y Oraș") is never part of it.
+    private val CHANNEL_TAIL = Regex("""\s+(?:\p{Lu}\p{L}*\s+TV\b|Studio(?:ul)?\s).*$""")
     private val PHONE = Regex("""(?:\btel\.?[-:\s]*)?\b0\d{2,3}[-\s.]?\d{3}[-\s.]?\d{3,4}\b|\b\d{7,}\b""", RegexOption.IGNORE_CASE)
     private val GLUED_LIVE = Regex("""(?<=\p{Ll})(?:Live|LIVE)\b""")
     private val MEANINGLESS = Regex(
@@ -48,7 +54,9 @@ object SongName {
         // "@SanduFilimon - Pentru bani…": the channel is the artist.
         var handleArtist: String? = null
         LEAD_HANDLE.find(s)?.let { m ->
-            handleArtist = m.groupValues[1].replace(Regex("""[._]+"""), " ").replace(Regex("""(?<=\p{Ll})(?=\p{Lu})"""), " ").trim()
+            handleArtist = ONE_HANDLE.replace(m.groupValues[1]) { h ->
+                h.groupValues[1].replace(Regex("""[._]+"""), " ").replace(Regex("""(?<=\p{Ll})(?=\p{Lu})"""), " ").trim()
+            }.let { SPACES.replace(it, " ").trim() }
             s = s.substring(m.range.last + 1)
         }
         // Brackets hold tags, ids and notes, never the title; nested ones go from the inside out.
@@ -70,8 +78,14 @@ object SongName {
 
         val whole = tidy(s)
         if (whole.isEmpty() || MEANINGLESS.matches(whole) || MEANINGLESS.matches(bare)) return Parsed(null, whole.ifEmpty { fileBase.trim() }, split = false, known = false)
-        if (handleArtist != null) return Parsed(handleArtist, tidy(firstPart(s)).ifEmpty { whole }, split = true)
-        val (artist, rest) = split(s)
+        if (handleArtist != null) return Parsed(handleArtist, tidy(CHANNEL_TAIL.replace(firstPart(s), "")).ifEmpty { whole }, split = true)
+        val (artist, rest0) = split(s)
+        val rest = CHANNEL_TAIL.replace(rest0.trim(), "")
+        if (artist != null) OFFICIAL_TAIL.find(rest.trim())?.let { m ->
+            val a2 = tidy(m.groupValues[1])
+            val t2 = tidy(artist)
+            if (a2.isNotEmpty() && t2.isNotEmpty()) return Parsed(a2, t2, true)
+        }
         val title = tidy(FEAT.replace(rest.trim(), ""))
         val a = artist?.let { tidy(it) }?.takeIf { it.isNotEmpty() }
         if (title.isEmpty()) return Parsed(null, a ?: whole, false)

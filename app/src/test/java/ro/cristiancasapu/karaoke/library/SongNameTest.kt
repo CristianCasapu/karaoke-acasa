@@ -61,4 +61,25 @@ class SongNameTest {
         }
         assertEquals("YouTube", SongName.parse("YouTube [8hTzP4kWn3B] (Backing Track)").title)
     }
+
+    /** Library test 2026-12-07: two channels before the dash gave the artist "și". */
+    @Test
+    fun twoChannelsAreTheArtists() {
+        ok("@LucianVarzaru și @MarinCiocan - Dorul meu de la izvor (Backing Track) (MDX v2 Voc FT)", "Lucian Varzaru și Marin Ciocan", "Dorul meu de la izvor")
+        ok("@LucianVarzaru & @MarinCiocan - Dorul meu de la izvor", "Lucian Varzaru & Marin Ciocan", "Dorul meu de la izvor")
+    }
+
+    /** Library test 2026-12-07: "Titlu - Artist oficial" is the channel's own upload: the artist comes second. */
+    @Test
+    fun officialChannelAfterTheTitleIsTheArtist() {
+        ok("Ce frumos e la izvor - Matei Corban oficial (Backing Track) (MDX v2 Voc FT) (transposed)", "Matei Corban", "Ce frumos e la izvor")
+        ok("Ce frumos e la izvor - Matei Corban Official", "Matei Corban", "Ce frumos e la izvor")
+    }
+
+    /** Library test 2026-12-07: TV channels and studios after the title were searched as part of it. */
+    @Test
+    fun tvAndStudioAfterTheTitleAreDropped() {
+        ok("Radu Ilisoi - Cum am plecat de-acasă Nunta TV (Backing Track)", "Radu Ilisoi", "Cum am plecat de-acasă")
+        ok("Vasile Cerna - Ma uit la tine ca la soare Studioul Arcada&Mia Brasov (Backing Track)", "Vasile Cerna", "Ma uit la tine ca la soare")
+    }
 }
