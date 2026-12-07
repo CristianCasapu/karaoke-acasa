@@ -434,20 +434,18 @@ private fun Verses(lyrics: Lyrics, fontSp: Int, karaoke: Boolean, currentIndex: 
     }
 }
 
-/** One verse on one line: shrinks down to 70% when too long, then ends with "…". */
+/**
+ * One verse: a long one continues on the next row at the same size, never cut with "…" nor shrunk
+ * (owner, 2026-12-07: on a phone the end of the verse was lost).
+ */
 @Composable
 private fun OneLine(text: String, fontSp: Int, color: Color, bold: Boolean, modifier: Modifier) {
-    var scale by remember(text, fontSp) { mutableFloatStateOf(1f) }
     Text(
         text = text,
         color = color,
-        fontSize = (fontSp * scale).sp,
-        lineHeight = (fontSp * scale * 1.25f).sp,
+        fontSize = fontSp.sp,
+        lineHeight = (fontSp * 1.25f).sp,
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
-        maxLines = 1,
-        softWrap = false,
-        overflow = TextOverflow.Ellipsis,
-        onTextLayout = { r -> if (r.hasVisualOverflow && scale > 0.71f) scale -= 0.05f },
         modifier = modifier,
     )
 }

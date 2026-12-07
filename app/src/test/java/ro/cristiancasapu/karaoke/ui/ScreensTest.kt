@@ -53,6 +53,25 @@ class ScreensTest {
         rule.onNodeWithText("Caută din nou versurile").assertIsDisplayed()
     }
 
+    /** Owner, 2026-12-07: a long verse continues on the next row at the same size; no "…", nothing shrunk. */
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "ro-w411dp-h891dp-port-420dpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun aLongVerseWrapsAtTheSameSize() {
+        val verse = "Am mers pe drumul lung din vale până sus la casa noastră de pe deal"
+        rule.setContent { KaraokeTheme { LyricsPanel(LyricsUi.Shown(Lyrics(false, emptyList(), "Scurt\n$verse"), false), 40, false, -1, {}, {}, {}, {}) } }
+        fun layout(text: String): androidx.compose.ui.text.TextLayoutResult {
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNodeWithText(text).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+            return layouts.first()
+        }
+        rule.waitForIdle()
+        val long = layout(verse)
+        assertTrue("rânduri: ${long.lineCount}", long.lineCount >= 2)
+        assertTrue("tăiat", !long.hasVisualOverflow)
+        assertEquals(layout("Scurt").layoutInput.style.fontSize, long.layoutInput.style.fontSize)
+    }
+
     @Test
     @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp-port")
     fun textPreviewLinesDoNotOverlapAtTheLargestSize() {
