@@ -22,7 +22,16 @@ import java.io.File
 enum class LineStatus { RENAMED, UNSURE, UNCHANGED, DEFERRED }
 
 @Serializable
-data class ReportLine(val from: String, val to: String?, val status: LineStatus, val reason: String? = null)
+data class ReportLine(
+    val from: String,
+    val to: String?,
+    val status: LineStatus,
+    val reason: String? = null,
+    /** Where the identity came from: a [ro.cristiancasapu.karaoke.library.Source] name. */
+    val source: String? = null,
+    /** Rename failed, file missing or tags not written. */
+    val error: String? = null,
+)
 
 @Serializable
 data class Report(
@@ -70,7 +79,7 @@ class CleanupRunner(
                 return@forEachIndexed
             }
             if (!it.from.isFile) {
-                lines += ReportLine(it.from.name, null, LineStatus.UNCHANGED, "fișierul nu mai există")
+                lines += ReportLine(it.from.name, null, LineStatus.UNCHANGED, "fișierul nu mai există", id.source.name, error = "fișierul nu mai există")
                 return@forEachIndexed
             }
             val dir = it.from.parentFile!!
@@ -87,7 +96,7 @@ class CleanupRunner(
                 when (val r = FileOps.rename(it.from, base)) {
                     is FileOpResult.Ok -> file = r.file
                     else -> {
-                        lines += ReportLine(it.from.name, null, LineStatus.UNCHANGED, "nu pot redenumi: $r")
+                        lines += ReportLine(it.from.name, null, LineStatus.UNCHANGED, "nu pot redenumi", id.source.name, error = "nu pot redenumi: $r")
                         journal.record(batchId, JournalStep(n, it.from.path, it.from.path, JournalStep.DONE, info = infoBefore))
                         return@forEachIndexed
                     }
@@ -126,7 +135,8 @@ class CleanupRunner(
 
             if (file != it.from) renamed++
             if (it.unsure) unsure++
-            lines += ReportLine(it.from.name, file.name, if (it.unsure) LineStatus.UNSURE else LineStatus.RENAMED)
+            lines += ReportLine(it.from.name, file.name, if (it.unsure) LineStatus.UNSURE else LineStatus.RENAMED, null, id.source.name,
+                error = (wrote as? WriteResult.Failed)?.let { "tag-uri nescrise: ${it.why}" })
         }
         journal.done(batchId)
         progress(items.size, items.size, "")

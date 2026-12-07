@@ -196,8 +196,8 @@
     <string name="cleanup_progress">%1$s · %2$d/%3$d · %4$s</string>
     <string name="cleanup_stop">Oprește</string>
     <string name="cleanup_summary">Am redenumit %1$d · %2$d nesigure · %3$d neschimbate</string>
-    <string name="cleanup_summary_tags"> · %1$d fără tag-uri scrise</string>
-    <string name="cleanup_summary_deferred"> · %1$d amânate (AI indisponibil)</string>
+    <string name="cleanup_summary_tags">" · %1$d fără tag-uri scrise"</string>
+    <string name="cleanup_summary_deferred">" · %1$d amânate (AI indisponibil)"</string>
     <!-- Centrul de activitate -->
     <string name="close">Închide</string>
     <string name="activity_title">Ce se întâmplă</string>
@@ -218,4 +218,35 @@
     <string name="toast_update_done">Actualizarea %1$s e descărcată</string>
     <string name="toast_moved">Am mutat %1$d fișiere în %2$s</string>
     <string name="toast_renamed">Am redenumit: %1$s</string>
+    <!-- Ecranele curățeniei -->
+    <string name="cleanup_banner">Curăță numele: %1$d fișiere de pus în ordine</string>
+    <string name="cleanup_start">Pornește</string>
+    <string name="report_title">Raportul curățeniei</string>
+    <string name="report_all">Toate</string>
+    <string name="report_unsure">Nesigure</string>
+    <string name="report_unchanged">Neschimbate</string>
+    <string name="report_errors">Erori</string>
+    <string name="report_undo">Anulează această curățenie</string>
+    <string name="report_badge_unsure">nesigur</string>
+    <string name="report_badge_deferred">amânat</string>
+    <string name="source_app">Aplicație</string>
+    <string name="source_tags">Tag-uri</string>
+    <string name="source_name">Nume</string>
+    <string name="source_rules">Reguli</string>
+    <string name="source_ai">AI</string>
+    <string name="source_provider">Furnizor</string>
+    <string name="undo_title">Anulez curățenia?</string>
+    <string name="undo_explain">Fișierele primesc înapoi numele și tag-urile de dinainte.</string>
+    <string name="undo_yes">Da, anulează</string>
+    <string name="cleanup_settings_title">Curățenia bibliotecii</string>
+    <string name="cleanup_now">Curăță biblioteca acum</string>
+    <string name="cleanup_auto">Curăță automat fișierele noi</string>
+    <string name="cleanup_undo_list">Anulează o curățenie</string>
+    <string name="cleanup_undo_one">Anulează</string>
+    <string name="cleanup_batch_line">%1$s · %2$d fișiere · %3$s</string>
+    <string name="cleanup_batch_manual">pornită de tine</string>
+    <string name="cleanup_batch_auto">automată</string>
+    <string name="toast_undone">Am anulat curățenia: %1$d fișiere</string>
+    <string name="undo_running">Anulez curățenia</string>
+    <string name="busy_cleanup">Curățenia rulează acum; o poți anula după ce se termină.</string>
 </resources>

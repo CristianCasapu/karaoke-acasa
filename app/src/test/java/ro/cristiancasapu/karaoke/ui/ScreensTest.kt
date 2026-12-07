@@ -5,6 +5,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -237,5 +238,62 @@ class ScreensTest {
         rule.onNodeWithText("Am redenumit 3 · 0 nesigure · 1 neschimbate").assertIsDisplayed()
         rule.onNodeWithText("Raport").performClick()
         assertEquals(ro.cristiancasapu.karaoke.ui.activity.DoneAction.Report("b1"), action)
+    }
+
+    private val sampleReport = ro.cristiancasapu.karaoke.library.cleanup.Report(
+        renamed = 2, unsure = 1, unchanged = 1, tagFailures = 0,
+        lines = listOf(
+            ro.cristiancasapu.karaoke.library.cleanup.ReportLine("track 01.mp3", "Cargo - Ploaia - melodie.mp3", ro.cristiancasapu.karaoke.library.cleanup.LineStatus.RENAMED, source = "PROVIDER"),
+            ro.cristiancasapu.karaoke.library.cleanup.ReportLine("hora veche.mp3", "Taraf - Hora veche - negativ.mp3", ro.cristiancasapu.karaoke.library.cleanup.LineStatus.UNSURE, source = "AI"),
+            ro.cristiancasapu.karaoke.library.cleanup.ReportLine("xyz.mp3", null, ro.cristiancasapu.karaoke.library.cleanup.LineStatus.UNCHANGED, "numele nu poate fi citit"),
+        ),
+    )
+
+    @Test
+    fun bannerStartsManualCleanup() {
+        var started = false
+        rule.setContent { KaraokeTheme { ro.cristiancasapu.karaoke.ui.cleanup.CleanupBanner(412) { started = true } } }
+        rule.onNodeWithText("Curăță numele: 412 fișiere de pus în ordine").assertIsDisplayed()
+        rule.onNodeWithText("Pornește").performClick()
+        assertTrue(started)
+    }
+
+    @Test
+    fun reportFiltersUnsure() {
+        rule.setContent { KaraokeTheme { ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen(sampleReport, onUndo = {}, onBack = {}) } }
+        rule.onNodeWithText("track 01.mp3").assertExists()
+        rule.onNodeWithText("Nesigure").performClick()
+        rule.onNodeWithText("hora veche.mp3").assertExists()
+        rule.onNodeWithText("track 01.mp3").assertDoesNotExist()
+        rule.onNodeWithText("xyz.mp3").assertDoesNotExist()
+    }
+
+    @Test
+    fun undoAsksFirstThenUndoes() {
+        var undone = 0
+        rule.setContent { KaraokeTheme { ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen(sampleReport, onUndo = { undone++ }, onBack = {}) } }
+        rule.onNodeWithText("Anulează această curățenie").performClick()
+        assertEquals(0, undone)
+        rule.onNodeWithText("Da, anulează").performClick()
+        assertEquals(1, undone)
+    }
+
+    @Test
+    fun settingsListsBatchesWithDateAndKind() {
+        val t = 1_796_620_200_000L
+        val batches = listOf(
+            ro.cristiancasapu.karaoke.library.cleanup.JournalSummary("a", true, t, 12, true),
+            ro.cristiancasapu.karaoke.library.cleanup.JournalSummary("b", false, t, 3, true),
+        )
+        var undone: String? = null
+        rule.setContent {
+            KaraokeTheme { ro.cristiancasapu.karaoke.ui.cleanup.CleanupSettings(true, {}, {}, batches) { undone = it } }
+        }
+        val date = ro.cristiancasapu.karaoke.ui.cleanup.CleanupFormat.date(t)
+        rule.onNodeWithText("$date · 12 fișiere · pornită de tine").assertExists()
+        rule.onNodeWithText("$date · 3 fișiere · automată").assertExists()
+        rule.onAllNodesWithText("Anulează")[1].performClick()
+        rule.onNodeWithText("Da, anulează").performClick()
+        assertEquals("b", undone)
     }
 }

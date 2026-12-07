@@ -4,6 +4,11 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+### Adăugat
+- Curățenia bibliotecii: fișierele primesc nume în formatul „Artist - Titlu - melodie” sau „Artist - Titlu - negativ”. Artistul și titlul vin, în ordine, din ce s-a ales în aplicație, din tag-uri, din numele fișierului și din reguli. AI-ul citește în loturi numele rămase, iar furnizorii confirmă rezultatul. După redenumire se scriu tag-urile (artist, titlu, album, an, copertă), pe o copie verificată. Prima curățenie pornește din bannerul din bibliotecă; după aceea, fișierele noi se curăță automat (se poate opri din Setări). Curățenia rulează în fundal, cu notificare, și se reia după o întrerupere. Raportul arată numele vechi și noi, de unde vine identitatea și ce e nesigur. Orice curățenie se poate anula (ultimele 5 pornite de tine și ultimele 20 automate).
+- Centrul de activitate: o bandă sus arată ce rulează în fundal (versuri, variante, album și copertă, negativ, actualizare, curățenie). La final apare un mesaj cu rezultatul, iar cu aplicația închisă, o notificare.
+- Jurnalul aplicației: evenimentele și erorile se trimit la server, ca problemele să poată fi găsite și reparate. Fără token, chei sau versuri.
+
 ### Reparat
 - Aplicația se închidea singură la pornire pe telefon (0.5.0): o regulă de citire a numelor nu era acceptată de Android. Toate regulile sunt acum verificate la build după regulile Android.
 

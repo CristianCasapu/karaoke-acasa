@@ -1,6 +1,9 @@
 package ro.cristiancasapu.karaoke.ui
 
 import kotlinx.coroutines.delay
+import ro.cristiancasapu.karaoke.ui.cleanup.CleanupBanner
+import ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen
+import ro.cristiancasapu.karaoke.ui.cleanup.CleanupSettings
 import ro.cristiancasapu.karaoke.ui.activity.Done
 import ro.cristiancasapu.karaoke.ui.activity.ActivityPanel
 import ro.cristiancasapu.karaoke.ui.activity.ActivityFrame
@@ -144,7 +147,12 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
     ActivityFrame(running, toast, onOpen = { panel = true }, onAction = vm::onDoneAction, onDismiss = { toast = null }) {
     when (screen) {
         Screen.Library -> Column(Modifier.fillMaxSize()) {
-            Column(Modifier.safeDrawingPadding()) { UpdateBanner(vm) }
+            val toClean by vm.toClean.collectAsState()
+            val cleaning by vm.cleanup.collectAsState()
+            Column(Modifier.safeDrawingPadding()) {
+                UpdateBanner(vm)
+                if (toClean > 0 && !cleaning.running) CleanupBanner(toClean) { vm.startCleanup() }
+            }
             LibraryScreen(
             root = root, roots = roots, sort = prefs.sort, entriesOf = { d, so, q -> vm.entries(d, so, q, roots, kindFilter, prefs.kindMarks) }, nowPlaying = now,
             filter = kindFilter, onFilter = { kindFilter = it }, marks = prefs.kindMarks, onSetKind = vm::setKind,
@@ -199,7 +207,12 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
             onSaveServer = { u, t -> vm.saveServer(u, t) }, onCheck = vm::checkConnection,
             onFont = { vm.setFont(it) }, onAddRoot = { choosingRoot = true; vm.screen.value = Screen.Library },
             onRemoveRoot = { vm.removeRoot(it) },
-            extra = extraSettings,
+            extra = {
+                val batches by vm.batches.collectAsState()
+                LaunchedEffect(Unit) { vm.loadBatches() }
+                CleanupSettings(prefs.autoCleanup, vm::setAutoCleanup, { vm.startCleanup() }, batches, vm::undoCleanup)
+                extraSettings()
+            },
         )
         Screen.Negative -> {
             val stage by vm.negative.collectAsState()
@@ -214,6 +227,10 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
         }
         Screen.About -> AboutScreen(firstTime = false, onClose = { vm.screen.value = Screen.Library }, extra = extraAbout)
     }
+    }
+    val report by vm.reportOpen.collectAsState()
+    report?.let { (id, r) ->
+        Surface(Modifier.fillMaxSize()) { CleanupReportScreen(r, onUndo = { vm.undoCleanup(id) }, onBack = { vm.reportOpen.value = null }) }
     }
     if (panel) ActivityPanel(running, recent, onStopCleanup = vm::stopCleanup, onAction = vm::onDoneAction, onClose = { panel = false })
     LaunchedEffect(lib) { refresh++ }

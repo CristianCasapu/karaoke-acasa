@@ -9,6 +9,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import ro.cristiancasapu.karaoke.library.cleanup.CleanupWorker
+import ro.cristiancasapu.karaoke.library.cleanup.CleanupJournal
+import ro.cristiancasapu.karaoke.library.cleanup.JournalSummary
+import ro.cristiancasapu.karaoke.library.cleanup.Report
+import ro.cristiancasapu.karaoke.library.cleanup.TargetName
+import ro.cristiancasapu.karaoke.library.Kinds
 import ro.cristiancasapu.karaoke.ui.activity.TaskKind
 import ro.cristiancasapu.karaoke.ui.activity.Task
 import ro.cristiancasapu.karaoke.ui.activity.Outcome
@@ -208,6 +213,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val withMeta = tracks.map { t -> t.with(known[t.file.path]) }
             _library.value = Library.Ready(withMeta, MusicRoot.guess(withMeta, volumeRoots()))
             cleanNewFiles(withMeta)
+            countToClean(withMeta)
         }
     }
 
@@ -272,11 +278,53 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopCleanup() { runCatching { Cleanup.cancel(getApplication()) } }
 
-    /** The batch whose report is open (Task 10's screen), from the toast's "Raport". */
-    val reportOpen = MutableStateFlow<String?>(null)
+    /** The batch whose report is open, from the toast's "Raport". */
+    val reportOpen = MutableStateFlow<Pair<String, Report>?>(null)
 
-    fun onDoneAction(a: DoneAction) = when (a) {
-        is DoneAction.Report -> reportOpen.value = a.batchId
+    fun onDoneAction(a: DoneAction) {
+        when (a) {
+            is DoneAction.Report -> viewModelScope.launch {
+                val r = withContext(Dispatchers.IO) { Cleanup.report(getApplication(), a.batchId) } ?: return@launch
+                reportOpen.value = a.batchId to r
+            }
+        }
+    }
+
+    /** Files not yet in the owner's format, for the first-time banner; 0 once a manual cleanup ran (spec 5.7). */
+    private val _toClean = MutableStateFlow(0)
+    val toClean: StateFlow<Int> = _toClean
+
+    private fun countToClean(tracks: List<Track>) = viewModelScope.launch(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        if (Cleanup.firstDone(app)) { _toClean.value = 0; return@launch }
+        val marks = settings.current().kindMarks
+        _toClean.value = tracks.count { !TargetName.isTarget(it.file.nameWithoutExtension, Kinds.of(it, marks)) }
+    }
+
+    private val _batches = MutableStateFlow<List<JournalSummary>>(emptyList())
+    /** The cleanups that can be undone (Settings). */
+    val batches: StateFlow<List<JournalSummary>> = _batches
+
+    fun loadBatches() = viewModelScope.launch(Dispatchers.IO) {
+        _batches.value = CleanupJournal(Cleanup.dir(getApplication())).list().filter { it.finished }
+    }
+
+    fun setAutoCleanup(v: Boolean) = viewModelScope.launch { settings.setAutoCleanup(v) }
+
+    /** "Anulează": old tags and names back, last file first; the app's marks and metadata follow. */
+    fun undoCleanup(id: String) = viewModelScope.launch {
+        if (_cleanup.value.running) { _notice.value = str(R.string.busy_cleanup); return@launch }
+        val n = ActivityCenter.track(TaskKind.CLEANUP, str(R.string.undo_running)) { _ ->
+            val count = CleanupJournal(Cleanup.dir(getApplication())).undo(id, metaStore) { m -> remapMarks(m) }
+            Outcome(count, str(R.string.toast_undone, count))
+        }
+        AppLog.i("cleanup", "anulată", mapOf("id" to id, "files" to n))
+        reportOpen.value = null
+        _meta.value = withContext(Dispatchers.IO) { metaStore.all() }
+        CoverCache.changed()
+        forgetListings()
+        loadBatches()
+        scan()
     }
 
     private fun notifyInBackground() = viewModelScope.launch {

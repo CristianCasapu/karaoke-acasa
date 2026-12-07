@@ -295,4 +295,35 @@ class PhoneShotTest {
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     fun activityOnATablet() = player(shown, "activity-tablet.png", running = busy, toast = result)
+
+    private fun cleanupShots(name: String) {
+        val lines = (1..12).map { n ->
+            ro.cristiancasapu.karaoke.library.cleanup.ReportLine(
+                "Track $n (Backing Track) (MDX v2 Voc FT) (transposed).mp3",
+                if (n % 5 == 0) null else "Cargo și Prietenii - Dacă ploaia s-ar opri $n - negativ.mp3",
+                when { n % 5 == 0 -> ro.cristiancasapu.karaoke.library.cleanup.LineStatus.UNCHANGED; n % 3 == 0 -> ro.cristiancasapu.karaoke.library.cleanup.LineStatus.UNSURE; else -> ro.cristiancasapu.karaoke.library.cleanup.LineStatus.RENAMED },
+                if (n % 5 == 0) "numele nu poate fi citit" else null,
+                source = if (n % 3 == 0) "AI" else "PROVIDER",
+            )
+        }
+        val r = ro.cristiancasapu.karaoke.library.cleanup.Report(372, 21, 7, 2, lines)
+        rule.setContent {
+            KaraokeTheme {
+                androidx.compose.foundation.layout.Column {
+                    ro.cristiancasapu.karaoke.ui.cleanup.CleanupBanner(412) {}
+                    ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen(r, onUndo = {}, onBack = {})
+                }
+            }
+        }
+        shot(name)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun cleanupOnASmallPhone() = cleanupShots("cleanup-small-phone.png")
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun cleanupOnAPhoneSideways() = cleanupShots("cleanup-phone-land.png")
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun cleanupOnATablet() = cleanupShots("cleanup-tablet.png")
 }
