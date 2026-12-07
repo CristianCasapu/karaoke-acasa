@@ -476,6 +476,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun startLog() {
         LogSetup.ensure(getApplication())
         AppLog.i("app", "pornire", mapOf("version" to BuildConfig.VERSION_NAME))
+        viewModelScope.launch { LogSetup.registerDevice(getApplication()) }
         viewModelScope.launch {
             while (true) {
                 AppLog.flush()

@@ -28,4 +28,13 @@ class TelemetryApi(private val baseUrl: String, private val token: String, priva
             client.newCall(req).execute().use { it.code == 204 }
         }.getOrDefault(false)
     }
+
+    /** `POST /api/v1/devices`: true when the server kept the profile (200). */
+    suspend fun register(profile: DeviceProfile): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val body = json.encodeToString(DeviceProfile.serializer(), profile).toRequestBody("application/json".toMediaType())
+            val req = Request.Builder().url("$baseUrl/api/v1/devices").header("Authorization", "Bearer $token").post(body).build()
+            client.newCall(req).execute().use { it.code == 200 }
+        }.getOrDefault(false)
+    }
 }

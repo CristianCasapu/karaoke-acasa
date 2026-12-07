@@ -37,4 +37,18 @@ object LogSetup {
         }
         AppLog.crashHandler()
     }
+
+    /** The device's profile on the server, once per app version (see [DeviceProfiles.ensure]). */
+    suspend fun registerDevice(ctx: Context): Boolean {
+        val app = ctx.applicationContext
+        val settings = Settings(app)
+        return DeviceProfiles.ensure(app) { profile ->
+            val p = settings.current()
+            val token = settings.token()
+            if (p.apiUrl.isBlank() || token.isNullOrBlank()) false
+            else TelemetryApi(p.apiUrl, token, http).register(profile).also { ok ->
+                AppLog.i("app", if (ok) "profil trimis" else "profil netrimis", mapOf("install_id" to profile.install_id))
+            }
+        }
+    }
 }
