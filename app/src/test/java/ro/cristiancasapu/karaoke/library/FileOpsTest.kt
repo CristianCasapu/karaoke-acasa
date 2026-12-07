@@ -129,4 +129,16 @@ class FileOpsTest {
         assertFalse(a.exists())
         assertTrue(bytes.contentEquals(to.readBytes()))
     }
+
+    /** Final review (#10): a copy cut halfway (card full) leaves nothing in the destination, the source untouched. */
+    @Test
+    fun aCopyCutHalfwayLeavesNothingBehind() {
+        val src = tmp.newFolder("A"); val dst = tmp.newFolder("B")
+        val a = File(src, "Melodia Unu.mp3").apply { writeText("audio-bun") }
+        val to = File(dst, a.name)
+        val r = runCatching { FileOps.copyThenRemove(a, to) { _, t -> t.writeText("aud"); throw java.io.IOException("disc plin") } }
+        assertTrue(r.isFailure)
+        assertEquals("audio-bun", a.readText())
+        assertEquals(emptyList<String>(), dst.list()!!.toList())
+    }
 }

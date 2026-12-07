@@ -58,6 +58,15 @@ class RatingWriterTest {
         assertTrue(q.q.isEmpty())
     }
 
+    /** Final review (#12): a song on a card that is not mounted (its folder is missing too) waits, without attempts. */
+    @Test
+    fun aSongOnAMissingCardWaitsForIt() = runBlocking {
+        val q = Queue(listOf(PendingWrites.Entry(File(tmp.root, "card/Muzică/Melodia Unu.mp3").path, 1, 1, 0)), emptyMap())
+        val w = q.writer(ok)
+        repeat(5) { assertEquals(FlushResult(0, 0, 1), w.flush(null)) }
+        assertEquals(0, q.q.values.single().attempts)
+    }
+
     /** Plan reparații B3: a song outside the folders chosen in Settings is never written; it leaves the queue. */
     @Test
     fun songsOutsideTheChosenFoldersAreNotWritten() = runBlocking {

@@ -43,8 +43,8 @@ class PhoneShotTest {
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
         val list = listOf(
             Entry.Folder(File(dir, "Negative"), 12, 0, 0),
-            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
-            song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
+            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am așteptat pe ploaie", "Radu Petrescu", 194),
+            song("Pentru un vecin (negativ)", "Mihai Dobrescu", 181), song("Drumul din viața mea", "Cătălin Bălan", 162),
         )
         rule.setContent {
             KaraokeTheme(dark = false) {
@@ -66,7 +66,7 @@ class PhoneShotTest {
     fun renderLibraryOnAPhoneAtXLarge() {
         val dir = File("/s/Music/Pop românesc")
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
-        val list = listOf(Entry.Folder(File(dir, "Negative"), 12, 0, 0), song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Omul din viața mea", "Cătălin Crișan", 162))
+        val list = listOf(Entry.Folder(File(dir, "Negative"), 12, 0, 0), song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Drumul din viața mea", "Cătălin Bălan", 162))
         rule.setContent {
             androidx.compose.runtime.CompositionLocalProvider(
                 ro.cristiancasapu.karaoke.ui.theme.LocalUiSize provides ro.cristiancasapu.karaoke.ui.theme.UiSize.of(ro.cristiancasapu.karaoke.ui.theme.UiStep.XLARGE),
@@ -92,8 +92,8 @@ class PhoneShotTest {
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
         val list = listOf(
             Entry.Folder(File(dir, "Negative"), 12, 0, 0),
-            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
-            song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
+            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am așteptat pe ploaie", "Radu Petrescu", 194),
+            song("Pentru un vecin (negativ)", "Mihai Dobrescu", 181), song("Drumul din viața mea", "Cătălin Bălan", 162),
         )
         rule.setContent {
             KaraokeTheme(dark = false) {
@@ -117,8 +117,8 @@ class PhoneShotTest {
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
         val list = listOf(
             Entry.Folder(File(dir, "Negative"), 12, 0, 0),
-            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
-            song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
+            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am așteptat pe ploaie", "Radu Petrescu", 194),
+            song("Pentru un vecin (negativ)", "Mihai Dobrescu", 181), song("Drumul din viața mea", "Cătălin Bălan", 162),
         )
         rule.setContent {
             KaraokeTheme(dark = false) {
@@ -142,8 +142,8 @@ class PhoneShotTest {
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
         val list = listOf(
             Entry.Folder(File(dir, "Negative"), 12, 0, 0),
-            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
-            song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
+            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am așteptat pe ploaie", "Radu Petrescu", 194),
+            song("Pentru un vecin (negativ)", "Mihai Dobrescu", 181), song("Drumul din viața mea", "Cătălin Bălan", 162),
         )
         rule.setContent {
             KaraokeTheme(dark = false) {
@@ -167,8 +167,8 @@ class PhoneShotTest {
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
         val list = listOf(
             Entry.Folder(File(dir, "Negative"), 12, 0, 0),
-            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
-            song("Pentru un prieten (negativ)", "Mihai Constantinescu", 181), song("Omul din viața mea", "Cătălin Crișan", 162),
+            song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Te-am așteptat pe ploaie", "Radu Petrescu", 194),
+            song("Pentru un vecin (negativ)", "Mihai Dobrescu", 181), song("Drumul din viața mea", "Cătălin Bălan", 162),
         )
         rule.setContent {
             KaraokeTheme(dark = false) {
@@ -337,7 +337,7 @@ class PhoneShotTest {
     private fun xlLibrary() {
         val dir = File("/s/Music")
         fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
-        val list = listOf(Entry.Folder(File(dir, "Negative"), 12, 0, 0), song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Omul din viața mea", "Cătălin Crișan", 162))
+        val list = listOf(Entry.Folder(File(dir, "Negative"), 12, 0, 0), song("Dacă zefirul s-ar opri", "Lumenar", 237), song("Drumul din viața mea", "Cătălin Bălan", 162))
         LibraryScreen(
             root = dir, roots = listOf(dir), sort = Sort.AZ, entriesOf = { _, _, _ -> list },
             nowPlaying = NowPlaying("/s/x.mp3", "Dacă zefirul s-ar opri", "Lumenar", true, 237_000),
@@ -428,10 +428,10 @@ class PhoneShotTest {
     fun versionsOnATablet() = player(LyricsUi.Versions(versions(), shown), "versions-tablet.png")
 
     @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
-    fun suggestionOnASmallPhone() = player(LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Constantin Enache", "Hora ca la Dobrosloveni")), "suggest-small-phone.png")
+    fun suggestionOnASmallPhone() = player(LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Costel Vlăsceanu", "Hora de la Lunca Mare")), "suggest-small-phone.png")
 
     @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
-    fun suggestionOnAPhoneSideways() = player(LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Constantin Enache", "Hora ca la Dobrosloveni")), "suggest-phone-land.png")
+    fun suggestionOnAPhoneSideways() = player(LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Costel Vlăsceanu", "Hora de la Lunca Mare")), "suggest-phone-land.png")
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     fun coverOnATablet() = player(shown, "cover-tablet.png")

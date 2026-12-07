@@ -67,8 +67,12 @@ class RatingImportTest {
             null
         }
         try {
-            RatingImport.run(listOf("/m/1.mp3", "/m/2.mp3", "/m/3.mp3", "/m/4.mp3", "/m/5.mp3"), emptyMap(), read = stuck, perFileMs = 50)
+            val paths = listOf("/m/1.mp3", "/m/2.mp3", "/m/3.mp3", "/m/4.mp3", "/m/5.mp3")
+            val pass = RatingImport.pass(paths, emptyMap(), read = stuck, perFileMs = 50)
             assertEquals(RatingImport.MAX_STUCK, reads.get())
+            // Final review (#3): only the files really tried count as seen; the rest waits for the next pass.
+            assertEquals(paths.take(RatingImport.MAX_STUCK), pass.tried)
+            assertTrue(pass.stopped)
         } finally {
             release.countDown()
         }

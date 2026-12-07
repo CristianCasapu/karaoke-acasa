@@ -45,6 +45,9 @@ class RatingWriter(
             if (!allowed(e.path)) { done(e.path); continue }
             val f = File(e.path)
             val stamp = withContext(Dispatchers.IO) { if (f.isFile) f.length() to f.lastModified() else null }
+            // Its folder is missing too: a card not mounted. The entry waits for it without spending attempts (final
+            // review #12); the rating in the app stays anyway.
+            if (stamp == null && withContext(Dispatchers.IO) { f.parentFile?.isDirectory != true }) { postponed++; continue }
             when {
                 // Missing: maybe mid-rename (the queue is remapped right after); it waits, then is given up.
                 stamp == null -> if (e.attempts + 1 >= MAX_ATTEMPTS) { done(e.path); dropped++ } else { retry(e.path, null); postponed++ }

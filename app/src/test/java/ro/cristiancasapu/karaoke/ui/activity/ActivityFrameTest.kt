@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -26,12 +27,16 @@ import ro.cristiancasapu.karaoke.ui.theme.KaraokeTheme
 class ActivityFrameTest {
     @get:Rule val rule = createComposeRule()
 
+    /**
+     * On the player the toast sits at the top, away from the transport buttons; and it never takes room from the
+     * screen (final review #7: a shorter screen flipped the tablet layout to the phone one for 6 s).
+     */
     @Test
-    fun theToastSitsUnderTheBottomButtons() {
+    fun onThePlayerTheToastLeavesTheButtonsAndTheScreenSize() {
         rule.setContent {
             KaraokeTheme {
-                ActivityFrame(emptyList(), Done(TaskKind.RENAME, "Nu am putut găsi versurile", false, null), {}, {}, {}) {
-                    Box(Modifier.fillMaxSize()) {
+                ActivityFrame(emptyList(), Done(TaskKind.RENAME, "Nu am putut găsi versurile", false, null), {}, {}, {}, toastAtTop = true) {
+                    Box(Modifier.fillMaxSize().testTag("content")) {
                         Button(onClick = {}, modifier = Modifier.align(Alignment.BottomCenter).size(72.dp).testTag("play")) { Text("▶") }
                     }
                 }
@@ -39,6 +44,20 @@ class ActivityFrameTest {
         }
         val play = rule.onNodeWithTag("play").fetchSemanticsNode().boundsInRoot
         val toast = rule.onNodeWithText("Nu am putut găsi versurile").fetchSemanticsNode().boundsInRoot
-        assertTrue("play $play, toast $toast", play.bottom <= toast.top)
+        assertTrue("play $play, toast $toast", toast.bottom <= play.top)
+        assertEquals(640f, rule.onNodeWithTag("content").fetchSemanticsNode().size.height / rule.density.density, 1f)
+    }
+
+    /** Elsewhere the toast stays over the bottom edge, as before, and the screen keeps its size. */
+    @Test
+    fun elsewhereTheScreenKeepsItsSize() {
+        rule.setContent {
+            KaraokeTheme {
+                ActivityFrame(emptyList(), Done(TaskKind.RENAME, "Am redenumit", true, null), {}, {}, {}) {
+                    Box(Modifier.fillMaxSize().testTag("content"))
+                }
+            }
+        }
+        assertEquals(640f, rule.onNodeWithTag("content").fetchSemanticsNode().size.height / rule.density.density, 1f)
     }
 }

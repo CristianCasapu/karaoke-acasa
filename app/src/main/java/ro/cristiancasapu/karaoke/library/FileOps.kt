@@ -111,10 +111,17 @@ object FileOps {
      * the copy is removed and the source stays. Runs on the caller's (IO) thread, never the UI one.
      */
     internal fun copyThenRemove(from: File, to: File, copy: (File, File) -> Unit) {
-        copy(from, to)
-        if (!sameBytes(from, to)) {
-            to.delete()
-            throw IOException("copie diferită: ${from.name}")
+        if (to.exists()) throw IOException("există deja: ${to.name}")
+        // Copied under a hidden name first: a copy cut halfway (card full) never shows up as a broken song
+        // under the real name (final review #10); only a checked copy takes the name, never over another file.
+        val part = File(to.parentFile, ".${to.name}.part")
+        try {
+            part.delete()
+            copy(from, part)
+            if (!sameBytes(from, part)) throw IOException("copie diferită: ${from.name}")
+            Files.move(part.toPath(), to.toPath())
+        } finally {
+            part.delete()
         }
         from.delete()
     }

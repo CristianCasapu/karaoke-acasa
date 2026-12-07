@@ -32,6 +32,21 @@ class LyricsApiTest {
         assertTrue(r.lyrics.diacritics_restored)
     }
 
+    /**
+     * Final review 2026-12-07 (#1): when the minute runs out the request is really cancelled; a blocked socket read
+     * does not keep the search waiting for the server (a thread interrupt does not unblock it).
+     */
+    @Test
+    fun aCutRequestStopsAtOnce() = kotlinx.coroutines.runBlocking {
+        val slow = LyricsApi(server.url("/").toString().trimEnd('/'), "tok", OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).build())
+        server.enqueue(MockResponse().setResponseCode(404).setHeadersDelay(4, TimeUnit.SECONDS))
+        val start = System.nanoTime()
+        val r = kotlinx.coroutines.withTimeoutOrNull(300) { slow.fetch("Artistul", "Melodia", null) }
+        val ms = (System.nanoTime() - start) / 1_000_000
+        assertEquals(null, r)
+        assertTrue("waited $ms ms", ms < 3_000)
+    }
+
     /** Plan reparații A1: the raw file name goes along (ringtone-api 0.7.2 reads it at the AI step; 0.7.1 ignores it). */
     @Test
     fun rawTitleIsSentAndCapped() = runTest {
@@ -90,7 +105,7 @@ class LyricsApiTest {
               "lyrics":{"source":"lrclib","synced":true,"lines":[{"start":1.0,"end":2.0,"text":"Dacă zefirul"}],"text":"Dacă zefirul"}}]"""
         ))
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":{"code":"LYRICS_NOT_FOUND"}}"""))
-        server.enqueue(MockResponse().setBody("""{"artist":"Constantin Enache","title":"Hora ca la Craiova","source":"ai","provider":"deepseek","model":"deepseek-flash"}"""))
+        server.enqueue(MockResponse().setBody("""{"artist":"Costel Vlăsceanu","title":"Hora din Vale","source":"ai","provider":"deepseek","model":"deepseek-flash"}"""))
         server.enqueue(MockResponse().setResponseCode(503))
         val found = api.versions(null, "Zefirul", null) as VersionsResult.Found
         assertEquals("/api/v1/lyrics/versions?title=Zefirul", server.takeRequest().path)
@@ -98,8 +113,8 @@ class LyricsApiTest {
         assertTrue(found.versions.single().lyrics.synced)
         assertEquals(VersionsResult.NotFound, api.versions("A", "B", 10.0))
         assertEquals("/api/v1/lyrics/versions?title=B&artist=A&duration=10.0", server.takeRequest().path)
-        assertEquals(ApiGuess("Constantin Enache", "Hora ca la Craiova", "deepseek", "deepseek-flash"), api.parse("Constantin Enache Hora ca la Craiova (Backing Track)"))
-        assertTrue(server.takeRequest().path!!.startsWith("/api/v1/parse?name=Constantin%20Enache"))
+        assertEquals(ApiGuess("Costel Vlăsceanu", "Hora din Vale", "deepseek", "deepseek-flash"), api.parse("Costel Vlăsceanu Hora din Vale (Backing Track)"))
+        assertTrue(server.takeRequest().path!!.startsWith("/api/v1/parse?name=Costel%20Vl%C4%83sceanu"))
         assertEquals(null, api.parse("YouTube"))
     }
 

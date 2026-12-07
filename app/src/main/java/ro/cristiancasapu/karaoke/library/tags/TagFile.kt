@@ -139,15 +139,21 @@ object TagFile {
         }
     }.getOrNull()
 
-    /** [to] = [from] with only the rating byte of the app's own POPM frame changed (0: no rating); false without one. */
+    /**
+     * [to] = [from] with only the rating byte of the app's own POPM frame changed (0: no rating); false without one.
+     * The copy is streamed and one byte is written in place: the file is never loaded whole (final review #4).
+     */
     private fun patchOwnPopm(from: File, to: File, stars: Int?): Boolean {
-        val bytes = from.readBytes()
         val mark = (POPM_EMAIL + "\u0000").toByteArray(Charsets.ISO_8859_1)
-        val own = rawFrames(from)?.firstOrNull { fr ->
-            fr.id == "POPM" && fr.size > mark.size && (mark.indices).all { bytes[fr.bodyAt + it] == mark[it] }
-        } ?: return false
-        bytes[own.bodyAt + mark.size] = (if (stars == null) 0 else RatingScale.toPopm(stars)).toByte()
-        to.writeBytes(bytes)
+        val frames = rawFrames(from) ?: return false
+        from.copyTo(to, overwrite = true)
+        java.io.RandomAccessFile(to, "rw").use { raf ->
+            val own = frames.firstOrNull { fr ->
+                fr.id == "POPM" && fr.size > mark.size && ByteArray(mark.size).also { raf.seek(fr.bodyAt.toLong()); raf.readFully(it) }.contentEquals(mark)
+            } ?: return false
+            raf.seek(own.bodyAt.toLong() + mark.size)
+            raf.write(if (stars == null) 0 else RatingScale.toPopm(stars))
+        }
         return true
     }
 
@@ -248,6 +254,10 @@ object TagFile {
         } catch (e: Exception) {
             copy.delete()
             return WriteResult.Failed(e.javaClass.simpleName + ": " + (e.message ?: ""))
+        } catch (e: OutOfMemoryError) {
+            // A huge file must not take the app down at every flush: the write fails and is retried, then dropped.
+            copy.delete()
+            return WriteResult.Failed("OutOfMemoryError")
         }
     }
 

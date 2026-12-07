@@ -126,18 +126,18 @@ class MetaTest {
 
     @Test
     fun whenNothingIsFoundTheAiReadingStillNamesTheSong() = runTest {
-        val audio = song("Constantin Enache Hora ca la Craiova (Backing Track).mp3")
+        val audio = song("Costel Vlăsceanu Hora din Vale (Backing Track).mp3")
         val store = MetaStore(File(tmp.root, "meta.json"))
         val asked = mutableListOf<String>()
         val repo = MetaRepository(store, { _, t, _ -> asked += t; MetaResult.NotFound }, { _, _ -> false })
-        val track = Track(audio, "Constantin Enache Hora ca la Craiova", null, 1, 0)
-        val info = repo.ensure(track, TitleGuess(null, "Constantin Enache Hora ca la Craiova")) {
-            TitleGuess("Constantin Enache", "Hora ca la Craiova")
+        val track = Track(audio, "Costel Vlăsceanu Hora din Vale", null, 1, 0)
+        val info = repo.ensure(track, TitleGuess(null, "Costel Vlăsceanu Hora din Vale")) {
+            TitleGuess("Costel Vlăsceanu", "Hora din Vale")
         }!!
-        assertEquals(listOf("Constantin Enache Hora ca la Craiova", "Hora ca la Craiova"), asked)
-        assertEquals("Hora ca la Craiova" to "Constantin Enache", info.title to info.artist)
+        assertEquals(listOf("Costel Vlăsceanu Hora din Vale", "Hora din Vale"), asked)
+        assertEquals("Hora din Vale" to "Costel Vlăsceanu", info.title to info.artist)
         assertTrue(info.checked)
-        assertEquals("Hora ca la Craiova", track.with(info).title)
+        assertEquals("Hora din Vale", track.with(info).title)
     }
 
     @Test

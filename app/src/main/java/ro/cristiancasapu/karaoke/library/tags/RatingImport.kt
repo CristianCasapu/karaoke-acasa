@@ -43,19 +43,32 @@ object RatingImport {
     private val stuck = java.util.concurrent.atomic.AtomicInteger()
     const val MAX_STUCK = 3
 
+    /** One pass: the ratings found, the paths really tried, and whether it stopped on stuck reads. */
+    data class Pass(val found: Map<String, Int>, val tried: List<String>, val stopped: Boolean)
+
     /** Ratings to adopt: only for paths without one in [known]; a file slower than [perFileMs] is skipped. */
     suspend fun run(
         paths: List<String>,
         known: Map<String, Int>,
         read: (File) -> Int? = TagFile::readRating,
         perFileMs: Long = 2_000,
-    ): Map<String, Int> {
+    ): Map<String, Int> = pass(paths, known, read, perFileMs).found
+
+    /** [run], telling which paths were tried: only those count as seen (final review #3). */
+    suspend fun pass(
+        paths: List<String>,
+        known: Map<String, Int>,
+        read: (File) -> Int? = TagFile::readRating,
+        perFileMs: Long = 2_000,
+    ): Pass {
         val found = HashMap<String, Int>()
+        val tried = ArrayList<String>()
         for (p in paths) {
             coroutineContext.ensureActive()
-            if (p in known) continue
             // A few files that never finish reading are enough: the rest waits for the next pass.
-            if (stuck.get() >= MAX_STUCK) break
+            if (stuck.get() >= MAX_STUCK) return Pass(found, tried, true)
+            tried += p
+            if (p in known) continue
             val one = stray.async { runInterruptible { runCatching { read(File(p)) }.getOrNull() } }
             val stars = try {
                 withTimeoutOrNull(perFileMs) { one.await() }
@@ -68,6 +81,6 @@ object RatingImport {
             }
             if (stars != null) found[p] = stars
         }
-        return found
+        return Pass(found, tried, false)
     }
 }

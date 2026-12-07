@@ -42,4 +42,10 @@ class SearchBudgetTest {
         val b = SearchBudget(60_000) { 0L }
         assertNull(b.step(capMs = 100) { delay(5_000); 1 })
     }
+
+    /** Final review (#1): the song details leave the server its whole 55 s inside the minute. */
+    @Test
+    fun theDetailsLeaveTheServerItsTime() {
+        assertTrue(SearchBudget.META_MS + SearchBudget.SERVER_MS + 1_000 <= SearchBudget.TOTAL_MS)
+    }
 }

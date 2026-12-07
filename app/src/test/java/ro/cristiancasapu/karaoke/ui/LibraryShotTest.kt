@@ -34,9 +34,9 @@ class LibraryShotTest {
         music to listOf(Entry.Folder(File("/s/Music/Muzică populară"), 20, 0, 0), Entry.Folder(File("/s/Music/Pop românesc"), 25, 0, 0), Entry.Folder(File("/s/Music/Negative"), 12, 0, 0)),
         File("/s/Music/Pop românesc") to listOf(
             song("/s/Music/Pop românesc", "Dacă zefirul s-ar opri", "Lumenar", 237),
-            song("/s/Music/Pop românesc", "Te-am sărutat pe gânduri", "Mircea Vintilă", 194),
-            song("/s/Music/Pop românesc", "Pentru un prieten (negativ)", "Mihai Constantinescu", 181),
-            song("/s/Music/Pop românesc", "Omul din viața mea", "Cătălin Crișan", 162),
+            song("/s/Music/Pop românesc", "Te-am așteptat pe ploaie", "Radu Petrescu", 194),
+            song("/s/Music/Pop românesc", "Pentru un vecin (negativ)", "Mihai Dobrescu", 181),
+            song("/s/Music/Pop românesc", "Drumul din viața mea", "Cătălin Bălan", 162),
         ),
     )
 

@@ -1,6 +1,7 @@
 package ro.cristiancasapu.karaoke.ui
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,8 +27,9 @@ class FolderPickerTest {
         (1..3).forEach { File(pop, "Melodia $it.mp3").writeText("a") }
         File(pop, "Melodia 1.lrc").writeText("[00:01]a")
         rule.setContent { KaraokeTheme { FolderPicker(root, 0, onDismiss = {}, onPick = {}, confirmText = false) } }
-        rule.onNodeWithText("3 piese").assertExists()
+        // Counted in the background: the numbers come a moment later.
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("3 piese").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Pop").performClick()
-        rule.onNodeWithText("În acest dosar: 3 piese").assertExists()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("În acest dosar: 3 piese").fetchSemanticsNodes().isNotEmpty() }
     }
 }

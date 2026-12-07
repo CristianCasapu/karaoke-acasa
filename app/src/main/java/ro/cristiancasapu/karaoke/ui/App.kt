@@ -173,7 +173,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
     LaunchedEffect(Unit) { ActivityCenter.finished.collect { toast = it } }
     LaunchedEffect(toast) { if (toast != null) { delay(6_000); toast = null } }
 
-    ActivityFrame(running, toast, onOpen = { panel = true }, onAction = vm::onDoneAction, onDismiss = { toast = null }, showBar = screen != Screen.Library && screen != Screen.Player) {
+    ActivityFrame(running, toast, onOpen = { panel = true }, onAction = vm::onDoneAction, onDismiss = { toast = null }, showBar = screen != Screen.Library && screen != Screen.Player, toastAtTop = screen == Screen.Player) {
     when (screen) {
         Screen.Library -> Column(Modifier.fillMaxSize()) {
             // Top and sides only (visual test 2026-12-07): with the keyboard's height as bottom padding this empty

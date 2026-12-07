@@ -698,10 +698,18 @@ fun FolderPicker(
     val subdirs = remember(at) {
         if (at == Roots.HOME) roots else at.listFiles { f -> f.isDirectory && !f.isHidden }.orEmpty().sortedBy { it.name.lowercase() }
     }
-    // Plan reparații D3: the songs right in each folder, so a folder of music never looks empty.
-    fun songsIn(d: File) = d.listFiles { f -> f.isFile && ro.cristiancasapu.karaoke.library.AudioFiles.allowed(f) }?.size ?: 0
-    val here = remember(at) { if (at == Roots.HOME) 0 else songsIn(at) }
-    val counts = remember(subdirs) { subdirs.associateWith(::songsIn) }
+    // Plan reparații D3: the songs right in each folder, so a folder of music never looks empty. Counted off the UI
+    // thread (final review #6); the numbers appear when ready. The extension is checked before the disk is asked.
+    fun songsIn(d: File) = d.listFiles { f -> ro.cristiancasapu.karaoke.library.AudioFiles.allowed(f) && f.isFile }?.size ?: 0
+    var here by remember(at) { mutableStateOf(0) }
+    var counts by remember(subdirs) { mutableStateOf(emptyMap<File, Int>()) }
+    LaunchedEffect(at, subdirs) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val h = if (at == Roots.HOME) 0 else songsIn(at)
+            val c = subdirs.associateWith(::songsIn)
+            h to c
+        }.let { (h, c) -> here = h; counts = c }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (at == root) stringResource(R.string.library_title) else at.name) },

@@ -91,6 +91,34 @@ class LyricsRepositoryTest {
         assertTrue(Sidecar.txt(s).exists())
     }
 
+    /** Final review (#2): a "Caută din nou" cut by the minute keeps the lyrics the song already has. */
+    @Test
+    fun aCutRefreshKeepsTheLocalLyrics() = runTest {
+        val s = song()
+        Sidecar.lrc(s).writeText("[00:01.00]Vechi\n")
+        val slow = object : LyricsFetcher {
+            override suspend fun fetch(artist: String?, title: String, durationSec: Double?): ApiResult {
+                kotlinx.coroutines.delay(10_000); return ApiResult.Found(plain)
+            }
+        }
+        val r = LyricsRepository(slow).refreshWithin(SearchBudget(totalMs = 100), s, guess, null)
+        assertEquals("Vechi", r.lyrics!!.lines.single().text)
+        assertTrue(r.problem != null && r.problem != ApiResult.NotFound)
+    }
+
+    /** Without lyrics on disk, a cut search counts as "not found", so the next steps (versions, manual) follow. */
+    @Test
+    fun aCutLoadWithoutLocalLyricsIsNotFound() = runTest {
+        val slow = object : LyricsFetcher {
+            override suspend fun fetch(artist: String?, title: String, durationSec: Double?): ApiResult {
+                kotlinx.coroutines.delay(10_000); return ApiResult.Found(plain)
+            }
+        }
+        val r = LyricsRepository(slow).loadWithin(SearchBudget(totalMs = 100), song(), guess, null)
+        assertEquals(null, r.lyrics)
+        assertEquals(ApiResult.NotFound, r.problem)
+    }
+
     @Test
     fun failedWriteKeepsTheOldFileAndNoTemp() {
         val target = File(tmp.root, "x.txt").apply { writeText("vechi") }

@@ -77,7 +77,6 @@ import ro.cristiancasapu.karaoke.lyrics.LyricsFetcher
 import ro.cristiancasapu.karaoke.lyrics.LyricsRepository
 import ro.cristiancasapu.karaoke.lyrics.Lyrics
 import ro.cristiancasapu.karaoke.lyrics.LyricsSource
-import ro.cristiancasapu.karaoke.lyrics.Loaded
 import ro.cristiancasapu.karaoke.lyrics.TitleGuess
 import ro.cristiancasapu.karaoke.player.PlayerConnection
 import ro.cristiancasapu.karaoke.settings.Prefs
@@ -274,7 +273,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val first = (scanner.scan() + migrated).distinctBy { it.file.path }.filter { it.file.isFile }
                 // Emulator test 2026-12-07: rated songs whose index entry was lost come back before they are shown.
                 // Ratings of songs deleted meanwhile go; a file Android never lists is asked for once only.
-                settings.pruneRatings()
+                // Not while files are being moved or renamed (a song between two names looks deleted), nor without
+                // access to the files (they all look missing) (final review #13).
+                if (fileOps.get() == 0 && ActivityCenter.running.value.isEmpty() && hasStorageAccess(getApplication())) settings.pruneRatings()
                 val tried = ro.cristiancasapu.karaoke.library.tags.RatingSeen(File(getApplication<Application>().filesDir, "reindex-tried.txt"))
                 val lost = ro.cristiancasapu.karaoke.library.tags.RatingIndex
                     .lost(settings.current().ratings.keys, first.mapTo(HashSet()) { it.file.path })
@@ -313,9 +314,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 for (chunk in fresh.chunked(50)) {
                     val p = settings.current()
                     val known = p.ratings + p.ratingPending.associate { it.path to 0 }
-                    val found = ro.cristiancasapu.karaoke.library.tags.RatingImport.run(chunk, known)
-                    if (found.isNotEmpty()) settings.adoptRatings(found)
-                    seen.add(chunk)
+                    val pass = ro.cristiancasapu.karaoke.library.tags.RatingImport.pass(chunk, known)
+                    if (pass.found.isNotEmpty()) settings.adoptRatings(pass.found)
+                    // Only what was read counts as seen; stuck reads stop the import until the next scan.
+                    seen.add(pass.tried)
+                    if (pass.stopped) break
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -584,17 +587,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         settings.remapRatings(paths)
     }
 
+    /** Moves and renames running now, until their ratings follow the new names: ratings are not pruned meanwhile. */
+    private val fileOps = java.util.concurrent.atomic.AtomicInteger()
+
+    private inline fun <T> guarded(block: () -> T): T {
+        fileOps.incrementAndGet()
+        try { return block() } finally { fileOps.decrementAndGet() }
+    }
+
+    private fun guardUntil(job: kotlinx.coroutines.Job) {
+        fileOps.incrementAndGet()
+        job.invokeOnCompletion { fileOps.decrementAndGet() }
+    }
+
     fun move(tracks: List<Track>, dest: File): String? {
         if (isPlaying(tracks)) return str(R.string.busy_playing)
         if (tracks.all { it.file.parentFile == dest }) return null
-        return moveNow(tracks, dest)
+        // Final review #5: to a card the files are copied and compared byte by byte: never on the UI thread.
+        fileOps.incrementAndGet()
+        viewModelScope.launch {
+            try {
+                val r = withContext(Dispatchers.IO) { FileOps.move(tracks.map { it.file }, dest) }
+                moveDone(tracks, dest, r)?.let { _notice.value = it }
+            } finally {
+                fileOps.decrementAndGet()
+            }
+        }
+        return null
     }
 
-    private fun moveNow(tracks: List<Track>, dest: File): String? = when (val r = FileOps.move(tracks.map { it.file }, dest)) {
+    private fun moveDone(tracks: List<Track>, dest: File, r: MoveResult): String? = when (r) {
         is MoveResult.Done -> {
             val moved = tracks.associate { it.file to File(dest, it.file.name) }
             replaceTracks { all -> all.map { t -> moved[t.file]?.let { t.copy(file = it) } ?: t } }
-            remapMarks(moved)
+            guardUntil(remapMarks(moved))
             rescan(*(moved.keys + moved.values).toTypedArray())
             ActivityCenter.finish(Done(TaskKind.MOVE, str(R.string.toast_moved, plural(R.plurals.files_n, moved.size), dest.name), true, null))
             null
@@ -606,10 +632,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun rename(track: Track, newName: String): String? =
         if (isPlaying(listOf(track))) str(R.string.busy_playing) else renameNow(track, newName)
 
-    private fun renameNow(track: Track, newName: String): String? = when (val r = FileOps.rename(track.file, newName)) {
+    private fun renameNow(track: Track, newName: String): String? = when (val r = guarded { FileOps.rename(track.file, newName) }) {
         is FileOpResult.Ok -> {
             replaceTracks { all -> all.map { if (it.file == track.file) it.renamed(r.file) else it } }
-            remapMarks(mapOf(track.file to r.file))
+            guardUntil(remapMarks(mapOf(track.file to r.file)))
             rescan(track.file, r.file)
             ActivityCenter.finish(Done(TaskKind.RENAME, str(R.string.toast_renamed, r.file.name), true, null))
             null
@@ -679,11 +705,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // Lyrics are looked up with the artist and title the metadata found, the file name being the fallback;
             // the details get a few seconds only, so they never eat the minute.
             if (local == null && fetcher != null && manual == null) budget.step(ro.cristiancasapu.karaoke.lyrics.SearchBudget.META_MS) { metaFor(path) }
-            val cut = Loaded(LyricsSource.NONE, null, ApiResult.NotFound)
             val loaded = when {
                 local != null -> local
-                force && fetcher != null -> budget.step { repo.refresh(audio, manual ?: guess(audio), duration) } ?: cut
-                else -> fetcher?.let { budget.step { repo.load(audio, guess(audio), duration) } ?: cut }
+                force && fetcher != null -> repo.refreshWithin(budget, audio, manual ?: guess(audio), duration)
+                else -> fetcher?.let { repo.loadWithin(budget, audio, guess(audio), duration) }
             }
             if (path != lyricsFor) return@body
             if (loaded?.source == LyricsSource.API && !loaded.lyrics!!.synced) settings.markEdited(path, false)

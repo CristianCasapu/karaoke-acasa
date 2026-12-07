@@ -56,6 +56,19 @@ class LyricsRepository(private val api: LyricsFetcher) {
         }
     }
 
+    /** [load] inside the minute; cut by it, the search counts as "not found" so the next steps follow. */
+    suspend fun loadWithin(budget: SearchBudget, audio: File, guess: TitleGuess, durationSec: Double?): Loaded =
+        budget.step { load(audio, guess, durationSec) } ?: Loaded(LyricsSource.NONE, null, ApiResult.NotFound)
+
+    /**
+     * [refresh] inside the minute; cut by it, the lyrics already on disk stay, with the problem shown (final review
+     * #2: a slow "Caută din nou" replaced them with "not found").
+     */
+    suspend fun refreshWithin(budget: SearchBudget, audio: File, guess: TitleGuess, durationSec: Double?): Loaded =
+        budget.step { refresh(audio, guess, durationSec) }
+            ?: readLocal(audio)?.copy(problem = ApiResult.Offline)
+            ?: Loaded(LyricsSource.NONE, null, ApiResult.NotFound)
+
     fun readLocal(audio: File): Loaded? = try {
         readLocalOrThrow(audio)
     } catch (e: IOException) {

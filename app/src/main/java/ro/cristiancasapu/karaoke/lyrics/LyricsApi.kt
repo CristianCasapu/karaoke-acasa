@@ -1,7 +1,6 @@
 package ro.cristiancasapu.karaoke.lyrics
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -105,24 +104,49 @@ fun interface LyricsFetcher {
     suspend fun fetch(artist: String?, title: String, durationSec: Double?, rawTitle: String?): ApiResult = fetch(artist, title, durationSec)
 }
 
+/** A finished answer: the status and the whole body, read on OkHttp's own thread. */
+internal class Answer(val code: Int, val body: String)
+
+/**
+ * The call, cancelled for real when the coroutine is (final review 2026-12-07 #1): a blocking execute() under
+ * runInterruptible kept waiting on the socket after the minute was over.
+ */
+internal suspend fun okhttp3.Call.answer(): Answer = kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+    cont.invokeOnCancellation { runCatching { cancel() } }
+    enqueue(object : okhttp3.Callback {
+        override fun onFailure(call: okhttp3.Call, e: IOException) {
+            if (cont.isActive) cont.resumeWith(Result.failure(e))
+        }
+
+        override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+            val r = try {
+                response.use { Result.success(Answer(it.code, it.body?.string().orEmpty())) }
+            } catch (e: IOException) {
+                Result.failure(e)
+            }
+            if (cont.isActive) cont.resumeWith(r)
+        }
+    })
+}
+
 class LyricsApi(private val baseUrl: String, private val token: String, private val client: OkHttpClient) : LyricsFetcher, LyricsVersions {
     private companion object { const val RAW_MAX = 300 }
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun fetch(artist: String?, title: String, durationSec: Double?): ApiResult = fetch(artist, title, durationSec, null)
 
-    override suspend fun fetch(artist: String?, title: String, durationSec: Double?, rawTitle: String?): ApiResult = runInterruptible(Dispatchers.IO) {
+    override suspend fun fetch(artist: String?, title: String, durationSec: Double?, rawTitle: String?): ApiResult = withContext(Dispatchers.IO) {
         val url = "$baseUrl/api/v1/lyrics".toHttpUrlOrNull()?.newBuilder()
             ?.addQueryParameter("title", title)
             ?.apply { if (!artist.isNullOrBlank()) addQueryParameter("artist", artist) }
             ?.apply { if (durationSec != null && durationSec > 0) addQueryParameter("duration", durationSec.toString()) }
             ?.apply { if (!rawTitle.isNullOrBlank()) addQueryParameter("raw_title", rawTitle.take(RAW_MAX)) }
-            ?.build() ?: return@runInterruptible ApiResult.Error("adresă invalidă")
+            ?.build() ?: return@withContext ApiResult.Error("adresă invalidă")
         val req = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
         try {
-            client.newCall(req).execute().use { r ->
+            client.newCall(req).answer().let { r ->
                 when (r.code) {
-                    200 -> ApiResult.Found(json.decodeFromString<ApiLyrics>(r.body?.string().orEmpty()))
+                    200 -> ApiResult.Found(json.decodeFromString<ApiLyrics>(r.body))
                     404 -> ApiResult.NotFound
                     401 -> ApiResult.Unauthorized
                     else -> ApiResult.Error("HTTP ${r.code}")
@@ -144,15 +168,15 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
         return Request.Builder().url(url).header("Authorization", "Bearer $token").build()
     }
 
-    override suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String?): VersionsResult = runInterruptible(Dispatchers.IO) {
+    override suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String?): VersionsResult = withContext(Dispatchers.IO) {
         val req = get("lyrics/versions", mapOf(
             "title" to title, "artist" to artist, "duration" to durationSec?.takeIf { it > 0 }?.toString(), "raw_title" to rawTitle?.take(RAW_MAX),
         ))
-            ?: return@runInterruptible VersionsResult.Failed(ApiResult.Error("adresă invalidă"))
+            ?: return@withContext VersionsResult.Failed(ApiResult.Error("adresă invalidă"))
         try {
-            client.newCall(req).execute().use { r ->
+            client.newCall(req).answer().let { r ->
                 when (r.code) {
-                    200 -> json.decodeFromString<List<ApiVersion>>(r.body?.string().orEmpty())
+                    200 -> json.decodeFromString<List<ApiVersion>>(r.body)
                         .let { if (it.isEmpty()) VersionsResult.NotFound else VersionsResult.Found(it) }
                     404 -> VersionsResult.NotFound
                     401 -> VersionsResult.Failed(ApiResult.Unauthorized)
@@ -168,11 +192,11 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
         }
     }
 
-    override suspend fun parse(fileName: String): ApiGuess? = runInterruptible(Dispatchers.IO) {
-        val req = get("parse", mapOf("name" to fileName.take(300))) ?: return@runInterruptible null
+    override suspend fun parse(fileName: String): ApiGuess? = withContext(Dispatchers.IO) {
+        val req = get("parse", mapOf("name" to fileName.take(300))) ?: return@withContext null
         try {
-            client.newCall(req).execute().use { r ->
-                if (r.code == 200) json.decodeFromString<ApiGuess>(r.body?.string().orEmpty()).takeIf { it.title.isNotBlank() } else null
+            client.newCall(req).answer().let { r ->
+                if (r.code == 200) json.decodeFromString<ApiGuess>(r.body).takeIf { it.title.isNotBlank() } else null
             }
         } catch (e: IOException) {
             null

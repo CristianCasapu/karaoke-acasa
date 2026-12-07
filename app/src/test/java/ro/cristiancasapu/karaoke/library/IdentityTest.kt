@@ -49,6 +49,6 @@ class IdentityTest {
     fun rulesComeLast() {
         val id = SongIdentity.resolve(track("07 Lumenar - Zefirul (Backing Track) (MDX v2 Voc FT)"), null, null, null)!!
         assertEquals(Identity("Lumenar", "Zefirul", Source.RULES), id)
-        assertNull(SongIdentity.resolve(track("Hora ca la Craiova Constantin Enache"), null, null, null))
+        assertNull(SongIdentity.resolve(track("Hora din Vale Costel Vlăsceanu"), null, null, null))
     }
 }

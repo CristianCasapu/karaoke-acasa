@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,8 +52,9 @@ fun ActivityBar(running: List<Task>, onOpen: () -> Unit) {
 }
 
 /**
- * The spinner on top, the screen under it, the result toast below it: the toast takes its own room, so it never
- * covers the player's buttons on a phone (plan reparații D2); the screen gives way while it shows.
+ * The spinner on top, the screen under it, the result toast over it: at the top on the player, so it never covers
+ * the transport buttons (plan reparații D2), at the bottom elsewhere. It never takes room from the screen: a
+ * shorter screen flipped the tablet layout to the phone one while it showed (final review #7).
  */
 @Composable
 fun ActivityFrame(
@@ -62,6 +64,7 @@ fun ActivityFrame(
     onAction: (DoneAction) -> Unit,
     onDismiss: () -> Unit,
     showBar: Boolean = true,
+    toastAtTop: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
@@ -69,9 +72,10 @@ fun ActivityFrame(
             // The library shows what runs as a spinner in its own top row (spec 5.5); the other screens keep the bar.
             if (showBar) ActivityBar(running, onOpen)
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-            if (toast != null) {
-                Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { DoneToast(toast, onAction, onDismiss) }
-            }
+        }
+        if (toast != null) {
+            val at = if (toastAtTop) Alignment.TopCenter else Alignment.BottomCenter
+            Box(Modifier.align(at).then(if (toastAtTop) Modifier.statusBarsPadding() else Modifier).padding(12.dp)) { DoneToast(toast, onAction, onDismiss) }
         }
     }
 }
