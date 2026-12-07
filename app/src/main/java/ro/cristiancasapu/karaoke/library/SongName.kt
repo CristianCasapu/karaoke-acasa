@@ -12,7 +12,7 @@ object SongName {
     /** [known] is false for names that say nothing about the song ("YouTube", "AUD-2026…-WA0000", a hash). */
     data class Parsed(val artist: String?, val title: String, val split: Boolean, val known: Boolean = true)
 
-    private val ANY_BRACKETS = Regex("""\([^()]*\)|\[[^\[\]]*]|\{[^{}]*}""")
+    private val ANY_BRACKETS = Regex("""\([^()]*\)|\[[^\[\]]*\]|\{[^\{\}]*\}""") // escaped for Android's ICU (0.5.0 crashed)
     private val UNCLOSED = Regex("""\s[(\[][^)\]]*$""")
     private val PREFIX = Regex("""^(?:AudioTranscriberAI|y2mate\.com|ytmp3|savefrom\.net)[\s_-]*""", RegexOption.IGNORE_CASE)
     private val TRACK_NO = Regex("""^\d{1,3}(?:\s*[.)]\s*|\s*-{1,2}\s*|\s+)(?=\p{L})""")

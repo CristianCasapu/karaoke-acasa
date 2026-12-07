@@ -6,8 +6,8 @@ data class LrcDoc(val lines: List<LrcLine>, val tags: Map<String, String> = empt
 
 /** LRC read/write. Times are absolute (offset already applied), so writing drops `[offset:]`. */
 object Lrc {
-    private val TIME = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
-    private val TAG = Regex("""^\[([a-zA-Z]+):(.*)]\s*$""")
+    private val TIME = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]""")
+    private val TAG = Regex("""^\[([a-zA-Z]+):(.*)\]\s*$""")
 
     fun looksLikeLrc(text: String): Boolean = text.removePrefix("\uFEFF").lineSequence().any { TIME.find(it.trim())?.range?.first == 0 }
 

@@ -5,6 +5,10 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 
 ## [Nepublicat]
 
+## [0.5.1] - 2026-12-07
+### Reparat
+- Aplicația se închidea singură la pornire pe telefon (0.5.0): o regulă de citire a numelor nu era acceptată de Android. Toate regulile sunt acum verificate la build după regulile Android.
+
 ## [0.5.0] - 2026-12-06
 ### Adăugat
 - Metadatele: la pornirea unei melodii, aplicația cere serverului albumul, anul și coperta. Caută după artist și titlu, apoi cu cele două inversate, apoi după citirea AI a numelui fișierului. Coperta apare în listă, în mini-player și în player; albumul și anul apar sub artist. Versurile se caută cu artistul și titlul găsite în metadate.
