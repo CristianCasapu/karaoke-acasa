@@ -75,6 +75,30 @@ class ScreensTest {
     }
 
     @Test
+    fun aspectSectionComesFirstWithSizeShareAndTextSize() {
+        var step: ro.cristiancasapu.karaoke.ui.theme.UiStep? = null
+        rule.setContent {
+            KaraokeTheme {
+                SettingsScreen(
+                    ro.cristiancasapu.karaoke.settings.Prefs(), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" },
+                    onFont = {}, onAddRoot = {}, onRemoveRoot = {}, onUiSize = { step = it },
+                )
+            }
+        }
+        rule.onNodeWithText("Aspect").assertIsDisplayed()
+        rule.onNodeWithText("Mărimea butoanelor").assertIsDisplayed()
+        listOf("Mici", "Medii", "Mari", "Foarte mari").forEach { rule.onNodeWithText(it).assertExists() }
+        rule.onNodeWithText("Spațiul versurilor: 60%").assertExists()
+        rule.onNodeWithText("Mărimea textului versurilor", substring = true).assertExists()
+        // "Aspect" sits above the server section.
+        val aspect = rule.onNodeWithText("Aspect").fetchSemanticsNode().boundsInRoot.top
+        val server = rule.onNodeWithText("Adresa serverului", substring = true).fetchSemanticsNode().boundsInRoot.top
+        assertTrue(aspect < server)
+        rule.onNodeWithText("Mari").performClick()
+        assertEquals(ro.cristiancasapu.karaoke.ui.theme.UiStep.LARGE, step)
+    }
+
+    @Test
     fun plainLyricsHaveNoKaraokeSwitch() {
         panel(plain)
         rule.onNodeWithText("Primul vers").assertIsDisplayed()

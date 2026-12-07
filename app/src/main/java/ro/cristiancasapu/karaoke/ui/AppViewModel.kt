@@ -841,6 +841,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setAutoUpdate(v: Boolean) = viewModelScope.launch { settings.setAutoUpdate(v) }
 
     fun setFont(v: Int) = viewModelScope.launch { settings.setFont(v) }
+    fun setUiSize(v: ro.cristiancasapu.karaoke.ui.theme.UiStep) = viewModelScope.launch { settings.setUiSize(v) }
+    fun setLyricsShare(v: Int) = viewModelScope.launch { settings.setLyricsShare(v) }
     fun setPlayMode(m: ro.cristiancasapu.karaoke.player.PlayMode) = viewModelScope.launch { settings.setPlayMode(m) }
     fun setKaraoke(v: Boolean) = viewModelScope.launch { settings.setKaraoke(v) }
     fun setSort(v: Sort) = viewModelScope.launch { settings.setSort(v) }

@@ -1,5 +1,7 @@
 package ro.cristiancasapu.karaoke.ui
 
+import ro.cristiancasapu.karaoke.settings.lyricsShareClamp
+import ro.cristiancasapu.karaoke.ui.theme.UiStep
 import ro.cristiancasapu.karaoke.player.PlayMode
 
 import androidx.compose.foundation.layout.width
@@ -68,6 +70,8 @@ fun SettingsScreen(
     onRemoveRoot: (String) -> Unit,
     extra: @Composable () -> Unit = {},
     onPlayMode: (PlayMode) -> Unit = {},
+    onUiSize: (ro.cristiancasapu.karaoke.ui.theme.UiStep) -> Unit = {},
+    onLyricsShare: (Int) -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
     var url by remember { mutableStateOf(prefs.apiUrl) }
@@ -84,6 +88,45 @@ fun SettingsScreen(
                 IconButton(onClick = onBack, modifier = Modifier.size(TOUCH)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up)) }
                 Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineMedium)
             }
+            // ---- Aspect: first, so a crowded screen can be fixed from the top of Settings ----
+            Text(stringResource(R.string.aspect_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.ui_size_title), style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.selectableGroup()) {
+                listOf(
+                    UiStep.SMALL to R.string.ui_size_small,
+                    UiStep.MEDIUM to R.string.ui_size_medium,
+                    UiStep.LARGE to R.string.ui_size_large,
+                    UiStep.XLARGE to R.string.ui_size_xlarge,
+                ).forEach { (step, label) ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = TOUCH)
+                            .selectable(selected = prefs.uiSize == step, onClick = { onUiSize(step) }, role = Role.RadioButton),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = prefs.uiSize == step, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+            var share by remember(prefs.lyricsShare) { mutableStateOf(prefs.lyricsShare.toFloat()) }
+            Text(stringResource(R.string.lyrics_share, share.toInt()), style = MaterialTheme.typography.titleMedium)
+            Slider(
+                value = share,
+                onValueChange = { share = lyricsShareClamp(it.toInt()).toFloat() },
+                onValueChangeFinished = { onLyricsShare(share.toInt()) },
+                valueRange = Prefs.LYRICS_SHARE_MIN.toFloat()..Prefs.LYRICS_SHARE_MAX.toFloat(),
+                steps = (Prefs.LYRICS_SHARE_MAX - Prefs.LYRICS_SHARE_MIN) / 5 - 1,
+            )
+            Text(stringResource(R.string.text_size, prefs.fontSp), style = MaterialTheme.typography.titleMedium)
+            Slider(
+                value = prefs.fontSp.toFloat(),
+                onValueChange = { onFont(it.toInt()) },
+                valueRange = Prefs.FONT_MIN.toFloat()..Prefs.FONT_MAX.toFloat(),
+                steps = (Prefs.FONT_MAX - Prefs.FONT_MIN) / Prefs.FONT_STEP - 1,
+            )
+            Text(stringResource(R.string.text_preview), fontSize = prefs.fontSp.sp)
+            HorizontalDivider()
             OutlinedTextField(
                 url, { url = it },
                 label = { Text(stringResource(R.string.api_url)) },
@@ -130,15 +173,6 @@ fun SettingsScreen(
                     }
                 }
             }
-            HorizontalDivider()
-            Text(stringResource(R.string.text_size, prefs.fontSp), style = MaterialTheme.typography.titleLarge)
-            Slider(
-                value = prefs.fontSp.toFloat(),
-                onValueChange = { onFont(it.toInt()) },
-                valueRange = Prefs.FONT_MIN.toFloat()..Prefs.FONT_MAX.toFloat(),
-                steps = (Prefs.FONT_MAX - Prefs.FONT_MIN) / Prefs.FONT_STEP - 1,
-            )
-            Text(stringResource(R.string.text_preview), fontSize = prefs.fontSp.sp)
             HorizontalDivider()
             Text(stringResource(R.string.music_folders), style = MaterialTheme.typography.titleLarge)
             prefs.musicRoots.forEach { r ->

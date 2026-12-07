@@ -46,14 +46,22 @@ data class Prefs(
     /** "Curăță automat fișierele noi" (spec 5.7, on by default). */
     val autoCleanup: Boolean = true,
     val lastUpdateCheck: Long = 0,
+    val uiSize: ro.cristiancasapu.karaoke.ui.theme.UiStep = ro.cristiancasapu.karaoke.ui.theme.UiStep.SMALL,
+    val lyricsShare: Int = LYRICS_SHARE_DEFAULT,
 ) {
     companion object {
         const val FONT_MIN = 18
         const val FONT_MAX = 64
         const val FONT_DEFAULT = 32
         const val FONT_STEP = 4
+        const val LYRICS_SHARE_MIN = 50
+        const val LYRICS_SHARE_MAX = 80
+        const val LYRICS_SHARE_DEFAULT = 60
     }
 }
+
+/** "Spațiul versurilor": 50..80 %, in steps of 5. */
+fun lyricsShareClamp(v: Int): Int = ((v + 2) / 5 * 5).coerceIn(Prefs.LYRICS_SHARE_MIN, Prefs.LYRICS_SHARE_MAX)
 
 class Settings(
     private val context: Context,
@@ -74,6 +82,8 @@ class Settings(
         val autoUpdate = booleanPreferencesKey("auto_update")
         val autoCleanup = booleanPreferencesKey("auto_cleanup")
         val lastCheck = longPreferencesKey("last_update_check")
+        val uiSize = stringPreferencesKey("ui_size")
+        val lyricsShare = intPreferencesKey("lyrics_share")
     }
 
     val prefs: Flow<Prefs> = context.store.data.map { p -> read(p) }
@@ -93,6 +103,8 @@ class Settings(
         autoUpdate = p[K.autoUpdate] ?: true,
         autoCleanup = p[K.autoCleanup] ?: true,
         lastUpdateCheck = p[K.lastCheck] ?: 0,
+        uiSize = ro.cristiancasapu.karaoke.ui.theme.UiStep.parse(p[K.uiSize]),
+        lyricsShare = lyricsShareClamp(p[K.lyricsShare] ?: Prefs.LYRICS_SHARE_DEFAULT),
     )
 
     suspend fun current(): Prefs = prefs.first()
@@ -132,6 +144,8 @@ class Settings(
     suspend fun setAutoUpdate(v: Boolean) = context.store.edit { it[K.autoUpdate] = v }
     suspend fun setAutoCleanup(v: Boolean) = context.store.edit { it[K.autoCleanup] = v }
     suspend fun setLastUpdateCheck(v: Long) = context.store.edit { it[K.lastCheck] = v }
+    suspend fun setUiSize(v: ro.cristiancasapu.karaoke.ui.theme.UiStep) = context.store.edit { it[K.uiSize] = v.name }
+    suspend fun setLyricsShare(v: Int) = context.store.edit { it[K.lyricsShare] = lyricsShareClamp(v) }
 }
 
 /** The API token is stored encrypted with an AES-GCM key that never leaves the Android Keystore. */

@@ -75,6 +75,14 @@ fun hasStorageAccess(ctx: Context): Boolean =
 
 @Composable
 fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout: @Composable () -> Unit = {}) {
+    val step = vm.prefs.collectAsState().value?.uiSize ?: ro.cristiancasapu.karaoke.ui.theme.UiStep.SMALL
+    androidx.compose.runtime.CompositionLocalProvider(
+        ro.cristiancasapu.karaoke.ui.theme.LocalUiSize provides ro.cristiancasapu.karaoke.ui.theme.UiSize.of(step),
+    ) { AppContent(vm, extraSettings, extraAbout) }
+}
+
+@Composable
+private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, extraAbout: @Composable () -> Unit) {
     val ctx = LocalContext.current
     val prefs = vm.prefs.collectAsState().value ?: return
     var access by remember { mutableStateOf(hasStorageAccess(ctx)) }
@@ -210,6 +218,7 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
             onSaveServer = { u, t -> vm.saveServer(u, t) }, onCheck = vm::checkConnection,
             onFont = { vm.setFont(it) }, onAddRoot = { choosingRoot = true; vm.screen.value = Screen.Library },
             onRemoveRoot = { vm.removeRoot(it) },
+            onUiSize = { vm.setUiSize(it) }, onLyricsShare = { vm.setLyricsShare(it) },
             extra = {
                 val batches by vm.batches.collectAsState()
                 LaunchedEffect(Unit) { vm.loadBatches() }

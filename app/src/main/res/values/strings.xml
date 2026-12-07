@@ -278,4 +278,11 @@
     <string name="choose_save">Salvează</string>
     <string name="toast_chosen">Am salvat numele: %1$s</string>
     <string name="choose_failed">Nu am putut salva numele: fișierul nu mai e acolo sau numele e ocupat.</string>
+    <string name="aspect_title">Aspect</string>
+    <string name="ui_size_title">Mărimea butoanelor</string>
+    <string name="ui_size_small">Mici</string>
+    <string name="ui_size_medium">Medii</string>
+    <string name="ui_size_large">Mari</string>
+    <string name="ui_size_xlarge">Foarte mari</string>
+    <string name="lyrics_share">Spațiul versurilor: %1$d%%</string>
 </resources>

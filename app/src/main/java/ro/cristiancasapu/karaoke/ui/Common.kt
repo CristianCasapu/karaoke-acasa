@@ -1,5 +1,9 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -85,4 +89,36 @@ fun Modifier.aboveKeyboard(): Modifier = composed {
         }
     }
     bringIntoViewRequester(requester).onFocusChanged { focused = it.isFocused }
+}
+
+/** An icon button that looks [ro.cristiancasapu.karaoke.ui.theme.UiSize.button] big but is touched on at least [TOUCH]. */
+@androidx.compose.runtime.Composable
+fun TouchIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    enabled: Boolean = true,
+    filled: Boolean = false,
+) {
+    val s = ro.cristiancasapu.karaoke.ui.theme.LocalUiSize.current
+    val colors = androidx.compose.material3.MaterialTheme.colorScheme
+    androidx.compose.foundation.layout.Box(
+        modifier
+            .size(maxOf(TOUCH, s.button))
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        androidx.compose.material3.Surface(
+            shape = androidx.compose.foundation.shape.CircleShape,
+            color = if (filled) colors.primary else androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = if (filled) colors.onPrimary else androidx.compose.material3.LocalContentColor.current,
+            modifier = androidx.compose.ui.Modifier.size(s.button).alpha(if (enabled) 1f else 0.38f),
+        ) {
+            androidx.compose.foundation.layout.Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                androidx.compose.material3.Icon(icon, label, androidx.compose.ui.Modifier.size(s.icon))
+            }
+        }
+    }
 }
