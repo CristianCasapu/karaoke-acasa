@@ -24,6 +24,10 @@ data class NowPlaying(
 ) {
     /** The title, else the file name: never empty while a song is loaded (plan reparații B8). */
     val label: String get() = title.ifBlank { path?.let { java.io.File(it).nameWithoutExtension }.orEmpty() }
+
+    /** The song's names as the library has them now (corrected while it plays, #49), else as playback began. */
+    fun named(track: ro.cristiancasapu.karaoke.library.Track?): NowPlaying =
+        if (track == null) this else copy(title = track.label, artist = track.artist)
 }
 
 /** The UI side of PlaybackService: a MediaController plus the state the screens show. */

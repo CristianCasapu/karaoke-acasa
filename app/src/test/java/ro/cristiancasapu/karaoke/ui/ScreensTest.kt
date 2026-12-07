@@ -60,8 +60,11 @@ class ScreensTest {
         rule.onNodeWithText("Nu am găsit", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Hai să le căutăm altfel").assertIsDisplayed()
         rule.onNodeWithText("Orizont – Norii tăi").assertIsDisplayed()
-        rule.onNodeWithText("Caută versurile").assertIsDisplayed()
+        // The names shown were already searched: correcting them leads, searching again is the second way.
         rule.onNodeWithText("Corectează numele").assertIsDisplayed()
+        rule.onNodeWithText("Caută din nou").assertIsDisplayed()
+        assertTrue(rule.onNodeWithText("Corectează numele").fetchSemanticsNode().boundsInRoot.top <
+            rule.onNodeWithText("Caută din nou").fetchSemanticsNode().boundsInRoot.top)
     }
 
     /** Owner, 2026-12-07: a long verse continues on the next row at the same size; no "…", nothing shrunk. */
@@ -235,7 +238,7 @@ class ScreensTest {
             }
         }
         rule.onNodeWithText("Costel Vlăsceanu – Hora din Vale").assertIsDisplayed()
-        rule.onNodeWithText("Caută versurile").performClick()
+        rule.onNodeWithText("Caută din nou").performClick()
         assertEquals(g, searched)
         rule.onNodeWithText("Corectează numele").performClick()
         rule.onNodeWithText("Hora din Vale").performTextReplacement("Hora de la Dobrosloveni")

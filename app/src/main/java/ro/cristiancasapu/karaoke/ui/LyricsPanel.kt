@@ -321,16 +321,19 @@ private fun Suggestion(guess: TitleGuess, onSearch: () -> Unit, onFix: () -> Uni
                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
-            Button(onClick = onSearch, modifier = Modifier.heightIn(min = 56.dp)) {
-                Icon(Icons.Filled.Search, null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.suggest_search), style = MaterialTheme.typography.titleMedium)
-            }
         }
-        OutlinedButton(onClick = onFix, modifier = Modifier.heightIn(min = 56.dp)) {
+        // These names were already searched (#47): correcting them is the way on; searching again comes second.
+        Button(onClick = onFix, modifier = Modifier.heightIn(min = 56.dp)) {
             Icon(Icons.Filled.Edit, null)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.suggest_fix), style = MaterialTheme.typography.titleMedium)
+        }
+        if (guess.title.isNotBlank()) {
+            OutlinedButton(onClick = onSearch, modifier = Modifier.heightIn(min = 56.dp)) {
+                Icon(Icons.Filled.Refresh, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.suggest_search), style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
 }

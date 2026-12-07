@@ -163,7 +163,9 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
     val notice by vm.notice.collectAsState()
     var refresh by remember { mutableIntStateOf(0) }
     var kindFilter by remember { mutableStateOf(ro.cristiancasapu.karaoke.library.KindFilter.ALL) }
-    val now by vm.player.state.collectAsState()
+    val playing by vm.player.state.collectAsState()
+    // #49: names corrected while the song plays show at once.
+    val now = playing.named(lib.tracks.firstOrNull { it.file.path == playing.path })
     val lyrics by vm.lyrics.collectAsState()
     val meta by vm.meta.collectAsState()
     LaunchedEffect(now.path) { vm.loadLyrics(now.path) }
