@@ -3,6 +3,7 @@ package ro.cristiancasapu.karaoke.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -48,6 +49,8 @@ class KindFilterUiTest {
             }
         }
         rule.onNodeWithText("negativ").assertIsDisplayed()
+        // "Arată" lives in the show/sort menu now, so the list keeps the room of a chip row.
+        rule.onNodeWithContentDescription("Arată și ordonează").performClick()
         rule.onNodeWithText("Negative").performClick()
         assertEquals(KindFilter.NEGATIVES, filter)
         rule.onNodeWithText("Ploaia (negativ)").performTouchInput { longClick() }

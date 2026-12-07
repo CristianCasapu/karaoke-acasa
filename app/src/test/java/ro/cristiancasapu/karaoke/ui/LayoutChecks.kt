@@ -28,12 +28,13 @@ private fun SemanticsNode.label(): String =
 fun ComposeContentTestRule.assertAllClickablesAtLeast(min: Dp = 56.dp) {
     val px = with(density) { min.toPx() } - 0.5f
     val small = onAllNodes(clickable).fetchSemanticsNodes().filter { n ->
+        // A row cut by the edge of a list is still its full size: measure the node, not the visible part.
         val b = n.boundsInRoot
-        b.width > 0 && b.height > 0 && (b.width < px || b.height < px)
+        b.width > 0 && b.height > 0 && (n.size.width < px || n.size.height < px)
     }
     if (small.isNotEmpty()) fail(
         "Ținte sub $min: " + small.joinToString { n ->
-            with(density) { "'${n.label()}' ${n.boundsInRoot.width.toDp()}x${n.boundsInRoot.height.toDp()}" }
+            with(density) { "'${n.label()}' ${n.size.width.toDp()}x${n.size.height.toDp()}" }
         },
     )
 }

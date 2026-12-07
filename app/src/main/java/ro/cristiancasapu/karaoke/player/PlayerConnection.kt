@@ -102,7 +102,11 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
     }
 
     fun toggle() = controller?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_ENDED) seekTo(0); play() } }
-    fun stop() = controller?.run { stop(); clearMediaItems() }
+    /** Stops and empties the queue: the session goes idle, so its notification and the "se redă acum" bar go away. */
+    fun stop() {
+        controller?.run { stop(); clearMediaItems() }
+        _state.value = NowPlaying()
+    }
     fun seekTo(ms: Long) = controller?.seekTo(ms)
     fun back10() = controller?.seekBack()
     fun fwd10() = controller?.seekForward()

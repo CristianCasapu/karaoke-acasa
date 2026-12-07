@@ -62,6 +62,30 @@ class PhoneShotTest {
     }
 
     @Test
+    @Config(qualifiers = "w390dp-h844dp-port-xxhdpi")
+    fun renderLibraryOnAPhoneAtXLarge() {
+        val dir = File("/s/Music/Pop românesc")
+        fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
+        val list = listOf(Entry.Folder(File(dir, "Negative"), 12, 0, 0), song("Dacă ploaia s-ar opri", "Cargo", 237), song("Omul din viața mea", "Cătălin Crișan", 162))
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                ro.cristiancasapu.karaoke.ui.theme.LocalUiSize provides ro.cristiancasapu.karaoke.ui.theme.UiSize.of(ro.cristiancasapu.karaoke.ui.theme.UiStep.XLARGE),
+            ) {
+                KaraokeTheme(dark = true) {
+                    LibraryScreen(
+                        root = dir, roots = listOf(File("/s/Music")), sort = Sort.AZ, entriesOf = { _, _, _ -> list },
+                        nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+                        onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                        onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                        onSettings = {}, onAbout = {}, refreshKey = 0, filter = ro.cristiancasapu.karaoke.library.KindFilter.NEGATIVES,
+                    )
+                }
+            }
+        }
+        shot("library-phone-xlarge.png")
+    }
+
+    @Test
     @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
     fun renderLibraryOnAPhoneSideways() {
         val dir = File("/s/Music/Pop românesc")

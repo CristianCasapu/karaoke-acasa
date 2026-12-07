@@ -285,4 +285,10 @@
     <string name="ui_size_large">Mari</string>
     <string name="ui_size_xlarge">Foarte mari</string>
     <string name="lyrics_share">Spațiul versurilor: %1$d%%</string>
+    <string name="show_and_sort">Arată și ordonează</string>
+    <string name="show_title">Arată</string>
+    <string name="sort_title">Ordonează</string>
+    <string name="filter_clear">arată toate</string>
+    <string name="organize_title">Organizare librărie</string>
+    <string name="stop">Oprește</string>
 </resources>

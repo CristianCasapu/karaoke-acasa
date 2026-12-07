@@ -1,7 +1,6 @@
 package ro.cristiancasapu.karaoke.ui
 
 import kotlinx.coroutines.delay
-import ro.cristiancasapu.karaoke.ui.cleanup.CleanupBanner
 import ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen
 import ro.cristiancasapu.karaoke.ui.cleanup.CleanupSettings
 import ro.cristiancasapu.karaoke.ui.cleanup.ChooseTitleScreen
@@ -156,12 +155,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
     ActivityFrame(running, toast, onOpen = { panel = true }, onAction = vm::onDoneAction, onDismiss = { toast = null }) {
     when (screen) {
         Screen.Library -> Column(Modifier.fillMaxSize()) {
-            val toClean by vm.toClean.collectAsState()
-            val cleaning by vm.cleanup.collectAsState()
-            Column(Modifier.safeDrawingPadding()) {
-                UpdateBanner(vm)
-                if (toClean > 0 && !cleaning.running) CleanupBanner(toClean) { vm.startCleanup() }
-            }
+            Column(Modifier.safeDrawingPadding()) { UpdateBanner(vm) }
             LibraryScreen(
             root = root, roots = roots, sort = prefs.sort, entriesOf = { d, so, q -> vm.entries(d, so, q, roots, kindFilter, prefs.kindMarks) }, nowPlaying = now,
             filter = kindFilter, onFilter = { kindFilter = it }, marks = prefs.kindMarks, onSetKind = vm::setKind,
@@ -171,6 +165,8 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onCreateFolder = vm::createFolder, onMove = vm::move, onRename = vm::rename,
             onSettings = { vm.openSettings(Screen.Library) }, onAbout = { vm.screen.value = Screen.About },
             onNegative = { vm.screen.value = Screen.Negative },
+            onOrganize = { vm.openSettings(Screen.Library) },
+            onStop = vm::stopPlayback,
             onAddFolder = { choosingRoot = true },
             onDirChange = { vm.libraryDir.value = it },
             refreshKey = refresh,

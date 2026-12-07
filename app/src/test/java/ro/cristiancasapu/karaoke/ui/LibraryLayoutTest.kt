@@ -1,0 +1,178 @@
+package ro.cristiancasapu.karaoke.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import ro.cristiancasapu.karaoke.library.Entry
+import ro.cristiancasapu.karaoke.library.KindFilter
+import ro.cristiancasapu.karaoke.library.Roots
+import ro.cristiancasapu.karaoke.library.Sort
+import ro.cristiancasapu.karaoke.library.Track
+import ro.cristiancasapu.karaoke.player.NowPlaying
+import ro.cristiancasapu.karaoke.ui.theme.KaraokeTheme
+import ro.cristiancasapu.karaoke.ui.theme.LocalUiSize
+import ro.cristiancasapu.karaoke.ui.theme.UiSize
+import ro.cristiancasapu.karaoke.ui.theme.UiStep
+import java.io.File
+import androidx.compose.ui.unit.dp
+
+/** Spec 5.2: the list has at least 78% of the window; one row on top; Stop; the ⋮ menu holds the moved actions. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+class LibraryLayoutTest {
+    @get:Rule val rule = createComposeRule()
+
+    private val music = File("/s/Music")
+    private val pop = File("/s/Music/Pop românesc")
+    private fun song(name: String, artist: String) = Entry.Song(Track(File("${pop.path}/$name.mp3"), name, artist, 200_000, 0))
+    private val songs = (1..12).map { song("Melodia numărul $it", "Artistul $it") }
+    private val playing = NowPlaying("${pop.path}/Melodia numărul 1.mp3", "Melodia numărul 1", "Artistul 1", true, 200_000)
+
+    private var stopped = false
+    private var filterSet: KindFilter? = null
+
+    private fun library(
+        now: NowPlaying = playing,
+        filter: KindFilter = KindFilter.ALL,
+        step: UiStep = UiStep.SMALL,
+        root: File = pop,
+    ) = rule.setContent {
+        CompositionLocalProvider(LocalUiSize provides UiSize.of(step)) {
+            KaraokeTheme(dark = false) {
+                LibraryScreen(
+                    root = root, roots = listOf(music), sort = Sort.AZ,
+                    entriesOf = { d, _, _ -> if (d == Roots.HOME) listOf(Entry.Folder(music, 12, 0, 0)) else if (d == music) listOf(Entry.Folder(pop, 12, 0, 0)) else songs },
+                    nowPlaying = now,
+                    onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                    onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                    onSettings = {}, onAbout = {}, refreshKey = 0,
+                    filter = filter, onFilter = { filterSet = it },
+                    onOrganize = {}, onStop = { stopped = true },
+                )
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun listTakesAtLeast78PercentOnSmallPhone() {
+        library()
+        rule.fraction("library-list").let { assertTrue("list $it", it >= 0.78f) }
+        rule.onNodeWithTag("now-bar").assertIsDisplayed()
+        rule.assertAllClickablesAtLeast()
+    }
+
+    @Test @Config(qualifiers = "w640dp-h360dp-land")
+    fun listTakesAtLeast80PercentOnPhoneSideways() {
+        library()
+        assertTrue(rule.fraction("library-list") >= 0.80f)
+        val bar = rule.onNodeWithTag("now-bar").fetchSemanticsNode().boundsInRoot
+        val top = rule.onNodeWithTag("top-row").fetchSemanticsNode().boundsInRoot
+        assertTrue("the now-playing pill sits in the top row", bar.bottom <= top.bottom + 1f)
+        rule.assertAllClickablesAtLeast()
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land")
+    fun listTakesAtLeast78PercentOnTablet() {
+        library(root = Roots.HOME)
+        rule.fraction("library-list").let { assertTrue("list $it", it >= 0.78f) }
+        rule.assertAllClickablesAtLeast()
+    }
+
+    @Test @Config(qualifiers = "w800dp-h1280dp-port")
+    fun listTakesAtLeast78PercentOnTabletUpright() {
+        library(root = Roots.HOME)
+        rule.fraction("library-list").let { assertTrue("list $it", it >= 0.78f) }
+        rule.assertAllClickablesAtLeast()
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun activeFilterAddsNoRow() {
+        library(filter = KindFilter.NEGATIVES)
+        val chip = rule.onNodeWithTag("filter-chip").fetchSemanticsNode().boundsInRoot
+        val top = rule.onNodeWithTag("top-row").fetchSemanticsNode().boundsInRoot
+        assertTrue("chip $chip top $top", chip.top >= top.top - 1f && chip.bottom <= top.bottom + 1f)
+        rule.fraction("library-list").let { assertTrue("list $it", it >= 0.78f) }
+        rule.onNodeWithTag("filter-chip").performClick()
+        assertEquals(KindFilter.ALL, filterSet)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun moreMenuHasNegativeOrganizeFolderSettingsAbout() {
+        library()
+        rule.onNodeWithContentDescription("Meniu").performClick()
+        val order = listOf("Creează negativ", "Organizare librărie", "Dosar nou", "Setări", "Despre")
+            .map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
+        assertEquals(order.sorted(), order)
+        rule.assertAllClickablesAtLeast()
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun noFloatingButtonAndNoSettingsGearInTheTopRow() {
+        library()
+        assertEquals(0, rule.onAllNodesWithText("Creează negativ").fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithContentDescription("Setări").fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithText("Toate").fetchSemanticsNodes().size)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun stopHidesTheNowBar() {
+        library()
+        rule.onNodeWithContentDescription("Oprește").performClick()
+        assertTrue(stopped)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun noNowBarWhenNothingPlays() {
+        library(now = NowPlaying())
+        assertTrue(rule.onAllNodes(androidx.compose.ui.test.hasTestTag("now-bar")).fetchSemanticsNodes().isEmpty())
+        assertTrue(rule.onAllNodesWithContentDescription("Oprește").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun songRowsFollowTheSizeStep() {
+        library(step = UiStep.SMALL)
+        val row = rule.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Artistul 2"))
+            .fetchSemanticsNodes().first().size.height
+        with(rule.density) {
+            assertTrue("row ${row.toDp()}", row.toDp() < 72.dp)
+        }
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun theStartingFolderIsCalledMuzica() {
+        library(root = pop)
+        rule.onNodeWithText("Muzică").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun topRowKeepsIconsWithLongNamesAtXLarge() {
+        val deep = File("/s/Music/Un dosar cu un nume foarte foarte lung de tot/Încă unul la fel de lung")
+        rule.setContent {
+            CompositionLocalProvider(LocalUiSize provides UiSize.of(UiStep.XLARGE)) {
+                KaraokeTheme(dark = false) {
+                    LibraryScreen(
+                        root = deep, roots = listOf(music), sort = Sort.AZ, entriesOf = { _, _, _ -> songs },
+                        nowPlaying = playing, onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                        onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                        onSettings = {}, onAbout = {}, refreshKey = 0, onOrganize = {}, onStop = {},
+                    )
+                }
+            }
+        }
+        listOf("Caută", "Arată și ordonează", "Meniu").forEach { rule.onNodeWithContentDescription(it).assertIsDisplayed() }
+        rule.assertAllClickablesAtLeast()
+    }
+}
