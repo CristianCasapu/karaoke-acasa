@@ -105,7 +105,7 @@ class PlayerLayoutTest {
         rule.onNodeWithContentDescription("Text mai mare").performClick()
         assertEquals(36, font)
         rule.onNodeWithText("Activare mod karaoke").assertExists()
-        listOf("Caută din nou versurile", "Alte variante", "Caută manual", "Editează versurile", "Setări", "Oprește")
+        listOf("Caută din nou versurile", "Alte variante", "Caută manual", "Editează versurile", "Setări", "Oprește redarea")
             .forEach { rule.onNodeWithText(it).assertExists() }
         rule.assertAllClickablesAtLeast()
         rule.onNodeWithText("Editează versurile").performClick()
@@ -219,7 +219,25 @@ class PlayerLayoutTest {
     fun stopFromPlayerMenuReturnsToLibraryWithoutBar() {
         player()
         rule.onNodeWithContentDescription("Meniu").performClick()
-        rule.onNodeWithText("Oprește").performClick()
+        rule.onNodeWithText("Oprește redarea").performClick()
         assertTrue(stopped)
+    }
+
+    /** Owner's ruling after the final review (#10): no activity band over the player; what runs is in ⋮. */
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun activityIsInThePlayerMenuWhileSomethingRuns() {
+        var opened = false
+        rule.setContent {
+            KaraokeTheme {
+                PlayerScreen(
+                    now, PlayerConnection(ApplicationProvider.getApplicationContext(), connect = false), LyricsUi.Shown(synced, false), 32, false,
+                    onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
+                    volume = VolumeLevel(9, 15), activity = "Activitate · Organizez librăria · 3/40", onActivity = { opened = true },
+                )
+            }
+        }
+        rule.onNodeWithContentDescription("Meniu").performClick()
+        rule.onNodeWithText("Organizez librăria", substring = true).performClick()
+        assertTrue(opened)
     }
 }

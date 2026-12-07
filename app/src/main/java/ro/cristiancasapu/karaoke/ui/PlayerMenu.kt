@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.selection.toggleable
@@ -88,11 +89,22 @@ fun PlayerMenu(
     lyricsActions: LyricsActions,
     onSettings: () -> Unit,
     onStop: () -> Unit,
+    activity: String? = null,
+    onActivity: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         TouchIconButton(Icons.Filled.MoreVert, stringResource(R.string.menu), { open = true })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            // What runs in the background: here instead of a band over the verses.
+            activity?.let { a ->
+                DropdownMenuItem(
+                    { Text(a, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }, { open = false; onActivity() },
+                    leadingIcon = { androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) },
+                    modifier = Modifier.heightIn(min = TOUCH),
+                )
+                HorizontalDivider()
+            }
             // Text size: the menu stays open, so the owner sees the verses grow behind it and taps again.
             Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TouchIconButton(
@@ -131,7 +143,7 @@ fun PlayerMenu(
             item(R.string.lyrics_edit, Icons.Filled.Edit, lyricsActions.edit)
             HorizontalDivider()
             item(R.string.settings, Icons.Filled.Settings, onSettings)
-            item(R.string.stop, Icons.Filled.Stop, onStop)
+            item(R.string.stop_playback, Icons.Filled.Stop, onStop)
         }
     }
 }

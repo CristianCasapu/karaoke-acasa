@@ -105,6 +105,8 @@ fun PlayerScreen(
     onVolume: (Int) -> Unit = {},
     lyricsShare: Int = ro.cristiancasapu.karaoke.settings.Prefs.LYRICS_SHARE_DEFAULT,
     onStop: () -> Unit = {},
+    activity: String? = null,
+    onActivity: () -> Unit = {},
 ) {
     var position by remember { mutableLongStateOf(0L) }
     LaunchedEffect(now.path) {
@@ -132,7 +134,7 @@ fun PlayerScreen(
             val dialogs = rememberLyricsDialogs()
             val actions = lyricsActions(lyrics, dialogs, onSearchAgain, onEdit, manualGuess, versions)
             val menu: @Composable () -> Unit = {
-                PlayerMenu(fontSp, onFontChange, karaoke, synced != null, onKaraokeChange, actions, onSettings, onStop)
+                PlayerMenu(fontSp, onFontChange, karaoke, synced != null, onKaraokeChange, actions, onSettings, onStop, activity, onActivity)
             }
             val panel: @Composable (Modifier) -> Unit = { m ->
                 LyricsPanel(

@@ -4,6 +4,7 @@ import kotlinx.coroutines.delay
 import ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen
 import ro.cristiancasapu.karaoke.ui.cleanup.ChooseTitleScreen
 import ro.cristiancasapu.karaoke.ui.activity.Done
+import ro.cristiancasapu.karaoke.ui.activity.line
 import ro.cristiancasapu.karaoke.ui.activity.ActivityPanel
 import ro.cristiancasapu.karaoke.ui.activity.ActivityFrame
 import ro.cristiancasapu.karaoke.ui.activity.ActivityCenter
@@ -153,7 +154,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
     LaunchedEffect(Unit) { ActivityCenter.finished.collect { toast = it } }
     LaunchedEffect(toast) { if (toast != null) { delay(6_000); toast = null } }
 
-    ActivityFrame(running, toast, onOpen = { panel = true }, onAction = vm::onDoneAction, onDismiss = { toast = null }, showBar = screen != Screen.Library) {
+    ActivityFrame(running, toast, onOpen = { panel = true }, onAction = vm::onDoneAction, onDismiss = { toast = null }, showBar = screen != Screen.Library && screen != Screen.Player) {
     when (screen) {
         Screen.Library -> Column(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) { UpdateBanner(vm) }
@@ -189,6 +190,8 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
                 onVolume = vm::setVolume,
                 lyricsShare = prefs.lyricsShare,
                 onStop = { vm.stopPlayback(); vm.screen.value = Screen.Library },
+                activity = running.firstOrNull()?.let { androidx.compose.ui.res.stringResource(R.string.activity_menu) + " · " + it.line() },
+                onActivity = { panel = true },
                 versions = VersionActions(
                     search = { g -> vm.searchVersions(now.path, g) },
                     choose = { v -> vm.chooseVersion(now.path, v) },

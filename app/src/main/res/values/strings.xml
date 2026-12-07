@@ -301,4 +301,5 @@
     <string name="filter_show_all">Arată toate (acum: %1$s)</string>
     <string name="lyrics_share_now">Pe ecranul acesta, cu butoanele alese, versurile primesc %1$d%%.</string>
     <string name="organize_running_n">Organizarea rulează acum: %1$d din %2$d fișiere.</string>
+    <string name="stop_playback">Oprește redarea</string>
 </resources>
