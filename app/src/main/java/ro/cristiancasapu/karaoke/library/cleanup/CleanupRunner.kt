@@ -1,7 +1,9 @@
 package ro.cristiancasapu.karaoke.library.cleanup
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import ro.cristiancasapu.karaoke.library.FileOpResult
 import ro.cristiancasapu.karaoke.library.FileOps
 import ro.cristiancasapu.karaoke.library.Source
@@ -16,10 +18,13 @@ import ro.cristiancasapu.karaoke.meta.Origin
 import ro.cristiancasapu.karaoke.meta.SongInfo
 import java.io.File
 
+@Serializable
 enum class LineStatus { RENAMED, UNSURE, UNCHANGED, DEFERRED }
 
+@Serializable
 data class ReportLine(val from: String, val to: String?, val status: LineStatus, val reason: String? = null)
 
+@Serializable
 data class Report(
     val renamed: Int,
     val unsure: Int,
@@ -56,6 +61,7 @@ class CleanupRunner(
         var tagFailures = 0
         items.forEachIndexed { n, it ->
             progress(n, items.size, it.from.name)
+            ensureActive() // "Oprește": stops between files; the journal says what was done
             if (it.from.path in finished) return@forEachIndexed
             val id = it.identity
             if (id == null || it.skipReason != null) {

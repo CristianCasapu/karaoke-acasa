@@ -10,6 +10,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import ro.cristiancasapu.karaoke.library.cleanup.Cleanup
 import ro.cristiancasapu.karaoke.negative.Links
 import ro.cristiancasapu.karaoke.player.NotificationTap
 import ro.cristiancasapu.karaoke.ui.App
@@ -64,6 +65,16 @@ class MainActivity : ComponentActivity() {
         handleOpen(intent)
         if (NotificationTap.opensPlayer(intent)) vm.screen.value = Screen.Player
         fullScreen()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Cleanup.visible = true
+    }
+
+    override fun onStop() {
+        Cleanup.visible = false
+        super.onStop()
     }
 
     override fun onResume() {

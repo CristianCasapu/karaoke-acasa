@@ -84,6 +84,7 @@ dependencies {
     implementation(libs.media3.session)
     implementation(libs.okhttp)
     implementation(libs.jaudiotagger)
+    implementation(libs.work.runtime)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
     implementation(libs.datastore.preferences)
@@ -92,6 +93,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.work.testing)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)

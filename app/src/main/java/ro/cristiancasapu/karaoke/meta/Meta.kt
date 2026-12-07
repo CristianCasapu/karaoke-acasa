@@ -128,6 +128,13 @@ object Covers {
 
 /** All [SongInfo], in one JSON file of the app (path -> info), written atomically. */
 class MetaStore(private val file: File) {
+    companion object {
+        private val open = HashMap<String, MetaStore>()
+
+        /** One instance per file in the process: the app and the cleanup work write the same map. */
+        @Synchronized fun shared(file: File): MetaStore = open.getOrPut(file.absolutePath) { MetaStore(file) }
+    }
+
     private val ser = MapSerializer(String.serializer(), SongInfo.serializer())
     private val map: MutableMap<String, SongInfo> = runCatching {
         if (file.isFile) json.decodeFromString(ser, file.readText()).toMutableMap() else mutableMapOf()

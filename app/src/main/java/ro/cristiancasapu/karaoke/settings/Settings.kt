@@ -43,6 +43,8 @@ data class Prefs(
     val playMode: PlayMode = PlayMode.NEXT,
     val aboutShown: Boolean = false,
     val autoUpdate: Boolean = true,
+    /** "Curăță automat fișierele noi" (spec 5.7, on by default). */
+    val autoCleanup: Boolean = true,
     val lastUpdateCheck: Long = 0,
 ) {
     companion object {
@@ -70,6 +72,7 @@ class Settings(
         val playMode = stringPreferencesKey("play_mode")
         val about = booleanPreferencesKey("about_shown")
         val autoUpdate = booleanPreferencesKey("auto_update")
+        val autoCleanup = booleanPreferencesKey("auto_cleanup")
         val lastCheck = longPreferencesKey("last_update_check")
     }
 
@@ -88,6 +91,7 @@ class Settings(
         playMode = PlayMode.parse(p[K.playMode]),
         aboutShown = p[K.about] ?: false,
         autoUpdate = p[K.autoUpdate] ?: true,
+        autoCleanup = p[K.autoCleanup] ?: true,
         lastUpdateCheck = p[K.lastCheck] ?: 0,
     )
 
@@ -126,6 +130,7 @@ class Settings(
     suspend fun setPlayMode(m: PlayMode) = context.store.edit { it[K.playMode] = m.name }
     suspend fun setAboutShown() = context.store.edit { it[K.about] = true }
     suspend fun setAutoUpdate(v: Boolean) = context.store.edit { it[K.autoUpdate] = v }
+    suspend fun setAutoCleanup(v: Boolean) = context.store.edit { it[K.autoCleanup] = v }
     suspend fun setLastUpdateCheck(v: Long) = context.store.edit { it[K.lastCheck] = v }
 }
 

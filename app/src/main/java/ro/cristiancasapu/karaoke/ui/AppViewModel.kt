@@ -8,6 +8,8 @@ import android.os.storage.StorageManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import ro.cristiancasapu.karaoke.library.cleanup.CleanupState
+import ro.cristiancasapu.karaoke.library.cleanup.Cleanup
 import kotlinx.coroutines.delay
 import java.util.UUID
 import ro.cristiancasapu.karaoke.log.TelemetryApi
@@ -118,7 +120,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- metadate (album, an, copertă; artist și titlu pentru piesele fără tag-uri) ----
 
-    private val metaStore by lazy { MetaStore(File(getApplication<Application>().filesDir, "meta.json")) }
+    private val metaStore by lazy { MetaStore.shared(File(getApplication<Application>().filesDir, "meta.json")) }
     private val _meta = MutableStateFlow<Map<String, SongInfo>>(emptyMap())
     /** What was found per song path; the cover is [Covers.of] the song when the file exists. */
     val meta: StateFlow<Map<String, SongInfo>> = _meta
@@ -126,6 +128,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         startLog()
+        watchCleanup()
         viewModelScope.launch {
             _meta.value = withContext(Dispatchers.IO) { metaStore.all() }
             // Looked up when a song starts: by the time the owner opens the player the cover is usually there.
@@ -187,8 +190,61 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val known = _meta.value
             val withMeta = tracks.map { t -> t.with(known[t.file.path]) }
             _library.value = Library.Ready(withMeta, MusicRoot.guess(withMeta, volumeRoots()))
+            cleanNewFiles(withMeta)
         }
     }
+
+    // ---- curățenia bibliotecii (spec 2026-12-06, 5.7–5.9) ----
+
+    private val _cleanup = MutableStateFlow(CleanupState(false))
+    /** The running cleanup batch, if any (progress for the spinner and the activity panel). */
+    val cleanup: StateFlow<CleanupState> = _cleanup
+
+    private fun watchCleanup() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { Cleanup.resume(app) } }
+            val states = runCatching { Cleanup.state(app) }.getOrNull() ?: return@launch
+            states.collect { s ->
+                val was = _cleanup.value.running
+                _cleanup.value = s
+                // A batch ended: names and metadata changed on disk.
+                if (was && !s.running) {
+                    _meta.value = withContext(Dispatchers.IO) { metaStore.all() }
+                    CoverCache.changed()
+                    forgetListings()
+                    scan()
+                }
+            }
+        }
+    }
+
+    /** After a scan: new files go in a small automatic batch, once the owner ran the first cleanup (spec 5.7). */
+    private fun cleanNewFiles(tracks: List<Track>) = viewModelScope.launch(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        runCatching {
+            val fresh = Cleanup.seen(app).update(tracks.map { it.file.path })
+            if (Cleanup.autoBatch(fresh, settings.current().autoCleanup, Cleanup.firstDone(app))) {
+                val set = fresh.toHashSet()
+                if (Cleanup.start(app, manual = false, tracks.filter { it.file.path in set })) {
+                    AppLog.i("cleanup", "lot automat", mapOf("files" to fresh.size))
+                }
+            }
+        }.onFailure { AppLog.w("cleanup", "lot automat nepornit", mapOf("error" to it.toString())) }
+    }
+
+    /** "Curăță biblioteca acum" / the banner's "Pornește": every file not already in the owner's format. */
+    fun startCleanup(): Boolean {
+        val lib = _library.value as? Library.Ready ?: return false
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val started = runCatching { Cleanup.start(app, manual = true, lib.tracks) }.getOrDefault(false)
+            AppLog.i("cleanup", if (started) "pornită manual" else "deja rulează", mapOf("files" to lib.tracks.size))
+        }
+        return true
+    }
+
+    fun stopCleanup() { runCatching { Cleanup.cancel(getApplication()) } }
 
     // The tree asks for every visible folder: the filtered tracks and each listing are computed once,
     // until the library, the filter, the marks or the folders on disk change.

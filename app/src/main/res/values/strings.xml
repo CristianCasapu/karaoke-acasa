@@ -187,4 +187,15 @@
     <string name="neg_save_here">Salvează aici</string>
     <string name="open_no_lyrics">Piesa e deschisă din managerul de fișiere și nu o găsesc în bibliotecă, așa că nu pot afișa versurile. Pentru versuri, deschide-o din bibliotecă.</string>
     <string name="continue_">Continuă</string>
+    <!-- Curățenia bibliotecii -->
+    <string name="cleanup_title">Curăț biblioteca</string>
+    <string name="cleanup_channel">Curățenia bibliotecii</string>
+    <string name="cleanup_starting">Pornesc…</string>
+    <string name="cleanup_phase_plan">Citesc numele</string>
+    <string name="cleanup_phase_run">Redenumesc</string>
+    <string name="cleanup_progress">%1$s · %2$d/%3$d · %4$s</string>
+    <string name="cleanup_stop">Oprește</string>
+    <string name="cleanup_summary">Am redenumit %1$d · %2$d nesigure · %3$d neschimbate</string>
+    <string name="cleanup_summary_tags"> · %1$d fără tag-uri scrise</string>
+    <string name="cleanup_summary_deferred"> · %1$d amânate (AI indisponibil)</string>
 </resources>
