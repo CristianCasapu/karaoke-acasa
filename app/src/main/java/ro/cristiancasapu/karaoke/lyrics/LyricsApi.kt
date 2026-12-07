@@ -6,8 +6,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 
 /** `GET /api/v1/lyrics` of ringtone-api (contract: ringtone-api/docs/API.md). Field names match the JSON. */
@@ -54,6 +56,30 @@ sealed interface VersionsResult {
 /** `GET /api/v1/parse`: artist and title an AI read from a file name. */
 @Serializable
 data class ApiGuess(val artist: String? = null, val title: String, val provider: String = "", val model: String = "")
+
+/** `POST /api/v1/parse/batch`: one answer per name, in the order sent. */
+@Serializable
+data class ApiBatchItem(
+    val name: String,
+    val status: String,
+    val artist: String? = null,
+    val title: String? = null,
+    val provider: String? = null,
+    val model: String? = null,
+)
+
+@Serializable
+private class BatchBody(val names: List<String>)
+
+@Serializable
+private class BatchAnswer(val items: List<ApiBatchItem>)
+
+sealed interface BatchResult {
+    data class Items(val items: List<ApiBatchItem>) : BatchResult
+    /** 503 AI_UNAVAILABLE: no AI provider can be used now. */
+    data object Unavailable : BatchResult
+    data class Failed(val problem: ApiResult) : BatchResult
+}
 
 interface LyricsVersions {
     suspend fun versions(artist: String?, title: String, durationSec: Double?): VersionsResult
@@ -143,6 +169,30 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
             null
         } catch (e: IllegalArgumentException) {
             null
+        }
+    }
+
+    /** At most 50 names of at most 300 characters (the server's limits). */
+    suspend fun parseBatch(names: List<String>): BatchResult = withContext(Dispatchers.IO) {
+        val url = "$baseUrl/api/v1/parse/batch".toHttpUrlOrNull() ?: return@withContext BatchResult.Failed(ApiResult.Error("adresă invalidă"))
+        val body = json.encodeToString(BatchBody.serializer(), BatchBody(names.take(50).map { it.take(300) }))
+            .toRequestBody("application/json".toMediaType())
+        val req = Request.Builder().url(url).header("Authorization", "Bearer $token").post(body).build()
+        try {
+            client.newCall(req).execute().use { r ->
+                when (r.code) {
+                    200 -> BatchResult.Items(json.decodeFromString(BatchAnswer.serializer(), r.body?.string().orEmpty()).items)
+                    503 -> BatchResult.Unavailable
+                    401 -> BatchResult.Failed(ApiResult.Unauthorized)
+                    else -> BatchResult.Failed(ApiResult.Error("HTTP ${r.code}"))
+                }
+            }
+        } catch (e: IOException) {
+            BatchResult.Failed(ApiResult.Offline)
+        } catch (e: SerializationException) {
+            BatchResult.Failed(ApiResult.Error("răspuns invalid"))
+        } catch (e: IllegalArgumentException) {
+            BatchResult.Failed(ApiResult.Error("răspuns invalid"))
         }
     }
 

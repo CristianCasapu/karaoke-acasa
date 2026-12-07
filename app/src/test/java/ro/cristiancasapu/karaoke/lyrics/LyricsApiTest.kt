@@ -90,4 +90,27 @@ class LyricsApiTest {
         assertTrue(server.takeRequest().path!!.startsWith("/api/v1/parse?name=Constantin%20Enache"))
         assertEquals(null, api.parse("YouTube"))
     }
+
+    @Test
+    fun parseBatchSendsJsonAndReadsStatuses() = runTest {
+        server.enqueue(MockResponse().setBody(
+            """{"items":[{"name":"a b","status":"ok","artist":"A","title":"B","provider":"deepseek","model":"m"},{"name":"x","status":"unreadable"}]}"""
+        ))
+        val r = api.parseBatch(listOf("a b", "x")) as BatchResult.Items
+        val req = server.takeRequest()
+        assertEquals("POST", req.method)
+        assertEquals("/api/v1/parse/batch", req.path)
+        assertEquals("Bearer tok", req.getHeader("Authorization"))
+        assertEquals("""{"names":["a b","x"]}""", req.body.readUtf8())
+        assertEquals(listOf("ok", "unreadable"), r.items.map { it.status })
+        assertEquals("A" to "B", r.items[0].artist to r.items[0].title)
+    }
+
+    @Test
+    fun parseBatch503IsUnavailable() = runTest {
+        server.enqueue(MockResponse().setResponseCode(503).setBody("""{"error":{"code":"AI_UNAVAILABLE"}}"""))
+        assertEquals(BatchResult.Unavailable, api.parseBatch(listOf("x")))
+        server.enqueue(MockResponse().setResponseCode(401))
+        assertEquals(BatchResult.Failed(ApiResult.Unauthorized), api.parseBatch(listOf("x")))
+    }
 }

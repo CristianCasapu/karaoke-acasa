@@ -8,6 +8,11 @@ import android.os.storage.StorageManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import java.util.UUID
+import ro.cristiancasapu.karaoke.log.TelemetryApi
+import ro.cristiancasapu.karaoke.log.Device
+import ro.cristiancasapu.karaoke.log.AppLog
 import ro.cristiancasapu.karaoke.meta.ownedBy
 import ro.cristiancasapu.karaoke.meta.with
 import ro.cristiancasapu.karaoke.meta.Covers
@@ -120,6 +125,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val metaJobs = HashMap<String, Deferred<SongInfo?>>()
 
     init {
+        startLog()
         viewModelScope.launch {
             _meta.value = withContext(Dispatchers.IO) { metaStore.all() }
             // Looked up when a song starts: by the time the owner opens the player the cover is usually there.
@@ -300,6 +306,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         FileOpResult.InvalidName -> str(R.string.name_invalid)
         FileOpResult.Exists -> str(R.string.name_exists)
         is FileOpResult.Failed -> str(R.string.op_failed, r.message)
+    }
+
+    // ---- jurnalul aplicației (trimis la server pentru depanare, proprietarul 2026-12-06) ----
+
+    private fun startLog() {
+        val app = getApplication<Application>()
+        AppLog.init(app) { events ->
+            val p = settings.current()
+            val token = settings.token()
+            if (p.apiUrl.isBlank() || token.isNullOrBlank()) false
+            else TelemetryApi(p.apiUrl, token, http).send(device(app), events)
+        }
+        AppLog.crashHandler()
+        AppLog.i("app", "pornire", mapOf("version" to BuildConfig.VERSION_NAME))
+        viewModelScope.launch {
+            while (true) {
+                AppLog.flush()
+                delay(60_000)
+            }
+        }
+    }
+
+    private fun device(app: Application): Device {
+        val f = File(app.filesDir, "log/install_id")
+        val id = runCatching { f.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: UUID.randomUUID().toString().also { runCatching { f.parentFile?.mkdirs(); f.writeText(it) } }
+        return Device(Build.MODEL ?: "", Build.VERSION.RELEASE ?: "", BuildConfig.VERSION_NAME, id)
     }
 
     // ---- versuri ----
