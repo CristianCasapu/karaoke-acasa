@@ -347,7 +347,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ActivityCenter.finish(Done(TaskKind.RENAME, str(R.string.toast_chosen, file.name), true, null))
     }
 
-    /** Files not yet in the owner's format, for the first-time banner; 0 once a manual cleanup ran (spec 5.7). */
     /** Organizing renames and tags files: only inside the folders chosen in Settings, never the rest of the phone. */
     private suspend fun chosen(tracks: List<Track>): List<Track> =
         Roots.within(Roots.normalize(settings.current().musicRoots), tracks)
@@ -358,10 +357,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val toClean: StateFlow<Int> = _toClean
 
     private fun countToClean(tracks: List<Track>) = viewModelScope.launch(Dispatchers.IO) {
-        val app = getApplication<Application>()
-        if (Cleanup.firstDone(app)) { _toClean.value = 0; return@launch }
-        val marks = settings.current().kindMarks
-        _toClean.value = chosen(tracks).count { !TargetName.isTarget(it.file.nameWithoutExtension, Kinds.of(it, marks)) }
+        _toClean.value = Cleanup.toOrganize(getApplication(), chosen(tracks), settings.current().kindMarks)
     }
 
     private val _batches = MutableStateFlow<List<JournalSummary>>(emptyList())

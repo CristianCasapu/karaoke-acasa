@@ -33,11 +33,11 @@ class OrganizeScreenTest {
     private var report: String? = null
     private var undone: String? = null
 
-    private fun screen(toClean: Int = 240, running: Boolean = false, list: List<JournalSummary> = batches) = rule.setContent {
+    private fun screen(toClean: Int = 240, running: Boolean = false, list: List<JournalSummary> = batches, progress: Pair<Int, Int>? = null) = rule.setContent {
         KaraokeTheme {
             OrganizeScreen(
                 toClean = toClean, running = running, auto = true, onAuto = { auto = it }, onStart = { started = true },
-                batches = list, onReport = { report = it }, onUndo = { undone = it }, onBack = {},
+                batches = list, onReport = { report = it }, onUndo = { undone = it }, onBack = {}, progress = progress,
             )
         }
     }
@@ -81,6 +81,14 @@ class OrganizeScreenTest {
         rule.onNodeWithText("Da, anulează").performClick()
         assertEquals("b", undone)
         rule.assertAllClickablesAtLeast()
+    }
+
+    /** Final review #6 (Review Focus 4): while a batch runs, the screen shows how far it got. */
+    @Test
+    fun runningBatchShowsItsProgress() {
+        screen(toClean = 12, running = true, progress = 3 to 40)
+        rule.onNodeWithText("3 din 40", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Pornește").assertIsNotEnabled()
     }
 
     private val strings = File("src/main/res/values/strings.xml").readText()

@@ -111,6 +111,13 @@ fun SettingsScreen(
                 valueRange = Prefs.LYRICS_SHARE_MIN.toFloat()..Prefs.LYRICS_SHARE_MAX.toFloat(),
                 steps = (Prefs.LYRICS_SHARE_MAX - Prefs.LYRICS_SHARE_MIN) / 5 - 1,
             )
+            // Spec 5.1: when the player's buttons need more room on this screen, say what the lyrics really get.
+            val conf = androidx.compose.ui.platform.LocalConfiguration.current
+            val btn = maxOf(TOUCH, ro.cristiancasapu.karaoke.ui.theme.LocalUiSize.current.button)
+            val now = (playerShare(share.toInt(), btn, conf.screenWidthDp.dp, conf.screenHeightDp.dp) * 100).toInt()
+            if (now < share.toInt()) {
+                Text(stringResource(R.string.lyrics_share_now, now), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Text(stringResource(R.string.text_size, prefs.fontSp), style = MaterialTheme.typography.titleMedium)
             Slider(
                 value = prefs.fontSp.toFloat(),

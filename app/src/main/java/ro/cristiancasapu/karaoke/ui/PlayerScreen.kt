@@ -72,6 +72,14 @@ import ro.cristiancasapu.karaoke.player.NowPlaying
 import ro.cristiancasapu.karaoke.player.PlayerConnection
 
 /** The lyrics' share of the window: what Settings asks for, less if the player would not fit, never under half. */
+/**
+ * The share the lyrics get in a [width] × [height] window with buttons of [btn]: sideways the player needs a width
+ * (three buttons and the room around them), upright a height ([uprightControlsNeed]). Settings shows it too (spec 5.1).
+ */
+fun playerShare(requested: Int, btn: Dp, width: Dp, height: Dp, hasVolume: Boolean = true): Float =
+    if (width > height) effectiveShare(requested, btn * 3 + btn * 0.25f + 64.dp, width)
+    else effectiveShare(requested, uprightControlsNeed(btn, width - CONTROLS_PAD * 2, hasVolume), height)
+
 fun effectiveShare(requested: Int, playerNeed: Dp, total: Dp): Float =
     minOf(requested / 100f, 1f - playerNeed / total).coerceAtLeast(0.5f)
 
@@ -137,15 +145,14 @@ fun PlayerScreen(
             }
             if (wide) {
                 // Sideways the player needs a width: three buttons in a row plus the room around them.
-                val share = effectiveShare(lyricsShare, btn * 3 + btn * 0.25f + 64.dp, maxWidth)
+                val share = playerShare(lyricsShare, btn, maxWidth, maxHeight, volume != null)
                 Row(Modifier.fillMaxSize()) {
                     panel(Modifier.weight(share).fillMaxHeight())
                     controls(Modifier.weight(1f - share).fillMaxHeight())
                 }
             } else {
-                // Upright it needs a height: top row, seek bar, transport, volume, and the gaps between them.
-                val need = btn + 48.dp + btn * 1.25f + (if (volume != null) TOUCH else 0.dp) + 24.dp
-                val share = effectiveShare(lyricsShare, need, maxHeight)
+                // Upright it needs a height: top row, seek bar, transport (one or two rows), volume, and the gaps.
+                val share = playerShare(lyricsShare, btn, maxWidth, maxHeight, volume != null)
                 Column(Modifier.fillMaxSize()) {
                     panel(Modifier.weight(share).fillMaxWidth())
                     controls(Modifier.weight(1f - share).fillMaxWidth())
@@ -154,6 +161,18 @@ fun PlayerScreen(
         }
     }
     }
+}
+
+private val CONTROLS_PAD = 12.dp
+private val TRANSPORT_GAP = 8.dp
+
+/** The five transport buttons (play is 1.25×) fit in one row of [width]. */
+internal fun transportInOneRow(btn: Dp, width: Dp) = width >= btn * 4 + btn * 1.25f + TRANSPORT_GAP * 4
+
+/** The height the upright controls take: top row, seek bar, transport in one or two rows, volume, gaps (final review #3). */
+internal fun uprightControlsNeed(btn: Dp, width: Dp, hasVolume: Boolean): Dp {
+    val transport = if (transportInOneRow(btn, width)) btn * 1.25f else btn * 1.25f + TRANSPORT_GAP + btn
+    return btn + 48.dp + transport + (if (hasVolume) TOUCH else 0.dp) + 24.dp
 }
 
 @Composable
@@ -174,11 +193,11 @@ private fun Controls(
     var dragValue by remember { mutableFloatStateOf(0f) }
     val ui = LocalUiSize.current
     BoxWithConstraints(modifier) {
-    val pad = if (big) 24.dp else 12.dp
+    val pad = if (big) 24.dp else CONTROLS_PAD
     val btn: Dp = maxOf(TOUCH, ui.button)
-    val gap = 8.dp
+    val gap = TRANSPORT_GAP
     // Five buttons in a row when they fit; otherwise previous/play/next above and the 10-second jumps below.
-    val oneRow = maxWidth - pad * 2 >= btn * 4 + btn * 1.25f + gap * 4
+    val oneRow = transportInOneRow(btn, maxWidth - pad * 2)
     Column(
         // Big: nothing scrolls, the cover takes what is left; otherwise the column scrolls if it must.
         (if (big) Modifier.fillMaxSize() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))

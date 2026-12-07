@@ -181,6 +181,7 @@ fun OrganizeScreen(
     onReport: (String) -> Unit,
     onUndo: (String) -> Unit,
     onBack: () -> Unit,
+    progress: Pair<Int, Int>? = null,
 ) {
     var asking by remember { mutableStateOf<String?>(null) }
     ro.cristiancasapu.karaoke.ui.ScreenColumn(
@@ -193,7 +194,11 @@ fun OrganizeScreen(
         // The owner's worry (2026-12-07): only the chosen folders are touched, and every batch can be undone.
         Text(stringResource(R.string.organize_scope), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
-            running -> Text(stringResource(R.string.organize_running), style = MaterialTheme.typography.titleMedium)
+            running -> Text(
+                progress?.takeIf { it.second > 0 }?.let { (done, total) -> stringResource(R.string.organize_running_n, done, total) }
+                    ?: stringResource(R.string.organize_running),
+                style = MaterialTheme.typography.titleMedium,
+            )
             toClean > 0 -> Text(pluralStringResource(R.plurals.organize_count, toClean, toClean), style = MaterialTheme.typography.titleMedium)
             else -> Text(stringResource(R.string.organize_all_done), style = MaterialTheme.typography.titleMedium)
         }

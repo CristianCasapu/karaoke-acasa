@@ -81,6 +81,12 @@ object Cleanup {
     fun firstDone(ctx: Context) = firstDoneFile(ctx).exists()
     internal fun markFirstDone(ctx: Context) { dir(ctx).mkdirs(); firstDoneFile(ctx).writeText("1") }
 
+    /** "Organizare librărie": how many of [tracks] (already limited to the chosen folders) are not in the owner's format. */
+    fun toOrganize(ctx: Context, tracks: List<ro.cristiancasapu.karaoke.library.Track>, marks: Map<String, ro.cristiancasapu.karaoke.library.Kind>): Int {
+        // Counted every time: "first done" only gates the automatic batches, never the owner's own "Pornește".
+        return tracks.count { !TargetName.isTarget(it.file.nameWithoutExtension, ro.cristiancasapu.karaoke.library.Kinds.of(it, marks)) }
+    }
+
     /** New files go in an automatic batch only after the owner ran the first cleanup himself (spec 5.7). */
     fun autoBatch(newPaths: List<String>, enabled: Boolean, firstDone: Boolean) = enabled && firstDone && newPaths.isNotEmpty()
 

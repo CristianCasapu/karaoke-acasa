@@ -1,5 +1,6 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
@@ -53,13 +54,20 @@ private val LETTERS = listOf("ă", "â", "î", "ș", "ț", "Ă", "Â", "Î", "Ș
 /** Quick lyrics editor: .txt as one text, .lrc line by line (times stay), replace-all and a row of Romanian letters. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun EditorScreen(original: Lyrics, fontSp: Int, onSave: (Lyrics) -> Unit, onClose: () -> Unit) {
+fun EditorScreen(
+    original: Lyrics,
+    fontSp: Int,
+    onSave: (Lyrics) -> Unit,
+    onClose: () -> Unit,
+    keyboardOpen: Boolean = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0,
+) {
     val fields = remember {
         mutableStateListOf<TextFieldValue>().apply {
             if (original.synced) addAll(original.lines.map { TextFieldValue(it.text) }) else add(TextFieldValue(original.text))
         }
     }
     var focused by remember { mutableIntStateOf(0) }
+    var lineFocused by remember { mutableStateOf(false) }
     var find by remember { mutableStateOf("") }
     var repl by remember { mutableStateOf("") }
     var whole by remember { mutableStateOf(true) }
@@ -95,10 +103,13 @@ fun EditorScreen(original: Lyrics, fontSp: Int, onSave: (Lyrics) -> Unit, onClos
             ) { Text(stringResource(R.string.save)) }
         },
     ) {
+        // With the keyboard up while a verse is edited, find/replace and the hint step aside so the verses have room.
+        val compact = keyboardOpen && lineFocused
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          if (!compact) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(find, { find = it }, label = { Text(stringResource(R.string.find)) }, singleLine = true, modifier = Modifier.aboveKeyboard().weight(1f))
-                OutlinedTextField(repl, { repl = it }, label = { Text(stringResource(R.string.replace_with)) }, singleLine = true, modifier = Modifier.aboveKeyboard().weight(1f))
+                OutlinedTextField(find, { find = it }, label = { Text(stringResource(R.string.find)) }, singleLine = true, modifier = Modifier.aboveKeyboard().weight(1f).onFocusChanged { if (it.isFocused) lineFocused = false })
+                OutlinedTextField(repl, { repl = it }, label = { Text(stringResource(R.string.replace_with)) }, singleLine = true, modifier = Modifier.aboveKeyboard().weight(1f).onFocusChanged { if (it.isFocused) lineFocused = false })
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
@@ -124,6 +135,7 @@ fun EditorScreen(original: Lyrics, fontSp: Int, onSave: (Lyrics) -> Unit, onClos
                 ) { Text(stringResource(R.string.replace_all)) }
             }
             info?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+          }
             // On a narrow phone the letters go on a second line instead of being squeezed under 56 dp.
             androidx.compose.foundation.layout.FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -136,7 +148,7 @@ fun EditorScreen(original: Lyrics, fontSp: Int, onSave: (Lyrics) -> Unit, onClos
                 }
             }
             if (original.synced) {
-                Text(stringResource(R.string.editor_lrc_hint), style = MaterialTheme.typography.bodyLarge)
+                if (!compact) Text(stringResource(R.string.editor_lrc_hint), style = MaterialTheme.typography.bodyLarge)
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     itemsIndexed(original.lines) { i, _ ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -144,7 +156,7 @@ fun EditorScreen(original: Lyrics, fontSp: Int, onSave: (Lyrics) -> Unit, onClos
                                 value = fields[i],
                                 onValueChange = { fields[i] = it.copy(text = it.text.replace("\n", " ")) },
                                 textStyle = MaterialTheme.typography.titleLarge.copy(fontSize = fontSp.coerceAtLeast(24).sp, lineHeight = (fontSp.coerceAtLeast(24) * 1.25f).sp),
-                                modifier = Modifier.aboveKeyboard().weight(1f).onFocusChanged { if (it.isFocused) focused = i },
+                                modifier = Modifier.aboveKeyboard().weight(1f).onFocusChanged { if (it.isFocused) { focused = i; lineFocused = true } },
                             )
                         }
                     }
@@ -154,7 +166,7 @@ fun EditorScreen(original: Lyrics, fontSp: Int, onSave: (Lyrics) -> Unit, onClos
                     value = fields[0],
                     onValueChange = { fields[0] = it },
                     textStyle = MaterialTheme.typography.titleLarge.copy(fontSize = fontSp.coerceAtLeast(24).sp, lineHeight = (fontSp.coerceAtLeast(24) * 1.25f).sp),
-                    modifier = Modifier.aboveKeyboard().weight(1f).fillMaxWidth().onFocusChanged { if (it.isFocused) focused = 0 },
+                    modifier = Modifier.aboveKeyboard().weight(1f).fillMaxWidth().onFocusChanged { if (it.isFocused) { focused = 0; lineFocused = true } },
                 )
             }
         }

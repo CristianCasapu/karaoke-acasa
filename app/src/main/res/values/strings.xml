@@ -298,4 +298,7 @@
         <item quantity="other">%d de fișiere de pus în ordine</item>
     </plurals>
     <string name="activity_menu">Activitate</string>
+    <string name="filter_show_all">Arată toate (acum: %1$s)</string>
+    <string name="lyrics_share_now">Pe ecranul acesta, cu butoanele alese, versurile primesc %1$d%%.</string>
+    <string name="organize_running_n">Organizarea rulează acum: %1$d din %2$d fișiere.</string>
 </resources>

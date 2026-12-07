@@ -232,12 +232,17 @@ fun LibraryScreen(
         }
     }
     val activityLabel = running.firstOrNull()?.let { stringResource(R.string.activity_menu) + " · " + it.line() }
-    val MoreMenu: @Composable (Boolean) -> Unit = { activityHere ->
+    val MoreMenu: @Composable (Boolean, Boolean) -> Unit = { activityHere, filterHere ->
         Box {
             TouchIconButton(Icons.Filled.MoreVert, stringResource(R.string.menu), { menu = true })
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (activityHere && activityLabel != null) {
                     DropdownMenuItem({ Text(activityLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) }, { menu = false; onActivity() }, leadingIcon = { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }, modifier = Modifier.heightIn(min = TOUCH))
+                    HorizontalDivider()
+                }
+                if (filterHere && filter != KindFilter.ALL) {
+                    val now = stringResource(if (filter == KindFilter.SONGS) R.string.filter_songs else R.string.filter_negatives)
+                    DropdownMenuItem({ Text(stringResource(R.string.filter_show_all, now)) }, { menu = false; onFilter(KindFilter.ALL) }, leadingIcon = { Icon(Icons.Filled.Clear, null) }, modifier = Modifier.heightIn(min = TOUCH))
                     HorizontalDivider()
                 }
                 DropdownMenuItem({ Text(stringResource(R.string.create_negative)) }, { menu = false; onNegative() }, leadingIcon = { Icon(Icons.Filled.MicOff, null) }, modifier = Modifier.heightIn(min = TOUCH))
@@ -257,8 +262,18 @@ fun LibraryScreen(
             val sideways = maxWidth > maxHeight
             val pad = if (maxWidth >= 600.dp) 24.dp else 16.dp
             val playingNow = nowPlaying.path != null
-            // What runs now sits in the top row; with the largest buttons on a narrow phone it moves into ⋮.
-            val activityInMenu = ui.button >= 72.dp && maxWidth < 400.dp
+            // The top row never squeezes its buttons under 56 dp (final review #2): what does not fit after the title,
+            // search, show/sort and ⋮ moves out, in this order: the activity spinner and the filter tag into ⋮,
+            // the now-playing pill down to the bottom bar.
+            val btnW = maxOf(TOUCH, ui.button) + 4.dp
+            val back = !wide && dir != root
+            var room = maxWidth - (pad - 8.dp) * 2 - TOP_ROW_TITLE_MIN - btnW * (3 + if (back) 1 else 0)
+            val activityInMenu = activityLabel != null && room < btnW
+            if (activityLabel != null && !activityInMenu) room -= btnW
+            val tagW = filterTagWidth(filter)
+            val filterInMenu = filter != KindFilter.ALL && room < tagW
+            if (filter != KindFilter.ALL && !filterInMenu) room -= tagW
+            val pillOnTop = sideways && playingNow && room >= NOW_PILL_MIN
             Column(Modifier.fillMaxSize()) {
                 // ---- one row on top: where you are, then search, show/sort, menu (spec 5.2) ----
                 Row(
@@ -296,13 +311,13 @@ fun LibraryScreen(
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f).padding(start = 8.dp),
                             )
-                            if (filter != KindFilter.ALL) FilterTag(filter) { onFilter(KindFilter.ALL) }
+                            if (filter != KindFilter.ALL && !filterInMenu) FilterTag(filter) { onFilter(KindFilter.ALL) }
                             TouchIconButton(Icons.Filled.Search, stringResource(R.string.search), { searchOpen = true })
                         }
                         if (activityLabel != null && !activityInMenu) ActivityIndicator(activityLabel, onActivity)
                         ShowSortButton()
-                        if (sideways && playingNow) NowPill(nowPlaying, onOpenPlayer, onToggle, onStop, Modifier.widthIn(max = 300.dp))
-                        MoreMenu(activityInMenu)
+                        if (pillOnTop) NowPill(nowPlaying, onOpenPlayer, onToggle, onStop, Modifier.widthIn(max = 300.dp))
+                        MoreMenu(activityInMenu, filterInMenu)
                     }
                 }
 
@@ -381,7 +396,7 @@ fun LibraryScreen(
                     }
                 }
                 // ---- what plays, docked at the bottom (upright): the list ends above it, nothing covers a row ----
-                if (playingNow && !sideways) NowBar(nowPlaying, onOpenPlayer, onToggle, onStop, pad)
+                if (playingNow && !pillOnTop) NowBar(nowPlaying, onOpenPlayer, onToggle, onStop, pad)
             }
         }
     }
@@ -565,6 +580,20 @@ private fun PlayStop(now: NowPlaying, onToggle: () -> Unit, onStop: () -> Unit) 
         stringResource(if (now.playing) R.string.pause else R.string.play), onToggle, filled = true,
     )
     TouchIconButton(Icons.Filled.Stop, stringResource(R.string.stop), onStop)
+}
+
+/** What the top row keeps for the title, the filter tag and the now-playing pill before moving them out. */
+private val TOP_ROW_TITLE_MIN = 72.dp
+private val NOW_PILL_MIN = 240.dp
+
+/** The width [FilterTag] takes: its text measured, plus its paddings, the ✕ and the row's spacing. */
+@Composable
+private fun filterTagWidth(filter: KindFilter): Dp {
+    if (filter == KindFilter.ALL) return 0.dp
+    val label = stringResource(if (filter == KindFilter.SONGS) R.string.filter_songs else R.string.filter_negatives)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val px = measurer.measure(label, MaterialTheme.typography.labelLarge, maxLines = 1).size.width
+    return with(androidx.compose.ui.platform.LocalDensity.current) { px.toDp() } + 4.dp + 12.dp + 8.dp + 4.dp + 18.dp + 4.dp + 4.dp
 }
 
 /** The active kind filter, in the top row: tapping it shows everything again (no extra row, spec 8.3). */

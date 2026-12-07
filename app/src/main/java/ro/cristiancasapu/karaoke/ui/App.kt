@@ -232,6 +232,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
                 onStart = { vm.startCleanup() }, batches = batches,
                 onReport = { vm.onDoneAction(ro.cristiancasapu.karaoke.ui.activity.DoneAction.Report(it)) },
                 onUndo = vm::undoCleanup, onBack = { vm.screen.value = Screen.Library },
+                progress = cleaning.done to cleaning.total,
             )
         }
         Screen.Negative -> {

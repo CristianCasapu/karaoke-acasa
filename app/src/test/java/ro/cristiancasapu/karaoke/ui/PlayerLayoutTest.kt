@@ -1,5 +1,6 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.ui.test.onRoot
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -144,6 +145,55 @@ class PlayerLayoutTest {
         listOf("Piesa anterioară", "Înapoi 10 secunde", "Pauză", "Înainte 10 secunde", "Piesa următoare", "Mai încet", "Mai tare")
             .forEach { rule.onNodeWithContentDescription(it).assertExists() }
         rule.assertAllClickablesAtLeast()
+    }
+
+    /** Final review #3: with two rows of transport the whole player is on screen, not scrolled away (spec 5.6). */
+    private fun allControlsOnScreen(step: UiStep) {
+        player(step = step)
+        listOf("Piesa anterioară", "Înapoi 10 secunde", "Pauză", "Înainte 10 secunde", "Piesa următoare", "Mai încet", "Mai tare")
+            .forEach { rule.onNodeWithContentDescription(it).assertIsDisplayed() }
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        listOf("Mai încet", "Mai tare").forEach {
+            val b = rule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot
+            assertTrue("$it $b in $root", b.bottom <= root.bottom + 1f)
+        }
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun allControlsOnScreenAtLargeOnASmallPhone() = allControlsOnScreen(UiStep.LARGE)
+
+    @Test @Config(qualifiers = "w390dp-h844dp-port")
+    fun allControlsOnScreenAtXLargeOnAPhone() = allControlsOnScreen(UiStep.XLARGE)
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun allControlsOnScreenAtMediumOnASmallPhone() = allControlsOnScreen(UiStep.MEDIUM)
+
+    /** Final review #6 (Review Focus 3): every lyrics state keeps the share and only 56 dp targets. */
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun everyLyricsStateKeepsTheShareAndTargets() {
+        val version = ro.cristiancasapu.karaoke.lyrics.ApiVersion("1", "Artistul unu", "Melodia unu", true, "Un vers\nAlt vers",
+            ro.cristiancasapu.karaoke.lyrics.ApiLyrics(source = "lrclib", synced = true, text = "x"))
+        val states = listOf(
+            LyricsUi.Loading, LyricsUi.NoServer, LyricsUi.Message("Nu am găsit versurile acestei melodii."),
+            LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Artistul unu", "Melodia unu")),
+            LyricsUi.Versions(listOf(version), null),
+        )
+        val current = androidx.compose.runtime.mutableStateOf<LyricsUi>(states.first())
+        rule.setContent {
+            KaraokeTheme {
+                PlayerScreen(
+                    now, PlayerConnection(ApplicationProvider.getApplicationContext(), connect = false), current.value, 32, false,
+                    onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
+                    volume = VolumeLevel(9, 15), lyricsShare = 60,
+                )
+            }
+        }
+        for (st in states) {
+            current.value = st
+            rule.waitForIdle()
+            assertTrue("$st", rule.fraction("lyrics-area", Axis.Vertical) >= 0.59f)
+            rule.assertAllClickablesAtLeast()
+        }
     }
 
     @Test

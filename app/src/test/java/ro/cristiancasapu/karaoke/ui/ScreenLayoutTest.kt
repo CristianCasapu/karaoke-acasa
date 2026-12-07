@@ -85,10 +85,52 @@ class ScreenLayoutTest {
         rule.assertAllClickablesAtLeast()
     }
 
+    /** Final review #5: with the keyboard up while a line is edited, find/replace and the hint make room for the lines. */
+    private fun editorWithKeyboard() = rule.setContent {
+        KaraokeTheme { EditorScreen(Lyrics(true, listOf(LrcLine(1000, "Unu"), LrcLine(2000, "Doi")), "Unu\nDoi"), 32, {}, {}, keyboardOpen = true) }
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun editingALineWithTheKeyboardUpHidesFindAndReplace() {
+        editorWithKeyboard()
+        rule.onNodeWithText("Unu").performClick()
+        rule.onNodeWithText("Înlocuiește peste tot").assertDoesNotExist()
+        rule.onNodeWithText("Ș").assertExists()
+        rule.onNode(hasText("Salvează") and hasAnyAncestor(hasTestTag("screen-bottom"))).assertExists()
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun typingInFindKeepsFindAndReplace() {
+        editorWithKeyboard()
+        rule.onNodeWithText("Caută").performClick()
+        rule.onNodeWithText("Înlocuiește peste tot").assertExists()
+    }
+
     @Test @Config(qualifiers = "w360dp-h640dp-port")
     fun negativeStartIsDockedAtTheBottom() {
         show("negative")
         rule.onNode(hasText("Fă negativul") and hasAnyAncestor(hasTestTag("screen-bottom"))).assertExists()
+    }
+
+    /** Final review #4 (spec 5.1): when the player cannot give the lyrics the chosen share, Settings says what they get. */
+    private fun settingsAt(step: UiStep, share: Int) = rule.setContent {
+        CompositionLocalProvider(LocalUiSize provides UiSize.of(step)) {
+            KaraokeTheme { SettingsScreen(Prefs(lyricsShare = share, uiSize = step), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {}) }
+        }
+    }
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land")
+    fun settingsShowTheEffectiveShareWhenThePlayerNeedsRoom() {
+        settingsAt(UiStep.XLARGE, 80)
+        val expected = (playerShare(80, maxOf(TOUCH, UiSize.of(UiStep.XLARGE).button), 844.dp, 390.dp) * 100).toInt()
+        assertTrue(expected < 80)
+        rule.onNodeWithText("versurile primesc $expected%", substring = true).assertExists()
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun settingsShowNoNoteWhenTheChosenShareFits() {
+        settingsAt(UiStep.SMALL, 60)
+        rule.onNodeWithText("versurile primesc", substring = true).assertDoesNotExist()
     }
 
     private val tasks = listOf(Task(1, TaskKind.CLEANUP, "Organizez librăria", 3, 40, null))

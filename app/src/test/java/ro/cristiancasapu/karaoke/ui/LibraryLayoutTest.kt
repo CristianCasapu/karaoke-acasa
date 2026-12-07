@@ -1,5 +1,6 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -64,6 +65,35 @@ class LibraryLayoutTest {
                 )
             }
         }
+    }
+
+    /** Final review #2: inside a folder (back arrow) with a filter on, the row must still hold ⋮ at 56 dp. */
+    private fun crowdedTopRow(step: UiStep) {
+        library(filter = KindFilter.NEGATIVES, step = step, root = music)
+        rule.onNodeWithText("Pop românesc").performClick()
+        rule.onNodeWithContentDescription("Înapoi").assertIsDisplayed()
+        listOf("Caută", "Arată și ordonează", "Meniu").forEach { rule.onNodeWithContentDescription(it).assertIsDisplayed() }
+        rule.assertAllClickablesAtLeast()
+        // The filter can always be cleared: in the row, or from ⋮ when the row is full.
+        val tag = rule.onAllNodesWithTag("filter-chip").fetchSemanticsNodes()
+        if (tag.isNotEmpty()) rule.onNodeWithTag("filter-chip").performClick()
+        else { rule.onNodeWithContentDescription("Meniu").performClick(); rule.onNodeWithText("Arată toate", substring = true).performClick() }
+        assertEquals(KindFilter.ALL, filterSet)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun crowdedTopRowAtXLargeOnASmallPhone() = crowdedTopRow(UiStep.XLARGE)
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port")
+    fun crowdedTopRowAtLargeOnASmallPhone() = crowdedTopRow(UiStep.LARGE)
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port")
+    fun crowdedTopRowAtXLargeOnAMidPhone() = crowdedTopRow(UiStep.XLARGE)
+
+    @Test @Config(qualifiers = "w740dp-h360dp-land")
+    fun crowdedTopRowAtXLargeSidewaysWhilePlaying() {
+        crowdedTopRow(UiStep.XLARGE)
+        rule.onNodeWithTag("now-bar").assertIsDisplayed()
     }
 
     @Test @Config(qualifiers = "w360dp-h640dp-port")
