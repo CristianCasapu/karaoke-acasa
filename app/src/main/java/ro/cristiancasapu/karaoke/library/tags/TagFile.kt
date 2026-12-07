@@ -46,7 +46,10 @@ object TagFile {
         return Tags(get(FieldKey.ARTIST), get(FieldKey.TITLE), get(FieldKey.ALBUM), year, runCatching { t.firstArtwork?.binaryData }.getOrNull())
     }
 
-    fun write(f: File, new: Tags, overwrite: Set<Field>): WriteResult {
+    /** Undo: the file gets exactly [old] back; fields [old] does not have are removed. */
+    fun restore(f: File, old: Tags): WriteResult = write(f, old, Field.entries.toSet(), clear = true)
+
+    fun write(f: File, new: Tags, overwrite: Set<Field>, clear: Boolean = false): WriteResult {
         if (!supports(f)) return WriteResult.Failed("format")
         val copy = File(f.parentFile, ".${f.name}.tmp")
         try {
@@ -54,12 +57,16 @@ object TagFile {
             f.copyTo(copy, overwrite = true)
             val af: AudioFile = AudioFileIO.readAs(copy, f.extension.lowercase())
             val tag = af.tagOrCreateAndSetDefault
-            val want = merge(before, new, overwrite)
-            fun put(k: FieldKey, old: String?, v: String?) { if (v != null && v != old) tag.setField(k, v) }
+            val want = if (clear) new else merge(before, new, overwrite)
+            fun put(k: FieldKey, old: String?, v: String?) {
+                if (v != null && v != old) tag.setField(k, v)
+                if (v == null && old != null && clear) tag.deleteField(k)
+            }
             put(FieldKey.ARTIST, before.artist, want.artist)
             put(FieldKey.TITLE, before.title, want.title)
             put(FieldKey.ALBUM, before.album, want.album)
             put(FieldKey.YEAR, before.year?.toString(), want.year?.toString())
+            if (clear && want.cover == null && before.cover != null) tag.deleteArtworkField()
             if (want.cover != null && want.cover !== before.cover) {
                 tag.deleteArtworkField()
                 tag.setField(ArtworkFactory.getNew().apply {
@@ -70,7 +77,7 @@ object TagFile {
             }
             AudioFileIO.write(af)
             val back = tagsOf(AudioFileIO.readAs(copy, f.extension.lowercase()).tag)
-            if (!same(back, want)) return WriteResult.Failed("verify").also { copy.delete() }
+            if (!same(back, want, clear)) return WriteResult.Failed("verify").also { copy.delete() }
             Files.move(copy.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             return WriteResult.Ok(before)
         } catch (e: Exception) {
@@ -91,8 +98,8 @@ object TagFile {
         )
     }
 
-    private fun same(a: Tags, b: Tags) = a.artist == b.artist && a.title == b.title && a.album == b.album &&
-        a.year == b.year && (b.cover == null || a.cover?.contentEquals(b.cover) == true)
+    private fun same(a: Tags, b: Tags, clear: Boolean) = a.artist == b.artist && a.title == b.title && a.album == b.album &&
+        a.year == b.year && (if (b.cover == null) !clear || a.cover == null else a.cover?.contentEquals(b.cover) == true)
 
     private fun mime(b: ByteArray) = if (b.size > 3 && b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte()) "image/png" else "image/jpeg"
 }

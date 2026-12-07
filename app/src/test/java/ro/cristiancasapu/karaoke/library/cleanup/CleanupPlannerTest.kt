@@ -1,0 +1,127 @@
+package ro.cristiancasapu.karaoke.library.cleanup
+
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import ro.cristiancasapu.karaoke.library.Identity
+import ro.cristiancasapu.karaoke.library.Source
+import ro.cristiancasapu.karaoke.library.Track
+import ro.cristiancasapu.karaoke.library.tags.Tags
+import ro.cristiancasapu.karaoke.lyrics.ApiBatchItem
+import ro.cristiancasapu.karaoke.lyrics.BatchResult
+import ro.cristiancasapu.karaoke.meta.ApiMeta
+import ro.cristiancasapu.karaoke.meta.MetaFetcher
+import ro.cristiancasapu.karaoke.meta.MetaResult
+import java.io.File
+
+class CleanupPlannerTest {
+    private val metaCalls = mutableListOf<Triple<String?, String, Double?>>()
+    private val known = mutableMapOf<Pair<String?, String>, ApiMeta>()
+    private val meta = MetaFetcher { a, t, d ->
+        synchronized(metaCalls) { metaCalls += Triple(a, t, d) }
+        known[a to t]?.let { MetaResult.Found(it) } ?: MetaResult.NotFound
+    }
+    private val aiCalls = mutableListOf<List<String>>()
+    private var answer: (String) -> ApiBatchItem = { ApiBatchItem(it, "unreadable") }
+    private var unavailable = false
+    private val ai: suspend (List<String>) -> BatchResult = { names ->
+        aiCalls += names
+        if (unavailable) BatchResult.Unavailable else BatchResult.Items(names.map(answer))
+    }
+    private val tagMap = mutableMapOf<String, Tags>()
+    private val planner get() = CleanupPlanner(meta, ai) { f -> tagMap[f.name] }
+
+    private fun track(name: String, ms: Long = 200_000) = Track(File("/m/$name"), File(name).nameWithoutExtension, null, ms, 0)
+
+    private suspend fun plan(vararg names: String) = planner.plan(names.map { track(it) }, emptyMap(), emptyMap()) { _, _, _ -> }
+
+    @Test
+    fun cleanTagsSkipAi() = runTest {
+        tagMap["track01.mp3"] = Tags("Holograf", "Ochii tăi", null, null, null)
+        val item = plan("track01.mp3").single()
+        assertEquals(Identity("Holograf", "Ochii tăi", Source.TAGS), item.identity)
+        assertTrue(aiCalls.isEmpty())
+    }
+
+    @Test
+    fun alreadyTargetIsUntouched() = runTest {
+        assertTrue(plan("Cargo - Ploaia - negativ.mp3", "Holograf - Ochii tăi - melodie.mp3").isEmpty())
+        assertTrue(aiCalls.isEmpty() && metaCalls.isEmpty())
+    }
+
+    @Test
+    fun rulesConfirmedByProviderUseProviderSpelling() = runTest {
+        known["Holograf" to "Ochii tai"] = ApiMeta("Ochii tăi", "Holograf", "Album", 1996, null, "itunes")
+        val item = plan("Holograf - Ochii tai.mp3").single()
+        assertEquals(Identity("Holograf", "Ochii tăi", Source.PROVIDER), item.identity)
+        assertFalse(item.unsure)
+        assertEquals("Album", item.meta!!.album)
+        assertTrue(aiCalls.isEmpty())
+    }
+
+    @Test
+    fun rulesUnconfirmedAiSameKeepsRules() = runTest {
+        answer = { ApiBatchItem(it, "ok", "Zdob", "Alt cantec") }
+        val item = plan("Zdob - Alt cantec.mp3").single()
+        assertEquals(Identity("Zdob", "Alt cantec", Source.RULES), item.identity)
+        assertFalse(item.unsure)
+        assertEquals(1, aiCalls.size)
+    }
+
+    @Test
+    fun rulesUnconfirmedAiSwappedTakesAiOrder() = runTest {
+        known["Cargo" to "Ploaia"] = ApiMeta("Ploaia", "Cargo", null, null, null, "itunes")
+        answer = { ApiBatchItem(it, "ok", "Cargo", "Ploaia") }
+        val item = plan("Ploaia - Cargo.mp3").single()
+        assertEquals(Identity("Cargo", "Ploaia", Source.PROVIDER), item.identity)
+        assertFalse(item.unsure)
+    }
+
+    @Test
+    fun rulesUnconfirmedAiDifferentKeepsRulesUnsure() = runTest {
+        answer = { ApiBatchItem(it, "ok", "Altcineva", "Altceva") }
+        val item = plan("Zdob - Alt cantec.mp3").single()
+        assertEquals(Identity("Zdob", "Alt cantec", Source.RULES), item.identity)
+        assertTrue(item.unsure)
+    }
+
+    @Test
+    fun unsplitGoesToAiInBatchesOf50() = runTest {
+        answer = { ApiBatchItem(it, "ok", "Artist", it) }
+        val names = (1..120).map { "melodie frumoasa numarul ${'a' + it % 26}${'a' + it / 26}.mp3" }.toTypedArray()
+        val items = plan(*names)
+        assertEquals(listOf(50, 50, 20), aiCalls.map { it.size })
+        assertEquals(120, items.count { it.identity?.source == Source.AI })
+        assertTrue(items.all { it.unsure })
+    }
+
+    @Test
+    fun aiUnavailableDefersFile() = runTest {
+        unavailable = true
+        val item = plan("melodie frumoasa.mp3").single()
+        assertNull(item.identity)
+        assertEquals(CleanupPlanner.DEFERRED, item.skipReason)
+    }
+
+    @Test
+    fun negativeLookupHasNoDuration() = runTest {
+        answer = { ApiBatchItem(it, "unreadable") }
+        plan("Cargo - Ploaia (Backing Track).mp3", "Holograf - Ochii tai.mp3")
+        val byTitle = metaCalls.associate { it.second to it.third }
+        assertNull(byTitle["Ploaia"])
+        assertEquals(200.0, byTitle["Ochii tai"])
+    }
+
+    @Test
+    fun noArtistAfterAllStepsIsUnchanged() = runTest {
+        answer = { ApiBatchItem(it, "ok", null, "Doar titlu") }
+        val item = plan("melodie frumoasa.mp3").single()
+        assertNull(item.identity)
+        assertNotNull(item.skipReason)
+        assertTrue(item.skipReason != CleanupPlanner.DEFERRED)
+    }
+}
