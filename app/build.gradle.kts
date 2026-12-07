@@ -83,6 +83,7 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.okhttp)
+    implementation(libs.jaudiotagger)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
     implementation(libs.datastore.preferences)
