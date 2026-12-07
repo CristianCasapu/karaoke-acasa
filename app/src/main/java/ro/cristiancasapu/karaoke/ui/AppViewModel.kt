@@ -42,6 +42,7 @@ import ro.cristiancasapu.karaoke.meta.MetaStore
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -240,7 +241,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val info = MetaRepository(metaStore, api, api).ensure(track, TitleGuess.from(track.artist, track.title, file.name)) {
             if (track.tagged) null else lyricsApi.parse(file.nameWithoutExtension)?.let { TitleGuess(it.artist, it.title) }
         } ?: return null
-        _meta.value = _meta.value + (path to info)
+        _meta.update { it + (path to info) }
         CoverCache.changed()
         replaceTracks { all -> all.map { if (it.file.path == path) it.with(info) else it } }
         return info
@@ -564,8 +565,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun replaceTracks(change: (List<Track>) -> List<Track>) {
-        val lib = _library.value as? Library.Ready ?: return
-        _library.value = lib.copy(tracks = change(lib.tracks))
+        // Atomic: a bulk search and a delete may both change the list (review I3).
+        _library.update { lib -> if (lib is Library.Ready) lib.copy(tracks = change(lib.tracks)) else lib }
     }
 
     fun setKind(tracks: List<Track>, kind: Kind) = viewModelScope.launch { settings.setKinds(tracks.map { it.file.path }, kind) }
@@ -623,6 +624,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Android's own question for the system trash (API 30+); MainActivity shows it and answers [trashAnswered]. */
     val trashRequest: kotlinx.coroutines.flow.StateFlow<android.content.IntentSender?> = _trashRequest
     private var pendingTrash: List<File> = emptyList()
+    /** One delete at a time, until Android's answer (review I1): a second request or a double tap does nothing. */
+    private val trashGate = Trash.Gate()
 
     /** The MediaStore row of a file (audio, then video for .mp4), or null when MediaStore does not know it. */
     private fun mediaUri(f: File): android.net.Uri? {
@@ -640,8 +643,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun trash(tracks: List<Track>) {
         if (tracks.isEmpty()) return
         if (isPlaying(tracks)) { _notice.value = str(R.string.busy_playing); return }
+        if (!trashGate.tryStart()) return
         fileOps.incrementAndGet()
         viewModelScope.launch {
+            var asked = false
             try {
                 val files = tracks.map { it.file }
                 val uris = withContext(Dispatchers.IO) { files.associateWith { mediaUri(it) } }
@@ -651,12 +656,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH.mm.ss", java.util.Locale.ROOT).format(java.util.Date())
                     when (val r = withContext(Dispatchers.IO) { Trash.toFolder(split.folder, roots) { stamp } }) {
                         is MoveResult.Done -> {
+                            remapMarks(Trash.destinations(split.folder, r.moved, roots))
                             removed(split.folder)
                             rescan(*(split.folder + r.moved).toTypedArray())
                             if (split.system.isEmpty()) _notice.value = plural(R.plurals.trashed, split.folder.size)
                         }
-                        is MoveResult.Conflict -> _notice.value = str(R.string.move_conflict, r.names.joinToString(", "))
+                        is MoveResult.Conflict -> {
+                            removed(Trash.left(split.folder))
+                            _notice.value = str(R.string.move_conflict, r.names.joinToString(", "))
+                        }
                         is MoveResult.Failed -> {
+                            // Songs moved before the failure are no longer where the list says (review I2).
+                            Trash.left(split.folder).let { if (it.isNotEmpty()) { removed(it); rescan(*it.toTypedArray()) } }
                             AppLog.w("trash", "esuat", mapOf("count" to split.folder.size))
                             _notice.value = str(R.string.op_failed, r.message)
                         }
@@ -666,12 +677,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val cr = getApplication<Application>().contentResolver
                     pendingTrash = split.system.map { it.first }
                     _trashRequest.value = android.provider.MediaStore.createTrashRequest(cr, pendingTrash.mapNotNull { uris[it] }, true).intentSender
+                    asked = true
                 }
             } catch (e: Exception) {
                 AppLog.w("trash", "esuat", mapOf("type" to e.javaClass.simpleName, "count" to tracks.size))
                 _notice.value = str(R.string.op_failed, e.javaClass.simpleName)
             } finally {
                 fileOps.decrementAndGet()
+                if (!asked) { pendingTrash = emptyList(); trashGate.done() }
             }
         }
     }
@@ -684,6 +697,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val files = pendingTrash
         pendingTrash = emptyList()
         _trashRequest.value = null
+        trashGate.done()
         if (!ok || files.isEmpty()) return
         removed(files)
         _notice.value = plural(R.plurals.trashed, files.size)
@@ -692,6 +706,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun removed(files: List<File>) {
         val gone = files.toSet()
         replaceTracks { all -> all.filterNot { it.file in gone } }
+        player.forget(gone.map { it.path }.toSet())
         forgetListings()
     }
 
@@ -701,10 +716,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val fetcher = api() ?: run { _notice.value = str(R.string.lyrics_no_server); return@launch }
         val repo = LyricsRepository(fetcher)
         ActivityCenter.track(TaskKind.LYRICS, str(R.string.activity_find_all, plural(R.plurals.songs, tracks.size))) { progress ->
-            val r = withContext(Dispatchers.IO) {
+            // On the main thread, like the player's own search: the network and the disk go to IO inside (review I3).
+            val r = run {
                 ro.cristiancasapu.karaoke.lyrics.BulkLyrics.run(
                     tracks.map { it.file },
-                    hasLyrics = { f -> repo.readLocal(f)?.lyrics != null },
+                    hasLyrics = { f -> withContext(Dispatchers.IO) { repo.readLocal(f)?.lyrics != null } },
                     // Quietly: one "album found" toast per song would bury the result.
                     meta = { f -> if (_meta.value[f.path] == null) fetchMetaNow(f.path) },
                     find = { f ->

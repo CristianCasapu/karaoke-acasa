@@ -173,7 +173,7 @@ class Settings(
     suspend fun pendingWritten(path: String, stars: Int?, stamp: Pair<Long, Long>?) = ratingEdit { RatingEdits.written(it, path, stars, stamp) }
     suspend fun pendingRetry(path: String, stamp: Pair<Long, Long>?) = ratingEdit { RatingEdits.retry(it, path, stamp) }
     suspend fun adoptRatings(found: Map<String, Int>) = ratingEdit { RatingEdits.adopt(it, found) }
-    suspend fun pruneRatings() = ratingEdit { RatingEdits.prune(it, { p -> java.io.File(p).isFile }, { d -> java.io.File(d).isDirectory }) }
+    suspend fun pruneRatings() = ratingEdit { RatingEdits.prune(it, { p -> java.io.File(p).let { it.isFile || ro.cristiancasapu.karaoke.library.Trash.inSystemTrash(it) } }, { d -> java.io.File(d).isDirectory }) }
 }
 
 /** The API token is stored encrypted with an AES-GCM key that never leaves the Android Keystore. */

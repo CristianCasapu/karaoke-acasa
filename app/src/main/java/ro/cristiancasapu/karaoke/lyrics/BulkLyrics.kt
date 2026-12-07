@@ -15,7 +15,7 @@ object BulkLyrics {
 
     suspend fun run(
         files: List<File>,
-        hasLyrics: (File) -> Boolean,
+        hasLyrics: suspend (File) -> Boolean,
         meta: suspend (File) -> Unit,
         find: suspend (File) -> Boolean,
         progress: (Int, Int) -> Unit = { _, _ -> },

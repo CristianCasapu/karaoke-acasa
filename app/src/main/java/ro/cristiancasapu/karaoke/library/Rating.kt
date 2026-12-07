@@ -52,6 +52,7 @@ object RatingMarks {
 /** „Muzică favorită”: songs with at least 4 stars, 5 stars first, then 4, each group alphabetical. */
 object Favorites {
     fun of(tracks: List<Track>, ratings: Map<String, Int>): List<Track> = tracks
+        .filterNot { Trash.inBin(it.file.path) }
         .mapNotNull { t -> ratings[t.file.path]?.takeIf { it >= Stars.FAVORITE_MIN }?.let { t to it } }
         .sortedWith(compareByDescending<Pair<Track, Int>> { it.second }.thenBy { it.first.label.lowercase() })
         .map { it.first }

@@ -114,6 +114,13 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
         controller?.run { stop(); clearMediaItems() }
         _state.value = NowPlaying()
     }
+    /** Songs gone to the trash leave the queue, so playback never reaches a missing file (review I5). */
+    fun forget(paths: Set<String>) {
+        val c = controller ?: return
+        for (i in c.mediaItemCount - 1 downTo 0) {
+            if (i != c.currentMediaItemIndex && c.getMediaItemAt(i).mediaId in paths) c.removeMediaItem(i)
+        }
+    }
     fun seekTo(ms: Long) = controller?.seekTo(ms)
     fun back10() = controller?.seekBack()
     fun fwd10() = controller?.seekForward()

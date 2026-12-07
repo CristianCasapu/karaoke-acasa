@@ -47,4 +47,33 @@ object Trash {
         }
         return MoveResult.Done(moved)
     }
+
+    /** Where each song went (its stars and marks follow it): the moved file with its name, in its bin. */
+    fun destinations(files: List<File>, moved: List<File>, roots: List<File>): Map<File, File> = files.mapNotNull { f ->
+        val bin = folderFor(f, roots)
+        moved.firstOrNull { it.name == f.name && Roots.inside(it, bin) }?.let { f to it }
+    }.toMap()
+
+    /** Android's trash renames a song to ".trashed-<time>-<name>" in its folder; it may still come back. */
+    fun inSystemTrash(file: File): Boolean {
+        val tail = "-" + file.name
+        return file.parentFile?.list()?.any { n ->
+            n.startsWith(".trashed-") && n.endsWith(tail) && n.length > 9 + tail.length &&
+                n.substring(9, n.length - tail.length).all { it.isDigit() }
+        } ?: false
+    }
+
+    /** The songs no longer at their place (moved before a failure stopped the rest). */
+    fun left(files: List<File>): List<File> = files.filter { !it.exists() }
+
+    /** One delete at a time, from the app's question until Android's answer: a double tap does nothing. */
+    class Gate {
+        private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun tryStart(): Boolean = busy.compareAndSet(false, true)
+        fun done() = busy.set(false)
+    }
+
+    /** A path inside some "Coș" folder. */
+    fun inBin(path: String): Boolean = path.split('/').dropLast(1).any { it == FOLDER }
 }
+
