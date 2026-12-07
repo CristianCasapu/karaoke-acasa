@@ -289,10 +289,10 @@ class PhoneShotTest {
     fun versionsOnATablet() = player(LyricsUi.Versions(versions(), shown), "versions-tablet.png")
 
     @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
-    fun suggestionOnASmallPhone() = player(LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Constantin Enache", "Sazi ca la Volorafi")), "suggest-small-phone.png")
+    fun suggestionOnASmallPhone() = player(LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Constantin Enache", "Hora ca la Dobrosloveni")), "suggest-small-phone.png")
 
     @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
-    fun suggestionOnAPhoneSideways() = player(LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Constantin Enache", "Sazi ca la Volorafi")), "suggest-phone-land.png")
+    fun suggestionOnAPhoneSideways() = player(LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Constantin Enache", "Hora ca la Dobrosloveni")), "suggest-phone-land.png")
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     fun coverOnATablet() = player(shown, "cover-tablet.png")

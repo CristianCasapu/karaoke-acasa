@@ -167,9 +167,9 @@ class ScreensTest {
         rule.onNodeWithText("Caută versurile").performClick()
         assertEquals(g, searched)
         rule.onNodeWithText("Corectează").performClick()
-        rule.onNodeWithText("Hora ca la Craiova").performTextReplacement("Hora de la Romanati")
+        rule.onNodeWithText("Hora ca la Craiova").performTextReplacement("Hora de la Dobrosloveni")
         rule.onNodeWithText("Caută").performClick()
-        assertEquals("Constantin Enache" to "Hora de la Romanati", asked)
+        assertEquals("Constantin Enache" to "Hora de la Dobrosloveni", asked)
     }
 
     @Test
