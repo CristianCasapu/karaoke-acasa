@@ -92,7 +92,9 @@ object FileOps {
     }
 
     /** Never replaces an existing file: Files.move without REPLACE_EXISTING fails instead of overwriting. */
-    private fun relocate(from: File, to: File) {
+    private fun relocate(from: File, to: File) = ro.cristiancasapu.karaoke.library.tags.FileLocks.withPath(from.path) { relocateLocked(from, to) }
+
+    private fun relocateLocked(from: File, to: File) {
         if (from == to) return
         try {
             Files.move(from.toPath(), to.toPath())

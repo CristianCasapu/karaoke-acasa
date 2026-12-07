@@ -58,7 +58,10 @@ object TagFile {
     /** Undo: the file gets exactly [old] back; fields [old] does not have are removed. */
     fun restore(f: File, old: Tags): WriteResult = write(f, old, Field.entries.toSet(), clear = true)
 
-    fun write(f: File, new: Tags, overwrite: Set<Field>, clear: Boolean = false): WriteResult {
+    fun write(f: File, new: Tags, overwrite: Set<Field>, clear: Boolean = false): WriteResult =
+        FileLocks.withPath(f.path) { writeLocked(f, new, overwrite, clear) }
+
+    private fun writeLocked(f: File, new: Tags, overwrite: Set<Field>, clear: Boolean): WriteResult {
         if (!supports(f)) return WriteResult.Failed("format")
         val copy = File(f.parentFile, ".${f.name}.tmp")
         try {
@@ -122,7 +125,9 @@ object TagFile {
      * Writes [stars] (null: removes the app's own rating) the same way as [write]: on a copy, read back and checked,
      * then swapped in; the original is untouched on any failure.
      */
-    fun writeRating(f: File, stars: Int?): WriteResult {
+    fun writeRating(f: File, stars: Int?): WriteResult = FileLocks.withPath(f.path) { writeRatingLocked(f, stars) }
+
+    private fun writeRatingLocked(f: File, stars: Int?): WriteResult {
         if (!supports(f) || (stars != null && !Stars.valid(stars))) return WriteResult.Failed("format")
         val copy = File(f.parentFile, ".${f.name}.tmp")
         try {
