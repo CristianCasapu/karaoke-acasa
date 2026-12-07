@@ -43,6 +43,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import ro.cristiancasapu.karaoke.settings.Transpose
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -111,6 +112,7 @@ sealed interface Library {
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val settings = Settings(app)
     val prefs: StateFlow<Prefs?> = settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     val player = PlayerConnection(app).also { p ->
         viewModelScope.launch { settings.prefs.map { it.playMode }.distinctUntilChanged().collect { p.setMode(it) } }
     }
@@ -153,7 +155,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _volume.value = vol.read()
     }
 
+    // ---- ton (#41): the current song's step, its own or the general one ----
+
+    private val transposeNow0 = kotlinx.coroutines.flow.combine(
+        player.state.map { it.path }.distinctUntilChanged(),
+        settings.prefs.map { it.transpose to it.transposeGeneral }.distinctUntilChanged(),
+    ) { path, (own, general) -> Triple(Transpose.effective(path, own, general), path != null && path in own, general) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Triple(0, false, 0))
+    /** The step the song plays at now (for the player's menu). */
+    val transposeNow: StateFlow<Int> = transposeNow0.map { it.first }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    /** Whether the song has its own step (else it follows the general one). */
+    val transposeOwn: StateFlow<Boolean> = transposeNow0.map { it.second }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** One step up or down for the song now playing (the menu stays open). */
+    fun transposeBy(delta: Int) {
+        val path = player.state.value.path ?: return
+        viewModelScope.launch { settings.setTranspose(path, Transpose.clamp(transposeNow.value + delta)) }
+    }
+
+    /** The song follows the general step again. */
+    fun transposeReset() {
+        val path = player.state.value.path ?: return
+        viewModelScope.launch { settings.setTranspose(path, null) }
+    }
+
+    fun setTransposeGeneral(n: Int) = viewModelScope.launch { settings.setTransposeGeneral(n) }
+
     init {
+        // The pitch follows the song (a song changing by itself included) and every change of the steps.
+        viewModelScope.launch { transposeNow0.collect { player.setPitch(Transpose.pitch(it.first)) } }
         ActivityCenter.failText = str(R.string.activity_failed)
         viewModelScope.launch { vol.changes().collect { _volume.value = it } }
         startLog()
@@ -552,6 +582,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val paths = moved.entries.associate { it.key.path to it.value.path }
             settings.remapEdited(paths)
             settings.remapKinds(paths)
+        settings.remapTranspose(paths)
+            settings.remapTranspose(paths)
             settings.remapRatings(paths)
             rescan(*(moved.keys + moved.values).toTypedArray())
         }
@@ -586,6 +618,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _meta.value = _meta.value.entries.associate { (k, v) -> (paths[k] ?: k) to v }
         settings.remapEdited(paths)
         settings.remapKinds(paths)
+        settings.remapTranspose(paths)
         settings.remapRatings(paths)
     }
 
