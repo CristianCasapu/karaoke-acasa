@@ -28,7 +28,22 @@ data class SongInfo(
     val album: String? = null,
     val year: Int? = null,
     val checked: Boolean = false,
-)
+    /** Where the artist and title came from; null in entries written before 2026-12-07 (see [effectiveOrigin]). */
+    val origin: Origin? = null,
+) {
+    val effectiveOrigin: Origin get() = origin ?: when {
+        album != null || year != null -> Origin.PROVIDER
+        title != null -> Origin.AI
+        else -> Origin.NONE
+    }
+
+    /** The owner's choice or a provider's confirmed answer: first in the order of sources (owner, 2026-12-06). */
+    val trusted: Boolean get() = effectiveOrigin == Origin.OWNER || effectiveOrigin == Origin.PROVIDER
+}
+
+/** OWNER: typed or chosen by the owner; PROVIDER: confirmed by /meta; AI: read by the AI, unconfirmed; NONE: nothing. */
+@Serializable
+enum class Origin { OWNER, PROVIDER, AI, NONE }
 
 /** `GET /api/v1/meta` of ringtone-api (contract: ringtone-api/docs/API.md). */
 @Suppress("PropertyName")
@@ -171,17 +186,12 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         }
         if (failed && ai == null) return null // offline or a server error: ask again next time
         val read = ai.takeUnless { track.tagged }
-        return keep(track, SongInfo(title = read?.title, artist = read?.artist, checked = true))
+        return keep(track, SongInfo(title = read?.title, artist = read?.artist, checked = true, origin = if (read != null) Origin.AI else Origin.NONE))
     }
 
     private suspend fun found(track: Track, m: ApiMeta): SongInfo {
         m.cover_url?.let { covers.download(it, Covers.of(track.file)) }
-        return SongInfo(
-            title = m.title.takeUnless { track.tagged },
-            artist = m.artist.takeUnless { track.tagged },
-            album = m.album,
-            year = m.year,
-        )
+        return SongInfo(title = m.title, artist = m.artist, album = m.album, year = m.year, origin = Origin.PROVIDER)
     }
 
     private suspend fun keep(track: Track, info: SongInfo): SongInfo {
@@ -191,5 +201,12 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
 }
 
 /** A track with what the app found for it (only where the tags have nothing). */
-fun Track.with(info: SongInfo?): Track =
-    if (info == null || tagged) this else copy(title = info.title ?: title, artist = info.artist ?: artist)
+fun Track.with(info: SongInfo?): Track = when {
+    info == null -> this
+    info.trusted || !tagged -> copy(title = info.title ?: title, artist = info.artist ?: artist)
+    else -> this
+}
+
+/** "Caută manual": the owner said who sings and what; kept first in the order of sources. */
+fun SongInfo?.ownedBy(artist: String?, title: String): SongInfo =
+    (this ?: SongInfo()).copy(artist = artist, title = title, origin = Origin.OWNER, checked = true)

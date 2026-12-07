@@ -84,17 +84,6 @@ class MetaTest {
     }
 
     @Test
-    fun aTaggedSongKeepsItsOwnTitleAndArtist() = runTest {
-        val audio = song()
-        val store = MetaStore(File(tmp.root, "meta.json"))
-        val found = MetaResult.Found(ApiMeta("Alt titlu", "Alt artist", "Album", null, null, "itunes"))
-        val info = repo(store, found).ensure(Track(audio, "Ochii tăi", "Holograf", 1, 0, tagged = true), TitleGuess("Holograf", "Ochii tăi"))!!
-        assertNull(info.title)
-        assertNull(info.artist)
-        assertEquals("Album", info.album)
-    }
-
-    @Test
     fun notFoundIsRememberedButOfflineIsAskedAgain() = runTest {
         val audio = song()
         val store = MetaStore(File(tmp.root, "meta.json"))
@@ -149,5 +138,32 @@ class MetaTest {
         assertEquals("Sazi ca la Volorafi" to "Constantin Enceanu", info.title to info.artist)
         assertTrue(info.checked)
         assertEquals("Sazi ca la Volorafi", track.with(info).title)
+    }
+
+    @Test
+    fun oldEntriesGetAnOriginOnRead() {
+        val f = File(tmp.root, "old.json")
+        f.writeText("""{"/a.mp3":{"title":"T","artist":"A","album":"Al","year":1995},"/b.mp3":{"title":"T","artist":"A","checked":true},"/c.mp3":{"checked":true}}""")
+        val s = MetaStore(f)
+        assertEquals(Origin.PROVIDER, s.get("/a.mp3")!!.effectiveOrigin)
+        assertEquals(Origin.AI, s.get("/b.mp3")!!.effectiveOrigin)
+        assertEquals(Origin.NONE, s.get("/c.mp3")!!.effectiveOrigin)
+    }
+
+    @Test
+    fun providerTitleAndArtistAreKeptEvenForATaggedSong() = runTest {
+        val audio = song()
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val found = MetaResult.Found(ApiMeta("Ochii tăi", "Holograf", "Undeva departe", 1996, null, "itunes"))
+        val info = repo(store, found).ensure(Track(audio, "Ochii tai", "Holograf", 1, 0, tagged = true), TitleGuess("Holograf", "Ochii tai"))!!
+        assertEquals("Ochii tăi" to "Holograf", info.title to info.artist)
+        assertEquals(Origin.PROVIDER, info.origin)
+        assertEquals("Ochii tăi", Track(audio, "Ochii tai", "Holograf", 1, 0, tagged = true).with(info).title)
+    }
+
+    @Test
+    fun anAiReadingNeverRenamesATaggedSong() {
+        val t = Track(File("/x.mp3"), "Ochii tăi", "Holograf", 1, 0, tagged = true)
+        assertEquals("Ochii tăi", t.with(SongInfo(title = "Alt", artist = "Altul", origin = Origin.AI)).title)
     }
 }

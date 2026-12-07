@@ -8,6 +8,7 @@ import android.os.storage.StorageManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import ro.cristiancasapu.karaoke.meta.ownedBy
 import ro.cristiancasapu.karaoke.meta.with
 import ro.cristiancasapu.karaoke.meta.Covers
 import ro.cristiancasapu.karaoke.meta.SongInfo
@@ -149,6 +150,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         CoverCache.changed()
         replaceTracks { all -> all.map { if (it.file.path == path) it.with(info) else it } }
         return info
+    }
+
+    /** "Caută manual": what the owner typed is the song's identity from now on (first in the order of sources). */
+    private fun rememberOwnerIdentity(path: String, g: TitleGuess) = viewModelScope.launch {
+        val info = withContext(Dispatchers.IO) { metaStore.get(path).ownedBy(g.artist, g.title).also { metaStore.put(path, it) } }
+        _meta.value = _meta.value + (path to info)
+        replaceTracks { all -> all.map { if (it.file.path == path) it.with(info) else it } }
     }
 
     private fun str(id: Int, vararg args: Any) = getApplication<Application>().getString(id, *args)
@@ -377,6 +385,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** "Alte variante" and "Caută manual": the versions list for [start] (the song's own guess when null). */
     fun searchVersions(path: String?, start: TitleGuess? = null) {
         if (path == null || ExternalAudio.isLink(path)) return
+        if (start != null && start.title.isNotBlank()) rememberOwnerIdentity(path, start)
         val back = _lyrics.value.let { if (it is LyricsUi.Versions) it.back else it }
         lyricsFor = path
         _lyrics.value = LyricsUi.Loading

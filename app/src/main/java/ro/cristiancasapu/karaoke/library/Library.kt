@@ -5,7 +5,10 @@ import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
 
-/** [tagged]: the file has its own artist tag; the app's metadata never replaces it. */
+/**
+ * [tagged]: the file has its own artist tag. Order of sources (owner, 2026-12-06): the app's trusted metadata
+ * (owner or provider, see SongInfo.trusted), then the tags, then the file name, then the rules, then the AI.
+ */
 data class Track(
     val file: File,
     val title: String?,
