@@ -6,7 +6,6 @@ import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -59,7 +58,6 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
             val c = runCatching { future!!.get() }.getOrNull() ?: return@addListener
             controller = c
             applyMode(c)
-            applyPitch(c)
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = refresh()
             })
@@ -116,19 +114,6 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
         controller?.run { stop(); clearMediaItems() }
         _state.value = NowPlaying()
     }
-    /** The wanted pitch factor (#41); kept until the controller connects, and kept across songs by the player. */
-    private var pitch = 1f
-
-    /** Higher or lower without a change of speed (Media3's Sonic). */
-    fun setPitch(factor: Float) {
-        pitch = factor
-        controller?.let { applyPitch(it) }
-    }
-
-    private fun applyPitch(c: MediaController) {
-        if (c.playbackParameters.pitch != pitch) c.playbackParameters = PlaybackParameters(1f, pitch)
-    }
-
     /** Songs gone to the trash leave the queue, so playback never reaches a missing file (review I5). */
     fun forget(paths: Set<String>) {
         val c = controller ?: return

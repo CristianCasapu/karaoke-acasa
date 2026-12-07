@@ -182,8 +182,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setTransposeGeneral(n: Int) = viewModelScope.launch { settings.setTransposeGeneral(n) }
 
     init {
-        // The pitch follows the song (a song changing by itself included) and every change of the steps.
-        viewModelScope.launch { transposeNow0.collect { player.setPitch(Transpose.pitch(it.first)) } }
         ActivityCenter.failText = str(R.string.activity_failed)
         viewModelScope.launch { vol.changes().collect { _volume.value = it } }
         startLog()

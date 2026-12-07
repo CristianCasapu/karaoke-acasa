@@ -2,6 +2,12 @@ package ro.cristiancasapu.karaoke.player
 
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackParameters
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -12,6 +18,7 @@ import androidx.media3.session.MediaSessionService
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private val scope = kotlinx.coroutines.MainScope()
 
     override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(ro.cristiancasapu.karaoke.ui.RoLocale.wrap(base))
 
@@ -27,6 +34,15 @@ class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(10_000)
             .build()
         session = MediaSession.Builder(this, player).setSessionActivity(NotificationTap.pending(this)).build()
+        // The pitch of each song is decided here, so it follows the queue with the app closed (review #41 I1/I2).
+        val pitch = PitchFollower { f -> if (player.playbackParameters.pitch != f) player.playbackParameters = PlaybackParameters(1f, f) }
+        player.addListener(pitch)
+        scope.launch {
+            ro.cristiancasapu.karaoke.settings.Settings(applicationContext).prefs
+                .map { it.transpose to it.transposeGeneral }.distinctUntilChanged()
+                .catch { }
+                .collect { (own, general) -> pitch.prefsChanged(own, general) }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -37,6 +53,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        scope.cancel()
         session?.run {
             player.release()
             release()
