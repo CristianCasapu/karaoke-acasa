@@ -805,7 +805,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // The details first, so the lyrics are searched with the names they found (#47), then the whole chain.
                 budget.step(ro.cristiancasapu.karaoke.lyrics.SearchBudget.META_MS) { metaFor(path) }
                 val l = ro.cristiancasapu.karaoke.lyrics.QuietLyrics.find(LyricsRepository(fetcher), fetcher, track.file, guess(track.file), duration, budget, refresh = true)
-                Outcome(Unit, str(if (l.lyrics != null) R.string.toast_lyrics_found else R.string.lyrics_again_none, name), ok = l.lyrics != null)
+                Outcome(Unit, str(if (l.found) R.string.toast_lyrics_found else R.string.lyrics_again_none, name), ok = l.found)
             }
             forgetListings()
         }

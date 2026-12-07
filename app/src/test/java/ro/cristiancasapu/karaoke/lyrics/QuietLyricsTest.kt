@@ -2,6 +2,8 @@ package ro.cristiancasapu.karaoke.lyrics
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -52,6 +54,28 @@ class QuietLyricsTest {
         val api = Fake(ai = ApiGuess("Orizont", "Acasă, la dor"), byTitle = mapOf("Acasă, la dor" to VersionsResult.Found(listOf(version("Trei")))))
         assertNotNull(run(api, s).lyrics)
         assertEquals(listOf("Acasa dorului", "Acasă, la dor"), api.asked)
+    }
+
+    /** Emulator test 2026-12-08: "Caută versurile din nou" on a song with lyrics stopped at the first step and said "found". */
+    @Test
+    fun searchingAgainGoesOnPastTheLyricsAlreadyOnDisk(): Unit = runBlocking {
+        val s = song()
+        Sidecar.txt(s).writeText("Vechi")
+        val api = Fake(byTitle = mapOf("Acasa dorului" to VersionsResult.Found(listOf(version("Nou")))))
+        val r = QuietLyrics.find(LyricsRepository(api), api, s, guess, 200.0, SearchBudget(), refresh = true)
+        assertTrue(r.found)
+        assertEquals("Nou", Sidecar.txt(s).readText().trim())
+    }
+
+    @Test
+    fun nothingNewKeepsTheOldLyricsButIsNotFound(): Unit = runBlocking {
+        val s = song()
+        Sidecar.txt(s).writeText("Vechi")
+        val api = Fake()
+        val r = QuietLyrics.find(LyricsRepository(api), api, s, guess, 200.0, SearchBudget(), refresh = true)
+        assertNotNull(r.lyrics)
+        assertFalse(r.found)
+        assertEquals("Vechi", Sidecar.txt(s).readText().trim())
     }
 
     @Test

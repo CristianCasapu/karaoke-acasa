@@ -18,7 +18,10 @@ data class Lyrics(
 )
 
 /** [problem] can come with lyrics: e.g. a failed "Caută din nou" keeps the local ones, or they could not be saved. */
-data class Loaded(val source: LyricsSource, val lyrics: Lyrics?, val problem: ApiResult? = null)
+data class Loaded(val source: LyricsSource, val lyrics: Lyrics?, val problem: ApiResult? = null) {
+    /** Lyrics this search brought; the ones kept from disk after a failed "Caută din nou" carry their problem. */
+    val found: Boolean get() = lyrics != null && problem == null
+}
 
 /**
  * Order: .lrc next to the song, .txt next to the song, then the API (whose answer is saved next to the song).

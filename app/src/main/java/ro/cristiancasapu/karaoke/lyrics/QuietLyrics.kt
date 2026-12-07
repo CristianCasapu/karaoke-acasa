@@ -14,7 +14,7 @@ object QuietLyrics {
         budget: SearchBudget, refresh: Boolean,
     ): Loaded {
         val first = if (refresh) repo.refreshWithin(budget, audio, guess, durationSec) else repo.loadWithin(budget, audio, guess, durationSec)
-        if (first.lyrics != null || first.problem == ApiResult.Offline || first.problem == ApiResult.Unauthorized) return first
+        if (first.found || first.problem == ApiResult.Offline || first.problem == ApiResult.Unauthorized) return first
         val raw = guess.raw ?: audio.nameWithoutExtension
         pick(repo, audio, budget.step { api.versions(guess.artist, guess.title, durationSec, raw) })?.let { return it }
         val ai = budget.step { api.parse(audio.nameWithoutExtension) }?.takeIf { it.title.isNotBlank() }
