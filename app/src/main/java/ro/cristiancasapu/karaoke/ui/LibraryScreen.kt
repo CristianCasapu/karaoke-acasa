@@ -168,7 +168,7 @@ fun LibraryScreen(
     // A selection made under another filter could include songs that are no longer shown.
     LaunchedEffect(filter) { selected = emptySet() }
     val searching = query.isNotBlank()
-    val entries = remember(dir, sort, query, refreshKey, tick, filter, marks) {
+    val entries = remember(dir, sort, query, refreshKey, tick, filter, marks, ratings) {
         if (searching) entriesOf(Roots.HOME, sort, query) else entriesOf(dir, sort, "")
     }
     val songs = entries.filterIsInstance<Entry.Song>().map { it.track }
@@ -342,8 +342,8 @@ fun LibraryScreen(
                 ) {
                     // ---- left: folder tree (tablet) ----
                     if (wide) {
-                        val top = remember(roots, refreshKey, tick, filter, marks) { entriesOf(Roots.HOME, Sort.AZ, "").filterIsInstance<Entry.Folder>() }
-                        val nodes = remember(top, expanded, refreshKey, tick, filter, marks) {
+                        val top = remember(roots, refreshKey, tick, filter, marks, ratings) { entriesOf(Roots.HOME, Sort.AZ, "").filterIsInstance<Entry.Folder>() }
+                        val nodes = remember(top, expanded, refreshKey, tick, filter, marks, ratings) {
                             NavTree.visible(top, expanded) { d -> entriesOf(d, Sort.AZ, "").filterIsInstance<Entry.Folder>().filter { it.dir != Roots.FAVORITES } }
                         }
                         Surface(

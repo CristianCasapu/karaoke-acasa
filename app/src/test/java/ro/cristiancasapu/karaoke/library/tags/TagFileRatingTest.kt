@@ -117,4 +117,41 @@ class TagFileRatingTest {
         assertArrayEquals(bytes, f.readBytes())
         assertEquals(listOf(f.name), f.parentFile!!.list()!!.toList())
     }
+
+    /** Emulator test 2026-12-07: a removed rating stayed in an mp3 whose ID3v2 tag held only that frame. */
+    @Test
+    fun clearOnMp3LeavesNoOwnFrame() {
+        val f = fixture("sine.mp3")
+        assertTrue(TagFile.writeRating(f, 5) is WriteResult.Ok)
+        val r = TagFile.writeRating(f, null)
+        assertTrue(r.toString(), r is WriteResult.Ok)
+        assertNull(TagFile.readRating(f))
+        val bytes = String(f.readBytes(), Charsets.ISO_8859_1)
+        assertTrue("own POPM still in the file", !bytes.contains(TagFile.POPM_EMAIL))
+    }
+
+    /** Only the rating in the ID3v2 tag: removing it must not leave it behind, nor fail. */
+    @Test
+    fun clearWhenTheRatingIsTheOnlyFrame() {
+        val f = fixture("sine.mp3")
+        val af = AudioFileIO.read(f)
+        (af as org.jaudiotagger.audio.mp3.MP3File).iD3v2Tag = org.jaudiotagger.tag.id3.ID3v23Tag()
+        af.iD3v1Tag = null
+        AudioFileIO.write(af)
+        val original = f.readBytes()
+        assertTrue(TagFile.writeRating(f, 5) is WriteResult.Ok)
+        assertEquals(5, TagFile.readRating(f))
+        val r = TagFile.writeRating(f, null)
+        assertTrue(r.toString(), r is WriteResult.Ok)
+        assertNull(TagFile.readRating(f))
+        assertTrue("own POPM still in the file", !String(f.readBytes(), Charsets.ISO_8859_1).contains(TagFile.POPM_EMAIL))
+        // The audio starts where it did before the rating: no leftover bytes in front of it.
+        val audio = original.copyOfRange(id3Size(original), original.size)
+        assertArrayEquals(audio, f.readBytes())
+    }
+
+    private fun id3Size(b: ByteArray): Int =
+        if (b.size > 10 && b[0] == 'I'.code.toByte() && b[1] == 'D'.code.toByte() && b[2] == '3'.code.toByte())
+            10 + ((b[6].toInt() and 0x7f) shl 21 or ((b[7].toInt() and 0x7f) shl 14) or ((b[8].toInt() and 0x7f) shl 7) or (b[9].toInt() and 0x7f))
+        else 0
 }

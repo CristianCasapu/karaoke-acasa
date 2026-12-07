@@ -141,16 +141,36 @@ object TagFile {
                     val keep = ArrayList(popms(tag).filter { popmBody(it)?.emailToUser != POPM_EMAIL })
                     if (stars != null) keep.add(tag.createFrame("POPM").apply { body = FrameBodyPOPM(POPM_EMAIL, RatingScale.toPopm(stars).toLong(), 0) })
                     if (keep.isEmpty()) tag.removeFrame("POPM") else tag.setFrame("POPM", keep)
+                    // Emulator test 2026-12-07: an emptied ID3v2 tag is "deleted" by jaudiotagger by blanking only its
+                    // header, so the old frames stay in front of the audio. The copy then starts where the audio does.
+                    if (tag.fieldCount == 0) {
+                        stripId3v2(f, copy)
+                        null
+                    } else Unit
                 }
                 else -> return WriteResult.Failed("format").also { copy.delete() }
-            }
-            AudioFileIO.write(af)
+            }?.let { AudioFileIO.write(af) }
             if (ownStars(AudioFileIO.readAs(copy, f.extension.lowercase()).tag) != stars) return WriteResult.Failed("verify").also { copy.delete() }
             Files.move(copy.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             return WriteResult.Ok(before)
         } catch (e: Exception) {
             copy.delete()
             return WriteResult.Failed(e.javaClass.simpleName + ": " + (e.message ?: ""))
+        }
+    }
+
+    /** Writes [to] as [from] without its leading ID3v2 block (header, frames, padding, footer). */
+    private fun stripId3v2(from: File, to: File) {
+        val head = ByteArray(10)
+        from.inputStream().use { if (it.read(head) != 10) throw java.io.IOException("short") }
+        if (head[0] != 'I'.code.toByte() || head[1] != 'D'.code.toByte() || head[2] != '3'.code.toByte()) throw java.io.IOException("no ID3v2")
+        val size = ((head[6].toInt() and 0x7f) shl 21) or ((head[7].toInt() and 0x7f) shl 14) or ((head[8].toInt() and 0x7f) shl 7) or (head[9].toInt() and 0x7f)
+        val skip = 10L + size + (if (head[5].toInt() and 0x10 != 0) 10 else 0)
+        if (skip >= from.length()) throw java.io.IOException("tag covers the file")
+        from.inputStream().use { i ->
+            var left = skip
+            while (left > 0) { val n = i.skip(left); if (n <= 0) throw java.io.IOException("skip"); left -= n }
+            to.outputStream().use { o -> i.copyTo(o) }
         }
     }
 

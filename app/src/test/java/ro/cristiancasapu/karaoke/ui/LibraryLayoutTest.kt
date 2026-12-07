@@ -6,6 +6,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -287,5 +289,37 @@ class LibraryLayoutTest {
         rule.onNodeWithText("Salvează").performClick()
         assertEquals(listOf("Melodia numărul 2.mp3") to 4, rated)
         rule.onNodeWithText("Stele…").assertDoesNotExist()
+    }
+
+    /** Emulator test 2026-12-07: after rating more songs the tree still said „o piesă”; the listing follows the ratings. */
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun favoritesCountFollowsNewRatings() {
+        val tracks = songs.map { it.track }
+        var ratings by androidx.compose.runtime.mutableStateOf(mapOf(tracks[0].file.path to 5))
+        rule.setContent {
+            KaraokeTheme(dark = false) {
+                LibraryScreen(
+                    root = music, roots = listOf(music), sort = Sort.AZ,
+                    entriesOf = { d, _, _ ->
+                        val favs = ro.cristiancasapu.karaoke.library.Favorites.of(tracks, ratings).map { Entry.Song(it) }
+                        when (d) {
+                            Roots.HOME, music -> listOf(Entry.Folder(Roots.FAVORITES, favs.size, 0, 0), Entry.Folder(pop, 12, 0, 0))
+                            Roots.FAVORITES -> favs
+                            else -> songs
+                        }
+                    },
+                    nowPlaying = NowPlaying(),
+                    onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                    onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                    onSettings = {}, onAbout = {}, refreshKey = 0,
+                    ratings = ratings,
+                )
+            }
+        }
+        rule.onAllNodesWithText("o piesă")[0].assertExists()
+        ratings = ratings + (tracks[1].file.path to 4) + (tracks[2].file.path to 4)
+        rule.waitForIdle()
+        assertEquals(0, rule.onAllNodesWithText("o piesă").fetchSemanticsNodes().size)
+        assertTrue(rule.onAllNodesWithText("3 piese").fetchSemanticsNodes().isNotEmpty())
     }
 }
