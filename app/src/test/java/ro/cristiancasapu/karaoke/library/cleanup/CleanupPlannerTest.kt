@@ -124,4 +124,20 @@ class CleanupPlannerTest {
         assertNotNull(item.skipReason)
         assertTrue(item.skipReason != CleanupPlanner.DEFERRED)
     }
+
+    @Test
+    fun unsureItemsCarryEveryReadingToChooseFrom() = runTest {
+        answer = { ApiBatchItem(it, "ok", "Altcineva", "Altceva") }
+        val item = plan("Zdob - Alt cantec.mp3").single()
+        assertEquals(
+            listOf(Identity("Zdob", "Alt cantec", Source.RULES), Identity("Altcineva", "Altceva", Source.AI)),
+            item.choices,
+        )
+    }
+
+    @Test
+    fun sureItemsHaveNothingToChoose() = runTest {
+        known["Holograf" to "Ochii tai"] = ApiMeta("Ochii tăi", "Holograf", "Album", 1996, null, "itunes")
+        assertTrue(plan("Holograf - Ochii tai.mp3").single().choices.isEmpty())
+    }
 }

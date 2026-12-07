@@ -161,6 +161,29 @@ class PhoneShotTest {
         shot("library-small-phone.png")
     }
 
+    private val chooseLine = ro.cristiancasapu.karaoke.library.cleanup.ReportLine(
+        "AUD-20250101-WA0000 zdob alt cantec negativ.mp3", "Zdob si Zdub - Alt cantec frumos de demult - negativ.mp3",
+        ro.cristiancasapu.karaoke.library.cleanup.LineStatus.UNSURE, null, "RULES", path = "/m/x.mp3",
+        choices = listOf(
+            ro.cristiancasapu.karaoke.library.cleanup.Choice("Zdob si Zdub", "Alt cantec frumos de demult", "RULES"),
+            ro.cristiancasapu.karaoke.library.cleanup.Choice("Altcineva", "Altceva", "AI"),
+        ),
+    )
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun chooseTitleOnASmallPhone() {
+        rule.setContent { KaraokeTheme { ro.cristiancasapu.karaoke.ui.cleanup.ChooseTitleScreen(chooseLine, false, {}, { _, _ -> }, {}) } }
+        shot("choose-small-phone.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land-xxhdpi")
+    fun chooseTitleOnAPhoneSideways() {
+        rule.setContent { KaraokeTheme { ro.cristiancasapu.karaoke.ui.cleanup.ChooseTitleScreen(chooseLine, true, {}, { _, _ -> }, {}) } }
+        shot("choose-phone-sideways.png")
+    }
+
     @Test
     @Config(qualifiers = "w390dp-h844dp-port-xxhdpi")
     fun renderPlayerOnAPhoneHeldUpright() {

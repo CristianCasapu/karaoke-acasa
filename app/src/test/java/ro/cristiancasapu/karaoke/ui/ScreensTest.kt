@@ -283,6 +283,55 @@ class ScreensTest {
         rule.onNodeWithText("missing", substring = true).assertDoesNotExist()
     }
 
+    private val unsureLine = ro.cristiancasapu.karaoke.library.cleanup.ReportLine(
+        "zdob alt cantec.mp3", "Zdob - Alt cantec - melodie.mp3", ro.cristiancasapu.karaoke.library.cleanup.LineStatus.UNSURE, null, "RULES",
+        path = "/m/Zdob - Alt cantec - melodie.mp3",
+        choices = listOf(
+            ro.cristiancasapu.karaoke.library.cleanup.Choice("Zdob", "Alt cantec", "RULES"),
+            ro.cristiancasapu.karaoke.library.cleanup.Choice("Altcineva", "Altceva", "AI"),
+        ),
+    )
+
+    @Test
+    fun unsureLineOffersListenAndChoose() {
+        var chosen = -1
+        val r = ro.cristiancasapu.karaoke.library.cleanup.Report(1, 1, 0, 0, listOf(sampleReport.lines.first(), unsureLine))
+        rule.setContent { KaraokeTheme { ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen(r, onUndo = {}, onBack = {}, onChoose = { chosen = it }) } }
+        rule.onNodeWithText("Ascultă și alege").performClick()
+        assertEquals(1, chosen)
+    }
+
+    @Test
+    fun chooserPlaysAndSavesThePickedReading() {
+        var played = 0
+        var saved: Pair<String, String>? = null
+        rule.setContent {
+            KaraokeTheme {
+                ro.cristiancasapu.karaoke.ui.cleanup.ChooseTitleScreen(unsureLine, playing = false, onPlay = { played++ },
+                    onSave = { a, t -> saved = a to t }, onBack = {})
+            }
+        }
+        rule.onNodeWithContentDescription("Ascultă").performClick()
+        assertEquals(1, played)
+        rule.onNodeWithText("Altcineva – Altceva", substring = true).performClick()
+        rule.onNodeWithText("Salvează").performClick()
+        assertEquals("Altcineva" to "Altceva", saved)
+    }
+
+    @Test
+    fun chooserLetsTheOwnerTypeTheTitle() {
+        var saved: Pair<String, String>? = null
+        rule.setContent {
+            KaraokeTheme {
+                ro.cristiancasapu.karaoke.ui.cleanup.ChooseTitleScreen(unsureLine, playing = true, onPlay = {},
+                    onSave = { a, t -> saved = a to t }, onBack = {})
+            }
+        }
+        rule.onNodeWithTag("choose_title").performTextReplacement("Ploaia în luna lui marte")
+        rule.onNodeWithText("Salvează").performClick()
+        assertEquals("Zdob" to "Ploaia în luna lui marte", saved)
+    }
+
     @Test
     fun undoAsksFirstThenUndoes() {
         var undone = 0

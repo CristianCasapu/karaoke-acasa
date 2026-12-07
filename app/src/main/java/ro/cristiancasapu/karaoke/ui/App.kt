@@ -4,6 +4,7 @@ import kotlinx.coroutines.delay
 import ro.cristiancasapu.karaoke.ui.cleanup.CleanupBanner
 import ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen
 import ro.cristiancasapu.karaoke.ui.cleanup.CleanupSettings
+import ro.cristiancasapu.karaoke.ui.cleanup.ChooseTitleScreen
 import ro.cristiancasapu.karaoke.ui.activity.Done
 import ro.cristiancasapu.karaoke.ui.activity.ActivityPanel
 import ro.cristiancasapu.karaoke.ui.activity.ActivityFrame
@@ -231,8 +232,18 @@ fun App(vm: AppViewModel, extraSettings: @Composable () -> Unit = {}, extraAbout
     }
     }
     val report by vm.reportOpen.collectAsState()
+    val choosing by vm.choosing.collectAsState()
     report?.let { (id, r) ->
-        Surface(Modifier.fillMaxSize()) { CleanupReportScreen(r, onUndo = { vm.undoCleanup(id) }, onBack = { vm.reportOpen.value = null }) }
+        Surface(Modifier.fillMaxSize()) {
+            CleanupReportScreen(r, onUndo = { vm.undoCleanup(id) }, onBack = { vm.reportOpen.value = null }, onChoose = { vm.choosing.value = it })
+        }
+        choosing?.let { i -> r.lines.getOrNull(i) }?.let { line ->
+            val now by vm.player.state.collectAsState()
+            ChooseTitleScreen(
+                line, playing = now.playing && now.path == line.path, onPlay = vm::previewChoice,
+                onSave = { a, t -> vm.saveChoice(a, t) }, onBack = vm::closeChoice,
+            )
+        }
     }
     if (panel) ActivityPanel(running, recent, onStopCleanup = vm::stopCleanup, onAction = vm::onDoneAction, onClose = { panel = false })
     LaunchedEffect(lib) { refresh++ }

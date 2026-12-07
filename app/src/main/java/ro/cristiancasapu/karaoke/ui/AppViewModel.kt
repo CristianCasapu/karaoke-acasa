@@ -13,6 +13,7 @@ import ro.cristiancasapu.karaoke.library.cleanup.CleanupJournal
 import ro.cristiancasapu.karaoke.library.cleanup.JournalSummary
 import ro.cristiancasapu.karaoke.library.cleanup.Report
 import ro.cristiancasapu.karaoke.library.cleanup.TargetName
+import ro.cristiancasapu.karaoke.library.cleanup.OwnerChoice
 import ro.cristiancasapu.karaoke.library.Kinds
 import ro.cristiancasapu.karaoke.ui.activity.TaskKind
 import ro.cristiancasapu.karaoke.ui.activity.Task
@@ -301,6 +302,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 reportOpen.value = a.batchId to r
             }
         }
+    }
+
+    /** "Ascultă și alege": the report line being decided (its index), or null. */
+    val choosing = MutableStateFlow<Int?>(null)
+
+    private fun choicePath(): String? {
+        val (_, r) = reportOpen.value ?: return null
+        return choosing.value?.let { r.lines.getOrNull(it)?.path }
+    }
+
+    /** Plays the unsure file (or pauses it), without leaving the screen. */
+    fun previewChoice() {
+        val path = choicePath() ?: return
+        if (player.state.value.path == path) player.toggle()
+        else player.play(listOf(Track(File(path), null, null, 0, 0)), 0)
+    }
+
+    fun closeChoice() {
+        if (player.state.value.path == choicePath()) player.stop()
+        choosing.value = null
+    }
+
+    /** The owner's artist and title: the file is renamed, its tags written, and the app keeps them as the owner's. */
+    fun saveChoice(artist: String, title: String) = viewModelScope.launch {
+        val (id, r) = reportOpen.value ?: return@launch
+        val i = choosing.value ?: return@launch
+        val path = r.lines.getOrNull(i)?.path ?: return@launch
+        if (player.state.value.path == path) player.stop() // the file is renamed now
+        val app = getApplication<Application>()
+        val kind = Kinds.of(Track(File(path), null, null, 0, 0), settings.current().kindMarks)
+        val done = withContext(Dispatchers.IO) {
+            OwnerChoice.apply(r, i, artist, title, kind, metaStore) { m -> remapMarks(m) }?.also { (_, after) -> Cleanup.saveReport(app, id, after) }
+        }
+        if (done == null) { _notice.value = str(R.string.choose_failed); return@launch }
+        val (file, after) = done
+        AppLog.i("cleanup", "ales de proprietar", mapOf("from" to File(path).name, "to" to file.name))
+        reportOpen.value = id to after
+        choosing.value = null
+        _meta.value = withContext(Dispatchers.IO) { metaStore.all() }
+        rescan(File(path), file)
+        ActivityCenter.finish(Done(TaskKind.RENAME, str(R.string.toast_chosen, file.name), true, null))
     }
 
     /** Files not yet in the owner's format, for the first-time banner; 0 once a manual cleanup ran (spec 5.7). */

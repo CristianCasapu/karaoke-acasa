@@ -69,7 +69,7 @@ private fun sourceLabel(s: String?): Int? = when (s) {
 /** A batch's report (spec 5.9): old name → new name, where the identity came from, "nesigur", the error. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CleanupReportScreen(report: Report, onUndo: () -> Unit, onBack: () -> Unit) {
+fun CleanupReportScreen(report: Report, onUndo: () -> Unit, onBack: () -> Unit, onChoose: (Int) -> Unit = {}) {
     BackHandler(onBack = onBack)
     var filter by remember { mutableStateOf(ReportFilter.ALL) }
     var asking by remember { mutableStateOf(false) }
@@ -103,7 +103,7 @@ fun CleanupReportScreen(report: Report, onUndo: () -> Unit, onBack: () -> Unit) 
                     }
                     HorizontalDivider(Modifier.padding(top = 8.dp))
                 }
-                items(report.lines.filter { filter.keeps(it) }) { l -> Line(l) }
+                items(report.lines.withIndex().filter { filter.keeps(it.value) }.toList()) { (i, l) -> Line(l) { onChoose(i) } }
             }
         }
     }
@@ -125,7 +125,7 @@ private fun reasonText(code: String?): Int? = when (code) {
 }
 
 @Composable
-private fun Line(l: ReportLine) {
+private fun Line(l: ReportLine, onChoose: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(l.from, fontSize = 18.sp)
         l.to?.let { Text("→ $it", fontSize = 18.sp, color = MaterialTheme.colorScheme.primary) }
@@ -138,6 +138,11 @@ private fun Line(l: ReportLine) {
         if (bits.isNotEmpty()) {
             Text(bits.joinToString(" · "), fontSize = 16.sp,
                 color = if (l.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (l.status == LineStatus.UNSURE && l.path != null) {
+            OutlinedButton(onClick = onChoose, modifier = Modifier.heightIn(min = TOUCH)) {
+                Text(stringResource(R.string.choose_open), fontSize = 18.sp)
+            }
         }
     }
     HorizontalDivider()

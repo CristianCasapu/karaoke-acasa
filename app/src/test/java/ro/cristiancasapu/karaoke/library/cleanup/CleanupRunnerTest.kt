@@ -229,4 +229,50 @@ class CleanupRunnerTest {
         assertNull(journal.pending())
         assertEquals(2, journal.list().single { it.id == "r12" }.files)
     }
+
+    @Test
+    fun unsureLinesKeepThePathAndTheChoices() = runTest {
+        val f = song("zdob alt cantec.mp3")
+        val choices = listOf(Identity("Zdob", "Alt cantec", Source.RULES), Identity("Altcineva", "Altceva", Source.AI))
+        val r = runner.run("c1", listOf(PlanItem(f, choices[0], Kind.SONG, true, null, null, choices)), manual = true) { _, _, _ -> }
+        val l = r.lines.single()
+        assertEquals(File(music, "Zdob - Alt cantec - melodie.mp3").path, l.path)
+        assertEquals(listOf(Choice("Zdob", "Alt cantec", "RULES"), Choice("Altcineva", "Altceva", "AI")), l.choices)
+    }
+
+    @Test
+    fun theOwnersChoiceRenamesWritesTagsAndIsTrusted() = runTest {
+        val f = song("Zdob - Alt cantec - melodie.mp3")
+        val r = Report(1, 1, 0, 0, listOf(ReportLine("zdob alt cantec.mp3", f.name, LineStatus.UNSURE, null, "RULES", path = f.path,
+            choices = listOf(Choice("Zdob", "Alt cantec", "RULES"), Choice("Altcineva", "Altceva", "AI")))))
+        val (file, after) = OwnerChoice.apply(r, 0, "Altcineva", "Altceva", Kind.SONG, store) { m -> moves += m }!!
+        assertEquals(File(music, "Altcineva - Altceva - melodie.mp3"), file)
+        assertTrue(file.isFile && !f.exists())
+        assertEquals(file, moves[f])
+        val t = TagFile.read(file)!!
+        assertEquals("Altcineva" to "Altceva", t.artist to t.title)
+        assertEquals(ro.cristiancasapu.karaoke.meta.Origin.OWNER, store.get(file.path)!!.origin)
+        val l = after.lines.single()
+        assertEquals(LineStatus.RENAMED, l.status)
+        assertEquals(file.name, l.to)
+        assertEquals(file.path, l.path)
+        assertEquals("APP", l.source)
+        assertTrue(l.choices.isEmpty())
+        assertEquals(0, after.unsure)
+    }
+
+    @Test
+    fun choosingTheNameItAlreadyHasOnlyConfirmsIt() = runTest {
+        val f = song("Zdob - Alt cantec - melodie.mp3")
+        val r = Report(1, 1, 0, 0, listOf(ReportLine("x.mp3", f.name, LineStatus.UNSURE, null, "RULES", path = f.path)))
+        val (file, _) = OwnerChoice.apply(r, 0, "Zdob", "Alt cantec", Kind.SONG, store) {}!!
+        assertEquals(f, file)
+        assertEquals(ro.cristiancasapu.karaoke.meta.Origin.OWNER, store.get(f.path)!!.origin)
+    }
+
+    @Test
+    fun aChoiceForAFileThatIsGoneChangesNothing() = runTest {
+        val r = Report(1, 1, 0, 0, listOf(ReportLine("x.mp3", "y.mp3", LineStatus.UNSURE, null, "AI", path = File(music, "y.mp3").path)))
+        assertNull(OwnerChoice.apply(r, 0, "A", "B", Kind.SONG, store) {})
+    }
 }

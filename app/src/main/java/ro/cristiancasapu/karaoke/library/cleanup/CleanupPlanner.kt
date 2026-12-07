@@ -30,6 +30,8 @@ data class PlanItem(
     val unsure: Boolean,
     val skipReason: String?,
     val meta: ApiMeta?,
+    /** For an unsure name: every reading found (rules, AI), for the owner to listen and choose (owner, 2026-12-07). */
+    val choices: List<Identity> = emptyList(),
 )
 
 /**
@@ -115,20 +117,22 @@ class CleanupPlanner(
         find: suspend (Kind, Track, String?, String) -> ApiMeta?,
         confirmed: (ApiMeta, String) -> Identity,
     ): PlanItem {
-        fun item(id: Identity?, unsure: Boolean, skip: String? = null, m: ApiMeta? = null) = PlanItem(w.t.file, id, w.kind, unsure, skip, m)
+        fun item(id: Identity?, unsure: Boolean, skip: String? = null, m: ApiMeta? = null, choices: List<Identity> = emptyList()) =
+            PlanItem(w.t.file, id, w.kind, unsure, skip, m, if (unsure) choices.distinct().ifEmpty { listOfNotNull(id) } else emptyList())
         if (a == null || a.status == "unavailable") return item(null, false, DEFERRED)
         val aiArtist = a.artist?.trim()?.takeIf { it.isNotEmpty() }
         val aiTitle = a.title?.trim()?.takeIf { it.isNotEmpty() }
         val rules = w.rules
         if (rules != null) {
             if (a.status != "ok" || aiArtist == null || aiTitle == null) return item(rules, true)
+            val ai = Identity(aiArtist, aiTitle, Source.AI)
             val same = fold(aiArtist) == fold(rules.artist) && fold(aiTitle) == fold(rules.title)
             val swapped = fold(aiArtist) == fold(rules.title) && fold(aiTitle) == fold(rules.artist)
             return when {
                 same -> item(rules, false)
                 swapped -> find(w.kind, w.t, aiArtist, aiTitle)?.let { item(confirmed(it, aiArtist), false, m = it) }
-                    ?: item(Identity(aiArtist, aiTitle, Source.AI), true)
-                else -> item(rules, true)
+                    ?: item(ai, true, choices = listOf(ai, rules))
+                else -> item(rules, true, choices = listOf(rules, ai))
             }
         }
         if (a.status != "ok" || aiTitle == null) return item(null, false, UNREADABLE)

@@ -265,4 +265,17 @@
     <string name="cleanup_ai_reading">AI-ul citește %1$d nume</string>
     <string name="activity_failed">Nu a reușit. Detaliile sunt în jurnalul aplicației.</string>
     <string name="toast_undone_partial">Am anulat curățenia pentru %1$d fișiere. %2$d nu au putut fi puse înapoi (numele vechi e ocupat sau fișierul lipsește); le poți anula din nou din Setări.</string>
+    <!-- Ascultă și alege -->
+    <string name="choose_open">Ascultă și alege</string>
+    <string name="choose_title">Care e numele melodiei?</string>
+    <string name="choose_play">Ascultă</string>
+    <string name="choose_pause">Pauză</string>
+    <string name="choose_was">Numele vechi: %1$s</string>
+    <string name="choose_pick">Am găsit aceste variante. Atinge-o pe cea bună:</string>
+    <string name="choose_type">Sau scrie tu numele:</string>
+    <string name="choose_artist">Artistul</string>
+    <string name="choose_song">Titlul melodiei</string>
+    <string name="choose_save">Salvează</string>
+    <string name="toast_chosen">Am salvat numele: %1$s</string>
+    <string name="choose_failed">Nu am putut salva numele: fișierul nu mai e acolo sau numele e ocupat.</string>
 </resources>

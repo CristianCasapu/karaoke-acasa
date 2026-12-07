@@ -44,7 +44,15 @@ data class ReportLine(
     val source: String? = null,
     /** Rename failed, file missing or tags not written. */
     val error: String? = null,
+    /** Where the file is now, to play it and to apply the owner's choice. */
+    val path: String? = null,
+    /** The readings to choose from, for an unsure name. */
+    val choices: List<Choice> = emptyList(),
 )
+
+/** One reading of a file name: artist, title and where it came from (a [Source] name). */
+@Serializable
+data class Choice(val artist: String, val title: String, val source: String)
 
 @Serializable
 data class Report(
@@ -199,7 +207,8 @@ class CleanupRunner(
         scan(listOf(it.from.path, file.path).distinct())
         val failed = wrote as? WriteResult.Failed
         val line = ReportLine(it.from.name, file.name, if (it.unsure) LineStatus.UNSURE else LineStatus.RENAMED,
-            failed?.let { Reasons.TAGS_FAILED }, id.source.name, error = failed?.let { f -> "tags: ${f.why}" })
+            failed?.let { Reasons.TAGS_FAILED }, id.source.name, error = failed?.let { f -> "tags: ${f.why}" }, path = file.path,
+            choices = if (it.unsure) it.choices.map { c -> Choice(c.artist, c.title, c.source.name) } else emptyList())
         journal.record(batchId, JournalStep(n, it.from.path, file.path, JournalStep.DONE, saved, hadCover && saved != null, infoBefore, line))
         return line
     }
