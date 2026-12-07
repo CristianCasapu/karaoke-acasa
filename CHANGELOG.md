@@ -4,12 +4,32 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+
+## [0.8.0] - 2026-12-08
 ### Adăugat
+- Tonul: în player, din ⋮, „Mai jos” și „Mai sus” mută piesa cu câte un semiton, până la 4 în fiecare parte. Fiecare piesă își ține tonul ei, iar în Setări se alege un ton general. „Tonul original” readuce piesa la cum a fost înregistrată.
+- Negativ și original: când serverul face un negativ, aduce și piesa originală, ascunsă lângă el. În player, comutatorul „Negativ / Original” trece de la una la alta din același loc al piesei.
+- Meniul ⋮ pe fiecare piesă din bibliotecă: „Mută în…”, „Redenumește”, „Caută versurile din nou”, „Detalii”.
+- Selecție: „Selectează tot”, „Dosar nou” la mutare, ștergere în coș, informații și versuri pentru toate piesele alese.
+- Căutarea în masă de informații și versuri, cu cel mult un minut pe piesă.
+- Detalii → „Caută informațiile”: scrii artistul și titlul, iar aplicația aduce albumul, anul și coperta.
+- După „Caută manual”, albumul, anul și coperta se caută cu numele scrise de tine.
 - Muzica favorită. În player, „Îmi place” dă piesei 4 stele, iar „O iubesc” 5 stele. Piesele cu 4 sau 5 stele apar în „Muzică favorită”, primul rând din bibliotecă, cele iubite primele.
 - Stele de la 1 la 5 pentru orice piesă: din ⋮ → „Stele…” în player sau pentru mai multe piese selectate deodată în bibliotecă. Lângă titlu, o inimă arată piesele favorite.
 - Stelele se scriu și în fișierul piesei, ca să le vadă și alte playere. Stelele puse deja de alte playere apar în aplicație.
 
+### Schimbat
+- Versurile: aplicația nu mai spune „Nu am găsit”. Când căutarea obișnuită nu le găsește, încearcă toate variantele după titlu și citirea numelui fișierului, apoi îți propune „Corectează numele” sau „Caută din nou”.
+- Numele pieselor: informațiile găsite nu mai înlocuiesc artistul scris în numele fișierului.
+- Piesele din coșul Android nu mai apar în bibliotecă.
+
 ### Reparat
+- Versurile lungi continuă pe rândul următor, la aceeași mărime, în loc să fie tăiate cu „…”.
+- Numele corectate în timpul redării apar imediat în player.
+- „Caută versurile din nou” spune „Am găsit” doar când a găsit versuri noi; altfel le păstrează pe cele vechi.
+- Butoanele tonului stau pe loc când se schimbă cifra, iar două atingeri rapide schimbă tonul cu două trepte.
+- Pe telefon, titlul ocupă tot rândul în bibliotecă.
+- Detaliile arată fișierele mici în KB.
 - „Muzică favorită” arată imediat câte piese are, după ce dai stele.
 - Înapoi din player sau din Setări te duce în dosarul în care erai, nu la primul dosar.
 - O piesă căreia îi dai stele sau căreia îi anulezi organizarea rămâne în bibliotecă după repornirea aplicației.
