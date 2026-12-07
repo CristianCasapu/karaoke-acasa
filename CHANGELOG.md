@@ -4,6 +4,17 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+### Schimbat
+- Design aerisit, cu conținutul pe primul loc. Biblioteca are un singur rând sus: titlul, căutarea, „Arată și ordonează” și meniul ⋮. Lista are tot restul ecranului. „Creează negativ”, „Organizare librărie”, „Dosar nou”, Setările și „Despre” sunt în ⋮.
+- Setări → „Aspect”: mărimea butoanelor (Mici, Medii, Mari, Foarte mari), spațiul versurilor în player (50–80%) și mărimea textului. Previzualizarea textului nu se mai suprapune la mărimile mari.
+- Playerul: versurile au tot spațiul ales și nu mai sunt acoperite de butoane. Butoanele de la versuri nu se mai ascund după 6 secunde. Mărimea textului, modul karaoke, căutarea, variantele, editarea, Setările și „Oprește” sunt în ⋮.
+- „Oprește”: oprește melodia și ascunde bara cu melodia curentă, din bibliotecă și din player.
+- „Organizare librărie” (fostă „curățenie”) are ecranul ei, deschis din ⋮: câte fișiere sunt de pus în ordine, „Pornește”, organizarea automată a fișierelor noi și organizările anterioare, cu raport și anulare. Bannerul din bibliotecă a dispărut.
+- Toate celelalte ecrane au aceleași margini și spațieri. Pe tabletă textul rămâne la o lățime ușor de citit, iar butoanele principale stau jos, mereu la vedere.
+- Ce rulează în fundal apare ca un indicator mic în rândul de sus al bibliotecii (la „Foarte mari”, pe un telefon îngust, în ⋮ → „Activitate”).
+
+### Reparat
+- Organizarea număra și putea redenumi toate fișierele audio din telefon, nu doar pe cele din dosarele alese în Setări. Acum se uită doar în dosarele alese.
 
 ## [0.6.1] - 2026-12-07
 ### Schimbat

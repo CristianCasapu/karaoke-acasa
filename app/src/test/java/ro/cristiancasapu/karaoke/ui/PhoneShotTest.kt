@@ -327,6 +327,58 @@ class PhoneShotTest {
         shot(name)
     }
 
+    // ---- Foarte mari (spec 5.1): biblioteca, playerul, Setările și Organizarea pe ecranele de margine ----
+    @androidx.compose.runtime.Composable
+    private fun XLarge(content: @androidx.compose.runtime.Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(
+        ro.cristiancasapu.karaoke.ui.theme.LocalUiSize provides ro.cristiancasapu.karaoke.ui.theme.UiSize.of(ro.cristiancasapu.karaoke.ui.theme.UiStep.XLARGE),
+    ) { content() }
+
+    @androidx.compose.runtime.Composable
+    private fun xlLibrary() {
+        val dir = File("/s/Music")
+        fun song(n: String, a: String, s: Long) = Entry.Song(Track(File(dir, "$n.mp3"), n, a, s * 1000, 0))
+        val list = listOf(Entry.Folder(File(dir, "Negative"), 12, 0, 0), song("Dacă ploaia s-ar opri", "Cargo", 237), song("Omul din viața mea", "Cătălin Crișan", 162))
+        LibraryScreen(
+            root = dir, roots = listOf(dir), sort = Sort.AZ, entriesOf = { _, _, _ -> list },
+            nowPlaying = NowPlaying("/s/x.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+            onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+            onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+            onSettings = {}, onAbout = {}, refreshKey = 0,
+            running = listOf(ro.cristiancasapu.karaoke.ui.activity.Task(1, ro.cristiancasapu.karaoke.ui.activity.TaskKind.CLEANUP, "Organizez librăria", 3, 40, null)),
+        )
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun xlPlayer() = PlayerScreen(
+        NowPlaying("/s/a.mp3", "Dacă ploaia s-ar opri", "Cargo", true, 237_000),
+        PlayerConnection(ApplicationProvider.getApplicationContext(), connect = false),
+        LyricsUi.Shown(ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), "Dacă ploaia s-ar opri\nși cerul s-ar deschide\n\nAș rămâne lângă tine"), false), 32, false,
+        onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
+        volume = ro.cristiancasapu.karaoke.player.VolumeLevel(9, 15),
+    )
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun renderLibraryXLargeOnASmallPhone() = screenShot("xl-library-small-phone.png") { XLarge { xlLibrary() } }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun renderLibraryXLargeOnATablet() = screenShot("xl-library-tablet.png") { XLarge { xlLibrary() } }
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun renderPlayerXLargeOnAPhoneSideways() = screenShot("xl-player-phone-land.png") { XLarge { xlPlayer() } }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun renderPlayerXLargeOnATablet() = screenShot("xl-player-tablet.png") { XLarge { xlPlayer() } }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun renderSettingsXLargeOnASmallPhone() = screenShot("xl-settings-small-phone.png") {
+        XLarge { SettingsScreen(ro.cristiancasapu.karaoke.settings.Prefs(uiSize = ro.cristiancasapu.karaoke.ui.theme.UiStep.XLARGE), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {}) }
+    }
+
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
+    fun renderOrganizeXLargeOnAPhoneSideways() = screenShot("xl-organize-phone-land.png") {
+        XLarge { ro.cristiancasapu.karaoke.ui.cleanup.OrganizeScreen(12, false, true, {}, {}, emptyList(), {}, {}, {}) }
+    }
+
     @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
     fun renderSettingsOnASmallPhone() = screenShot("settings-small-phone.png") {
         SettingsScreen(ro.cristiancasapu.karaoke.settings.Prefs(musicRoots = listOf("/storage/emulated/0/Music")), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {})
