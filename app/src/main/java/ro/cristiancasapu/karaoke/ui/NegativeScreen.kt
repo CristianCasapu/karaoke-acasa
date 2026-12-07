@@ -76,7 +76,7 @@ fun NegativeScreen(
     ) {
             Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Text(stringResource(R.string.negative_explain), style = MaterialTheme.typography.titleMedium)
-                if (!hasServer) Text(stringResource(R.string.lyrics_no_server), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.error)
+                if (!hasServer) Text(stringResource(R.string.negative_no_server), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.error)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         link, { link = it },

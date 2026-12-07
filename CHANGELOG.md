@@ -4,6 +4,10 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+### Reparat
+- Căutarea: rezultatele se văd în timp ce scrii. Tastatura împingea biblioteca sub ea și ecranul rămânea alb.
+- „Rezultate: o piesă” (era „1 piese”).
+- „Creează negativ” fără server spune că negativul are nevoie de server (pomenea de versuri).
 
 ## [0.7.2] - 2026-12-07
 ### Reparat

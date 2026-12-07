@@ -28,6 +28,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Add
@@ -255,7 +261,10 @@ fun LibraryScreen(
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        // The keyboard does not count when choosing the layout (visual test 2026-12-07): with it open the window is
+        // under 480 dp high, the tablet layout flipped to the phone one while typing and the results disappeared.
+        // It only shortens the column below, so the list ends above the keyboard.
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
             // The folder navigator needs both width and height: a phone held sideways is wide but too short for it.
             val wide = maxWidth >= 720.dp && maxHeight >= 480.dp
             // Sideways the window is short: what plays sits in the top row, not in a second bar.
@@ -274,7 +283,7 @@ fun LibraryScreen(
             val filterInMenu = filter != KindFilter.ALL && room < tagW
             if (filter != KindFilter.ALL && !filterInMenu) room -= tagW
             val pillOnTop = sideways && playingNow && room >= NOW_PILL_MIN
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().imePadding()) {
                 // ---- one row on top: where you are, then search, show/sort, menu (spec 5.2) ----
                 Row(
                     Modifier.fillMaxWidth().testTag("top-row").heightIn(min = TOUCH)
@@ -368,7 +377,7 @@ fun LibraryScreen(
                         ) {
                             if (searching) item {
                                 Text(
-                                    stringResource(R.string.search_results, songs.size),
+                                    pluralStringResource(R.plurals.search_results, songs.size, songs.size),
                                     style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
                                 )

@@ -18,7 +18,11 @@
     <!-- Biblioteca -->
     <string name="library_title">Muzică</string>
     <string name="search_all">Caută în toate dosarele</string>
-    <string name="search_results">Rezultate: %1$d piese</string>
+    <plurals name="search_results">
+        <item quantity="one">Rezultate: o piesă</item>
+        <item quantity="few">Rezultate: %d piese</item>
+        <item quantity="other">Rezultate: %d de piese</item>
+    </plurals>
     <string name="lyrics_badge">versuri</string>
     <string name="negative_badge">negativ</string>
     <string name="filter_all">Toate</string>
@@ -77,6 +81,7 @@
     <string name="lyrics_not_found">Nu am găsit versurile acestei melodii.</string>
     <string name="lyrics_offline">Nu am putut ajunge la server. Verifică internetul sau adresa din Setări.</string>
     <string name="lyrics_unauthorized">Serverul a refuzat tokenul. Verifică tokenul din Setări.</string>
+    <string name="negative_no_server">Adaugă adresa serverului și tokenul în Setări ca să pot face negativul.</string>
     <string name="lyrics_no_server">Adaugă adresa serverului și tokenul în Setări ca să caut versuri.</string>
     <string name="lyrics_error">Eroare la căutarea versurilor: %1$s</string>
     <string name="lyrics_search_again">Caută din nou versurile</string>

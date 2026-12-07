@@ -33,6 +33,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -172,7 +175,11 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
     ActivityFrame(running, toast, onOpen = { panel = true }, onAction = vm::onDoneAction, onDismiss = { toast = null }, showBar = screen != Screen.Library && screen != Screen.Player) {
     when (screen) {
         Screen.Library -> Column(Modifier.fillMaxSize()) {
-            Column(Modifier.safeDrawingPadding()) { UpdateBanner(vm) }
+            // Top and sides only (visual test 2026-12-07): with the keyboard's height as bottom padding this empty
+            // banner grew to the keyboard's height and pushed the library, search results included, under it.
+            Column(Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(
+                androidx.compose.foundation.layout.WindowInsetsSides.Top + androidx.compose.foundation.layout.WindowInsetsSides.Horizontal,
+            ))) { UpdateBanner(vm) }
             LibraryScreen(
             root = root, roots = roots, sort = prefs.sort, entriesOf = { d, so, q -> vm.entries(d, so, q, roots, kindFilter, prefs.kindMarks) }, nowPlaying = now,
             filter = kindFilter, onFilter = { kindFilter = it }, marks = prefs.kindMarks, onSetKind = vm::setKind,

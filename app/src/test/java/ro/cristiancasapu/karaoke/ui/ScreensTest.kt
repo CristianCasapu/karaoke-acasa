@@ -259,6 +259,23 @@ class ScreensTest {
         rule.onNodeWithText("Fă negativul").assertIsNotEnabled()
     }
 
+    /** Visual test 2026-12-07: the negative screen spoke of lyrics ("ca să caut versuri"). */
+    @Test
+    fun negativeWithoutServerTalksAboutNegatives() {
+        rule.setContent { KaraokeTheme { NegativeScreen("x", null, hasServer = false, dest = java.io.File("/s/Music"), roots = emptyList(), onStart = { _, _ -> }, onPlay = {}, onBack = {}) } }
+        rule.onNodeWithText("Adaugă adresa serverului și tokenul în Setări ca să pot face negativul.").assertIsDisplayed()
+    }
+
+    /** Visual test 2026-12-07: "Rezultate: 1 piese". */
+    @Test
+    @Config(sdk = [35], qualifiers = "ro-w1280dp-h800dp-land")
+    fun searchResultsUseRomanianPlurals() {
+        val res = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        assertEquals("Rezultate: o piesă", res.getQuantityString(ro.cristiancasapu.karaoke.R.plurals.search_results, 1, 1))
+        assertEquals("Rezultate: 3 piese", res.getQuantityString(ro.cristiancasapu.karaoke.R.plurals.search_results, 3, 3))
+        assertEquals("Rezultate: 25 de piese", res.getQuantityString(ro.cristiancasapu.karaoke.R.plurals.search_results, 25, 25))
+    }
+
     @Test
     fun spinnerShowsCurrentTaskText() {
         var opened = false
