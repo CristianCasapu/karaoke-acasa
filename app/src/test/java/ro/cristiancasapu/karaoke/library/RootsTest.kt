@@ -45,4 +45,34 @@ class RootsTest {
         assertEquals(File("/s/Music"), Roots.up(File("/s/Music/Pop"), roots))
         assertEquals(File("/s/Music"), Roots.up(File("/s/Music/Pop"), listOf(File("/s/Music"))))
     }
+
+    // ---- „Muzică favorită” (spec 2026-12-07) ----
+
+    @Test
+    fun favoritesFirstWhenAny() {
+        val home = Roots.home(listOf(File("/s/Music"), File("/s/Download")), listOf(t("/s/Music/a.mp3")), favorites = 2)
+        assertEquals(Entry.Folder(Roots.FAVORITES, 2, 0, 0), home.first())
+        assertEquals(3, home.size)
+    }
+
+    @Test
+    fun noFavoritesRowWhenEmpty() {
+        val home = Roots.home(listOf(File("/s/Music")), listOf(t("/s/Music/a.mp3")), favorites = 0)
+        assertEquals(listOf(File("/s/Music")), home.map { it.dir })
+    }
+
+    @Test
+    fun favoritesRowAlsoTopsEachMusicFolderButNotSubfolders() {
+        val roots = listOf(File("/s/Music"))
+        val listed = listOf<Entry>(Entry.Folder(File("/s/Music/Pop"), 1, 0, 0))
+        assertEquals(Roots.FAVORITES, (Roots.withFavorites(File("/s/Music"), roots, listed, 3).first() as Entry.Folder).dir)
+        assertEquals(listed, Roots.withFavorites(File("/s/Music/Pop"), roots, listed, 3))
+        assertEquals(listed, Roots.withFavorites(File("/s/Music"), roots, listed, 0))
+    }
+
+    @Test
+    fun upFromFavoritesIsWhereTheRowWas() {
+        assertEquals(Roots.HOME, Roots.up(Roots.FAVORITES, listOf(File("/s/Music"), File("/s/Download"))))
+        assertEquals(File("/s/Music"), Roots.up(Roots.FAVORITES, listOf(File("/s/Music"))))
+    }
 }

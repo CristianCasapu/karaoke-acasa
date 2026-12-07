@@ -73,6 +73,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MicOff
@@ -146,6 +147,7 @@ fun LibraryScreen(
     onStop: () -> Unit = {},
     running: List<ro.cristiancasapu.karaoke.ui.activity.Task> = emptyList(),
     onActivity: () -> Unit = {},
+    ratings: Map<String, Int> = emptyMap(),
 ) {
     // Opens on the first music folder, so songs are visible right away (the tree shows the others).
     var dir by remember(root) { mutableStateOf(if (root == Roots.HOME) roots.firstOrNull() ?: root else root) }
@@ -253,7 +255,7 @@ fun LibraryScreen(
                 }
                 DropdownMenuItem({ Text(stringResource(R.string.create_negative)) }, { menu = false; onNegative() }, leadingIcon = { Icon(Icons.Filled.MicOff, null) }, modifier = Modifier.heightIn(min = TOUCH))
                 DropdownMenuItem({ Text(stringResource(R.string.organize_title)) }, { menu = false; onOrganize() }, leadingIcon = { Icon(Icons.Filled.AutoFixHigh, null) }, modifier = Modifier.heightIn(min = TOUCH))
-                if (dir != Roots.HOME) DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { menu = false; newFolder = true }, leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) }, modifier = Modifier.heightIn(min = TOUCH))
+                if (dir != Roots.HOME && dir != Roots.FAVORITES) DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { menu = false; newFolder = true }, leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) }, modifier = Modifier.heightIn(min = TOUCH))
                 DropdownMenuItem({ Text(stringResource(R.string.settings)) }, { menu = false; onSettings() }, leadingIcon = { Icon(Icons.Filled.Settings, null) }, modifier = Modifier.heightIn(min = TOUCH))
                 DropdownMenuItem({ Text(stringResource(R.string.about)) }, { menu = false; onAbout() }, leadingIcon = { Icon(Icons.Filled.Info, null) }, modifier = Modifier.heightIn(min = TOUCH))
             }
@@ -311,6 +313,7 @@ fun LibraryScreen(
                             if (!wide && dir != root) TouchIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up), { dir = Roots.up(dir, roots) })
                             Text(
                                 when {
+                                    dir == Roots.FAVORITES -> stringResource(R.string.favorites_folder)
                                     dir == Roots.HOME || dir == root -> stringResource(R.string.library_title)
                                     wide -> NavTree.crumbs(dir, roots).joinToString("  ›  ") { it.name }
                                     else -> dir.name
@@ -338,7 +341,7 @@ fun LibraryScreen(
                     if (wide) {
                         val top = remember(roots, refreshKey, tick, filter, marks) { entriesOf(Roots.HOME, Sort.AZ, "").filterIsInstance<Entry.Folder>() }
                         val nodes = remember(top, expanded, refreshKey, tick, filter, marks) {
-                            NavTree.visible(top, expanded) { d -> entriesOf(d, Sort.AZ, "").filterIsInstance<Entry.Folder>() }
+                            NavTree.visible(top, expanded) { d -> entriesOf(d, Sort.AZ, "").filterIsInstance<Entry.Folder>().filter { it.dir != Roots.FAVORITES } }
                         }
                         Surface(
                             shape = RoundedCornerShape(24.dp),
@@ -391,7 +394,8 @@ fun LibraryScreen(
                                         SongRow(
                                             t, isSel, playing = nowPlaying.path == t.file.path, sounding = nowPlaying.path == t.file.path && nowPlaying.playing,
                                             negative = Kinds.of(t, marks) == Kind.NEGATIVE,
-                                            showFolder = searching,
+                                            showFolder = searching || dir == Roots.FAVORITES,
+                                            favorite = (ratings[t.file.path] ?: 0) >= ro.cristiancasapu.karaoke.library.Stars.FAVORITE_MIN,
                                             onClick = {
                                                 if (selecting) selected = if (isSel) selected - t else selected + t
                                                 else onPlay(songs, songs.indexOf(t))
@@ -439,6 +443,11 @@ private fun sortLabel(s: Sort) = when (s) {
     Sort.OLDEST -> R.string.sort_oldest
 }
 
+/** A folder's name; the virtual „Muzică favorită” has its own. */
+@Composable
+private fun folderLabel(dir: File, label: String): String =
+    if (dir == Roots.FAVORITES) stringResource(R.string.favorites_folder) else label
+
 @Composable
 private fun TreeRow(n: NavTree.Node, current: Boolean, onOpen: () -> Unit, onToggle: () -> Unit) {
     val bg = if (current) MaterialTheme.colorScheme.primary else Color.Transparent
@@ -449,10 +458,13 @@ private fun TreeRow(n: NavTree.Node, current: Boolean, onOpen: () -> Unit, onTog
             .clickable(onClick = onOpen).padding(start = (12 + 20 * n.depth).dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (n.expanded) Icons.Filled.FolderOpen else Icons.Filled.Folder, null, Modifier.size(ui.icon), tint = if (current) fg else MaterialTheme.colorScheme.primary)
+        Icon(
+            when { n.dir == Roots.FAVORITES -> Icons.Filled.Favorite; n.expanded -> Icons.Filled.FolderOpen; else -> Icons.Filled.Folder },
+            null, Modifier.size(ui.icon), tint = if (current) fg else MaterialTheme.colorScheme.primary,
+        )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(n.label, fontSize = ui.listTitle, lineHeight = ui.listTitle * 1.25f, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(folderLabel(n.dir, n.label), fontSize = ui.listTitle, lineHeight = ui.listTitle * 1.25f, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(pluralStringResource(R.plurals.songs, n.count, n.count), fontSize = ui.label, lineHeight = ui.label * 1.3f, color = fg)
         }
         if (n.expandable) {
@@ -475,11 +487,11 @@ private fun FolderRow(e: Entry.Folder, enabled: Boolean, onOpen: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(ui.button).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Folder, null, Modifier.size(ui.icon), tint = MaterialTheme.colorScheme.primary)
+            Icon(if (e.dir == Roots.FAVORITES) Icons.Filled.Favorite else Icons.Filled.Folder, null, Modifier.size(ui.icon), tint = MaterialTheme.colorScheme.primary)
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(e.label, fontSize = ui.listTitle, lineHeight = ui.listTitle * 1.25f, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(folderLabel(e.dir, e.label), fontSize = ui.listTitle, lineHeight = ui.listTitle * 1.25f, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(pluralStringResource(R.plurals.songs, e.trackCount, e.trackCount), fontSize = ui.label, lineHeight = ui.label * 1.3f, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -487,7 +499,7 @@ private fun FolderRow(e: Entry.Folder, enabled: Boolean, onOpen: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boolean, negative: Boolean, showFolder: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boolean, negative: Boolean, showFolder: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, favorite: Boolean = false) {
     val palette = LocalPalette.current
     val ui = LocalUiSize.current
     val hasLyrics = remember(t.file) {
@@ -522,6 +534,10 @@ private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boo
                 fontSize = ui.label, lineHeight = ui.label * 1.3f, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (favorite) {
+            Icon(Icons.Filled.Favorite, stringResource(R.string.favorite_mark), Modifier.size(ui.label.value.dp + 8.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
         }
         if (negative) {
             Text(

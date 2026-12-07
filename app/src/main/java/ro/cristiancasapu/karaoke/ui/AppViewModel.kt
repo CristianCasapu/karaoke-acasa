@@ -470,29 +470,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun entries(
         dir: File, sort: Sort, query: String, roots: List<File>,
         filter: KindFilter = KindFilter.ALL, marks: Map<String, Kind> = emptyMap(),
+        ratings: Map<String, Int> = emptyMap(),
     ): List<Entry> {
         val lib = _library.value as? Library.Ready ?: return emptyList()
-        if (lib.tracks !== listedTracks || filter != listedFilter || marks != listedMarks) {
+        if (lib.tracks !== listedTracks || filter != listedFilter || marks != listedMarks || ratings != listedRatings) {
             listedTracks = lib.tracks
             listedFilter = filter
             listedMarks = marks
+            listedRatings = ratings
             filtered = filter.apply(lib.tracks, marks)
             listings.clear()
         }
-        return listings.getOrPut(listOf(dir, sort, query, roots)) { listEntries(dir, sort, query, roots, filter, filtered) }
+        return listings.getOrPut(listOf(dir, sort, query, roots)) { listEntries(dir, sort, query, roots, filter, filtered, ratings) }
     }
 
-    private fun listEntries(dir: File, sort: Sort, query: String, roots: List<File>, filter: KindFilter, tracks: List<Track>): List<Entry> {
+    private var listedRatings: Map<String, Int> = emptyMap()
+
+    private fun listEntries(dir: File, sort: Sort, query: String, roots: List<File>, filter: KindFilter, tracks: List<Track>, ratings: Map<String, Int>): List<Entry> {
+        // „Muzică favorită” (spec 2026-12-07): the favourites inside the music folders, under the same filter.
+        val favorites = if (ratings.isEmpty()) emptyList() else ro.cristiancasapu.karaoke.library.Favorites.of(Roots.within(roots, tracks), ratings)
+        if (dir == Roots.FAVORITES) return favorites.map { Entry.Song(it) }
         if (dir == Roots.HOME) {
-            return if (query.isBlank()) Roots.home(roots, tracks) else Roots.search(roots, tracks, sort, query)
+            return if (query.isBlank()) Roots.home(roots, tracks, favorites.size) else Roots.search(roots, tracks, sort, query)
         }
         val listed = FolderTree(tracks).list(dir, sort, query)
+        if (query.isNotBlank()) return listed
         // With a filter, folders without such songs are hidden, so empty ones are not added either.
-        if (query.isNotBlank() || filter != KindFilter.ALL) return listed
+        if (filter != KindFilter.ALL) return Roots.withFavorites(dir, roots, listed, favorites.size)
         val known = listed.filterIsInstance<Entry.Folder>().map { it.dir }.toSet()
         val empty = dir.listFiles { f -> f.isDirectory && !f.isHidden && f !in known }.orEmpty()
             .map { Entry.Folder(it, 0, 0, 0) }.sortedBy { it.label.lowercase() }
-        return listed.filterIsInstance<Entry.Folder>() + empty + listed.filterIsInstance<Entry.Song>()
+        return Roots.withFavorites(dir, roots, listed.filterIsInstance<Entry.Folder>() + empty + listed.filterIsInstance<Entry.Song>(), favorites.size)
     }
 
     /** Once per old negative: "(negativ).m4a" → ".mp4" (MediaStore learns of it later, so the tracks are returned). */

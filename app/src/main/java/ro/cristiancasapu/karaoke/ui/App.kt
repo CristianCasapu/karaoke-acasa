@@ -181,8 +181,9 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
                 androidx.compose.foundation.layout.WindowInsetsSides.Top + androidx.compose.foundation.layout.WindowInsetsSides.Horizontal,
             ))) { UpdateBanner(vm) }
             LibraryScreen(
-            root = root, roots = roots, sort = prefs.sort, entriesOf = { d, so, q -> vm.entries(d, so, q, roots, kindFilter, prefs.kindMarks) }, nowPlaying = now,
+            root = root, roots = roots, sort = prefs.sort, entriesOf = { d, so, q -> vm.entries(d, so, q, roots, kindFilter, prefs.kindMarks, prefs.ratings) }, nowPlaying = now,
             filter = kindFilter, onFilter = { kindFilter = it }, marks = prefs.kindMarks, onSetKind = vm::setKind,
+            ratings = prefs.ratings,
             onPlay = { q, i -> vm.player.play(q, i); vm.screen.value = Screen.Player },
             onOpenPlayer = { vm.screen.value = Screen.Player }, onToggle = { vm.player.toggle() },
             onSort = { vm.setSort(it) },

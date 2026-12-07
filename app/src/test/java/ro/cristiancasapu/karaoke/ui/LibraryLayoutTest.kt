@@ -230,4 +230,39 @@ class LibraryLayoutTest {
         rule.onNodeWithText("Melodia numărul 3").performClick()
         rule.onNodeWithText("2 piese selectate").assertExists()
     }
+
+    /** Spec „Favorite și stele”: the first row opens the favourites, 5 stars first, each with a small heart. */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land")
+    fun favoritesRowOpensOrderedSongs() {
+        val tracks = songs.map { it.track }
+        val ratings = mapOf(tracks[2].file.path to 4, tracks[0].file.path to 4, tracks[4].file.path to 5, tracks[5].file.path to 2)
+        val favs = ro.cristiancasapu.karaoke.library.Favorites.of(tracks, ratings).map { Entry.Song(it) }
+        rule.setContent {
+            KaraokeTheme(dark = false) {
+                LibraryScreen(
+                    root = music, roots = listOf(music), sort = Sort.AZ,
+                    entriesOf = { d, _, _ ->
+                        when (d) {
+                            Roots.HOME, music -> listOf(Entry.Folder(Roots.FAVORITES, favs.size, 0, 0), Entry.Folder(pop, 12, 0, 0))
+                            Roots.FAVORITES -> favs
+                            else -> songs
+                        }
+                    },
+                    nowPlaying = NowPlaying(),
+                    onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                    onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                    onSettings = {}, onAbout = {}, refreshKey = 0,
+                    ratings = ratings,
+                )
+            }
+        }
+        rule.onAllNodesWithText("Muzică favorită")[0].performClick()
+        rule.waitForIdle()
+        val order = listOf("Melodia numărul 5", "Melodia numărul 1", "Melodia numărul 3")
+            .map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
+        assertEquals(order.sorted(), order)
+        assertEquals(3, rule.onAllNodesWithContentDescription("Favorită").fetchSemanticsNodes().size)
+        rule.onNodeWithText("Melodia numărul 6").assertDoesNotExist()
+        rule.assertAllClickablesAtLeast()
+    }
 }

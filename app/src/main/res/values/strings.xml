@@ -315,4 +315,7 @@
     <string name="lyrics_share_now">Pe ecranul acesta, cu butoanele alese, versurile primesc %1$d%%.</string>
     <string name="organize_running_n">Organizarea rulează acum: %1$d din %2$d fișiere.</string>
     <string name="stop_playback">Oprește redarea</string>
+    <!-- Favorite și stele (spec 2026-12-07) -->
+    <string name="favorites_folder">Muzică favorită</string>
+    <string name="favorite_mark">Favorită</string>
 </resources>
