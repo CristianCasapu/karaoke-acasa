@@ -56,13 +56,27 @@ class AppLogTest {
 
     @Test
     fun secretsNeverWritten() {
-        AppLog.w("api", "cerere", mapOf("token" to "abc123", "nested" to mapOf("Authorization" to "Bearer zz", "ok" to 1), "lyrics" to "vers", "title" to "Ploaia"))
+        AppLog.w("api", "cerere", mapOf("token" to "abc123", "nested" to mapOf("Authorization" to "Bearer zz", "ok" to 1), "lyrics" to "vers", "kind" to "Ploaia"))
         val text = file().readText()
         assertFalse(text.contains("abc123"))
         assertFalse(text.contains("Bearer zz"))
         assertFalse(text.contains("vers\""))
         assertTrue(text.contains("Ploaia"))
         assertTrue(text.contains("\"ok\":1"))
+    }
+
+    /** Owner 2026-12-07: telemetry carries counts, never the names or paths of the songs. */
+    @Test
+    fun songNamesNeverWritten() {
+        AppLog.i("cleanup", "RENAMED", mapOf("from" to "/m/Artistul Unu - Melodia Unu.mp3", "to" to "Melodia Doi.mp3", "files" to 3))
+        AppLog.i("lyrics", "gata", mapOf("label" to "Caut versurile · Melodia Trei", "result" to "Melodia Patru", "ok" to true))
+        AppLog.i("meta", "cerere", mapOf("path" to "/m/x", "name" to "Melodia Cinci", "title" to "Melodia Șase", "artist" to "Artistul Șapte", "query" to "Melodia Opt"))
+        val text = file().readText()
+        assertFalse(text, text.contains("Melodia"))
+        assertFalse(text, text.contains("Artistul"))
+        assertFalse(text, text.contains("/m/"))
+        assertTrue(text.contains("\"files\":3"))
+        assertTrue(text.contains("\"ok\":true"))
     }
 
     @Test

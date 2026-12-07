@@ -30,6 +30,8 @@ object AppLog {
     private const val BATCH = 500
     private const val FLUSH_EVERY = 200
     private val SECRET_KEYS = setOf("token", "api_key", "apikey", "authorization", "password", "secret", "lyrics")
+    /** Owner 2026-12-07: the log goes to the server, so it carries counts, never the names or paths of the songs. */
+    private val NAME_KEYS = setOf("from", "to", "label", "result", "path", "name", "title", "artist", "query")
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Any()
     private val flushing = Mutex()
@@ -90,7 +92,7 @@ object AppLog {
     }
 
     private fun scrub(data: Map<String, Any?>): JsonObject =
-        JsonObject(data.filterKeys { it.lowercase() !in SECRET_KEYS }.mapValues { (_, v) -> toJson(v) })
+        JsonObject(data.filterKeys { it.lowercase() !in SECRET_KEYS && it.lowercase() !in NAME_KEYS }.mapValues { (_, v) -> toJson(v) })
 
     private fun toJson(v: Any?): JsonElement = when (v) {
         null -> JsonNull
