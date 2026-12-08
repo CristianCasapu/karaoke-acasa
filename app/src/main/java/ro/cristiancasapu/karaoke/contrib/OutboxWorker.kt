@@ -29,7 +29,7 @@ class OutboxWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             val token = settings.token()
             // Without a server set the entries wait like without a network, and grow old the same way.
             val api: ContribSender = if (url.isBlank() || token.isNullOrBlank()) NoServer else ContribApi(url, token, LogSetup.installId(app), LyricsHttp.client())
-            OutboxSender.run(outbox, LyricsOrigins.of(app.filesDir), api, ::written, System.currentTimeMillis())
+            OutboxSender.run(outbox, LyricsOrigins.of(app.filesDir), api, Contrib::writtenText, System.currentTimeMillis())
         }.getOrElse { return Result.retry() }
         return when {
             !out.retry -> Result.success()
@@ -43,18 +43,19 @@ class OutboxWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         override suspend fun report(artist: String?, title: String, source: String?, ref: String?, reason: String): Sent = Sent.Later(null)
     }
 
+}
+
+object Contrib {
+    private const val WORK = "trimiteri"
+    private const val MAX_FILE = 200_000L
+
     /** The hand-written lyrics as they are on disk now: the song's .txt, unless something else took its place. */
-    private fun written(path: String): String? = runCatching {
+    fun writtenText(path: String): String? = runCatching {
         val audio = File(path)
         val txt = Sidecar.txt(audio)
         if (Sidecar.lrc(audio).isFile || !txt.isFile || txt.length() > MAX_FILE) null else txt.readText()
     }.getOrNull()
 
-    private companion object { const val MAX_FILE = 200_000L }
-}
-
-object Contrib {
-    private const val WORK = "trimiteri"
 
     /** Starts (or starts again) the sending; safe to call from anywhere, any number of times. */
     fun kick(ctx: Context, delaySec: Long = 0) {

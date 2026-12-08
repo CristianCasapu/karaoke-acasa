@@ -32,7 +32,7 @@ class OutboxSenderTest {
     }
 
     private fun written(path: String, at: Long = 0) {
-        origins.written(path); texts[path] = text
+        origins.written(path, text); texts[path] = text
         box.add(Entry.contribution(path, "Orizont", "Norii tăi", 201.0, "Orizont - Norii tăi", at))
     }
     private suspend fun run(api: Fake, now: Long = 1000) = OutboxSender.run(box, origins, api, { texts[it] }, now)
@@ -40,7 +40,8 @@ class OutboxSenderTest {
     @Test
     fun aWrittenTextGoesUpAsItIsOnDiskNow() = runTest {
         written(a)
-        texts[a] = "Alt\nText\nDe\nAcum"
+        // He changed his text after it was queued: the edit is what leaves.
+        texts[a] = "Alt\nText\nDe\nAcum"; origins.written(a, texts[a]!!)
         val api = Fake(mutableListOf(Sent.Ok("aaaa")))
         assertEquals(Outcome(false, null), run(api))
         assertEquals(listOf("c|Orizont|Norii tăi|201.0|Orizont - Norii tăi|Alt\nText\nDe\nAcum"), api.calls)
@@ -63,7 +64,7 @@ class OutboxSenderTest {
 
     @Test
     fun aTextTooShortOrGoneIsNotSent() = runTest {
-        written(a); texts[a] = "Unu\nDoi"
+        written(a); texts[a] = "Unu\nDoi"; origins.written(a, "Unu\nDoi")
         written(b); texts.remove(b)
         val api = Fake(mutableListOf())
         run(api)
@@ -132,6 +133,17 @@ class OutboxSenderTest {
         val api = Fake(mutableListOf(Sent.Ok(null)))
         assertEquals(Outcome(false, null), run(api))
         assertEquals(listOf("r|Orizont|Norii tăi|genius|aaaa|wrong_text"), api.calls)
+        assertTrue(box.all().isEmpty())
+    }
+
+    /** Review 2026-12-09: another text in the file's place (lyrics that came with a negative) is not his to send. */
+    @Test
+    fun aTextPutInItsPlaceNeverLeaves() = runTest {
+        written(a)
+        texts[a] = "Versuri\nDe la\nO sursă\nOarecare"
+        val api = Fake(mutableListOf())
+        assertEquals(Outcome(false, null), run(api))
+        assertTrue(api.calls.isEmpty())
         assertTrue(box.all().isEmpty())
     }
 }

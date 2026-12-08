@@ -143,7 +143,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val lyricsOrigin: StateFlow<ro.cristiancasapu.karaoke.lyrics.Origin?> = _origin
     private suspend fun refreshOrigin() {
         val p = lyricsFor
-        _origin.value = if (p == null) null else withContext(Dispatchers.IO) { origins.get(p) }
+        _origin.value = if (p == null) null else withContext(Dispatchers.IO) {
+            // His own only while the file holds what he wrote (see [Origin.owns]).
+            origins.get(p)?.let { o -> if (o.written && ro.cristiancasapu.karaoke.contrib.Contrib.writtenText(p)?.let(o::owns) != true) o.copy(written = false) else o }
+        }
     }
     private suspend fun savedRef(path: String): String? = withContext(Dispatchers.IO) { origins.get(path)?.ref }
 
@@ -170,7 +173,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ro.cristiancasapu.karaoke.contrib.Contrib.kick(getApplication())
         }
         refreshOrigin()
-        _notice.value = str(R.string.lyrics_report_thanks)
+        // A toast, not a window to close: one tap sent the report, nothing more is asked of the user.
+        ActivityCenter.finish(Done(TaskKind.LYRICS, str(R.string.lyrics_report_thanks), true, null))
     }
     private val _notice = MutableStateFlow<String?>(null)
     /** A one-time message (e.g. "Caută din nou" failed but the local lyrics stay). */
@@ -887,8 +891,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         player.forget(gone.map { it.path }.toSet())
         forgetListings()
         viewModelScope.launch { settings.forgetChoose(gone.map { it.path }) }
-        // #57: a song that is gone has nothing to send, and its place may be taken by another file later.
-        viewModelScope.launch(Dispatchers.IO) { gone.map { it.path }.let { origins.removed(it); outbox.removed(it) } }
     }
 
     // ---- informații și versuri în masă (#45) ----
@@ -1089,7 +1091,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     private suspend fun keepCredits(path: String, v: ApiVersion, chosen: Boolean) {
         // #57: every version saved passes through here; its origin is kept for a report and for a corrected version.
-        withContext(Dispatchers.IO) { origins.saved(path, v.lyrics.source, v.lyrics.ref) }
+        withContext(Dispatchers.IO) {
+            origins.saved(path, v.lyrics.source, v.lyrics.ref)
+            ro.cristiancasapu.karaoke.contrib.Contrib.writtenText(path)?.let { origins.rehash(path, it) }
+        }
         if (path == lyricsFor) refreshOrigin()
         val asked = guess(File(path)).title
         // Called for every version saved, by a search or by the owner's choice: the list shows the song's mark.
@@ -1199,7 +1204,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (path == null || path != lyricsFor) return
         viewModelScope.launch {
             val before = savedRef(path)
-            val corrected = v.lyrics.revised_at != null && v.lyrics.ref != before
+            val corrected = v.lyrics.revised_at != null && before != null && v.lyrics.ref != before
             val loaded = LyricsRepository().choose(File(path), v.lyrics)
             val l = loaded.lyrics ?: run { _notice.value = message(loaded.problem); return@launch }
             keepCredits(path, v, chosen = true)
@@ -1237,11 +1242,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Saves and returns null, or returns the message to show (the editor stays open). */
     suspend fun saveEdited(path: String, edited: Lyrics): String? {
+        // #57: his own hand-written text, about to change? Asked before the file is rewritten.
+        val mine = !edited.synced && withContext(Dispatchers.IO) { ro.cristiancasapu.karaoke.contrib.Contrib.writtenText(path)?.let { origins.get(path)?.owns(it) } == true }
         val ok = LyricsRepository().save(File(path), edited)
         if (!ok) return str(R.string.save_failed)
         if (!edited.synced) settings.markEdited(path, true)
         // #57: his own hand-written text, changed: the new form goes up. An edit over a version of a source never does.
-        if (!edited.synced && withContext(Dispatchers.IO) { origins.get(path)?.written == true }) queueContribution(path)
+        if (mine) {
+            withContext(Dispatchers.IO) { ro.cristiancasapu.karaoke.contrib.Contrib.writtenText(path)?.let { origins.written(path, it) } }
+            queueContribution(path)
+        }
         if (path == lyricsFor) _lyrics.value = LyricsUi.Shown(edited, true)
         // Lyrics written from the library: the list shows the song's mark at once.
         _lyricsSaved.update { it + 1 }
@@ -1254,7 +1264,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (r == ro.cristiancasapu.karaoke.lyrics.NewSave.SAVED) {
             settings.markEdited(path, true)
             settings.markChoose(path, false)
-            withContext(Dispatchers.IO) { origins.written(path) }
+            withContext(Dispatchers.IO) { ro.cristiancasapu.karaoke.contrib.Contrib.writtenText(path)?.let { origins.written(path, it) } }
             queueContribution(path)
             if (path == lyricsFor) { refreshOrigin(); _lyrics.value = LyricsUi.Shown(written, true) }
             _lyricsSaved.update { it + 1 }

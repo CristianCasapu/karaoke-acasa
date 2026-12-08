@@ -19,7 +19,7 @@ object OutboxSender {
         for (e in outbox.all()) {
             if (now - e.at > MAX_AGE_MS) { outbox.remove(e); log(e, "expirat"); continue }
             val sent = if (e.kind == Entry.CONTRIBUTION) {
-                val text = readText(e.path)?.takeIf { origins.get(e.path)?.written == true && ContribRules.sendable(it) }
+                val text = readText(e.path)?.takeIf { origins.get(e.path)?.owns(it) == true && ContribRules.sendable(it) }
                 if (text == null) { outbox.remove(e); log(e, "renunțat"); continue }
                 api.contribute(e.artist, e.title, e.durationSec, e.rawTitle, text)
             } else {

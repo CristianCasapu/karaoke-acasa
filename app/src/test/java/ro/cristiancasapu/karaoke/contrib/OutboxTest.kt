@@ -49,13 +49,19 @@ class OutboxTest {
     }
 
     @Test
-    fun entriesFollowMovesAndGoWithDeletedSongs() {
+    fun entriesFollowMoves() {
         val b = box()
         b.add(contribution()); b.add(report("/m/x.mp3"))
         b.moved(mapOf(a to "/m/nou.mp3"))
-        assertEquals("/m/nou.mp3", b.all().first().path)
-        b.removed(listOf("/m/x.mp3"))
-        assertEquals(1, b.all().size)
+        assertEquals(listOf("/m/nou.mp3", "/m/x.mp3"), b.all().map { it.path })
+    }
+
+    /** Review 2026-12-09: a report of one version does not take the place of a report of another. */
+    @Test
+    fun reportsOfTwoVersionsBothWait() {
+        val b = box()
+        b.add(report()); b.add(report().copy(ref = "bbbb", reason = "wrong_song")); b.add(report().copy(reason = "incomplete"))
+        assertEquals(listOf("bbbb" to "wrong_song", "aaaa" to "incomplete"), b.all().map { it.ref to it.reason })
     }
 
     @Test

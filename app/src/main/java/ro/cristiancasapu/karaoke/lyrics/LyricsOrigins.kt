@@ -17,7 +17,12 @@ data class Origin(
     val written: Boolean = false,
     val sentRef: String? = null,
     val reported: Boolean = false,
-)
+    /** The print of the hand-written text: it is the user's own only while the file holds that very text. */
+    val hash: String? = null,
+) {
+    /** Whether [text], as it is on disk, is what the user wrote: a file put in its place is not his, whatever the path says. */
+    fun owns(text: String): Boolean = written && hash != null && hash == LyricsOrigins.hash(text)
+}
 
 /**
  * The origins, by the song's path, in the app's own data: next to the song stay only the lyrics. A file that
@@ -50,11 +55,21 @@ class LyricsOrigins(private val file: File) {
     /** A version of the server saved for the song. The user's own text coming back (the ref he was given) stays his. */
     fun saved(path: String, source: String?, ref: String?) = change(path) { old ->
         val his = old != null && old.written && source == "user" && ref != null && ref == old.sentRef
-        Origin(source, ref, written = his, sentRef = if (his) old?.sentRef else null)
+        Origin(source, ref, written = his, sentRef = if (his) old?.sentRef else null, hash = if (his) old?.hash else null)
     }
 
     /** New lyrics written by hand. */
-    fun written(path: String) = change(path) { Origin(written = true) }
+    fun written(path: String, text: String) = change(path) { old ->
+        Origin(written = true, sentRef = old?.takeIf { it.written }?.sentRef, hash = hash(text))
+    }
+
+    /** His own text came back from the server and was saved in the server's form: that form is his now. */
+    fun rehash(path: String, text: String) = synchronized(LOCK) {
+        val m = read()
+        val old = m[path]?.takeIf { it.written } ?: return@synchronized
+        m[path] = old.copy(hash = hash(text))
+        save(m)
+    }
 
     /** The server kept the hand-written text under [ref]. */
     fun sent(path: String, ref: String?) = change(path) { (it ?: Origin()).copy(sentRef = ref) }
@@ -78,6 +93,8 @@ class LyricsOrigins(private val file: File) {
 
     companion object {
         private val LOCK = Any()
+        fun hash(text: String): String =
+            java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
         fun of(filesDir: File) = LyricsOrigins(File(filesDir, "lyrics/origins.json"))
     }
 }

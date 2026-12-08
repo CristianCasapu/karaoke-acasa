@@ -26,7 +26,7 @@ class LyricsOriginsTest {
     @Test
     fun writtenByHandIsRemembered() {
         val s = store()
-        s.written(a)
+        s.written(a, "Unu\nDoi")
         assertTrue(s.get(a)!!.written)
         s.sent(a, "aaaa")
         assertEquals("aaaa", store().get(a)!!.sentRef)
@@ -37,7 +37,7 @@ class LyricsOriginsTest {
     @Test
     fun aSourceVersionOverWrittenLyricsEndsTheOwnership() {
         val s = store()
-        s.written(a); s.sent(a, "aaaa")
+        s.written(a, "Unu\nDoi"); s.sent(a, "aaaa")
         s.saved(a, "lrclib", "bbbb")
         assertEquals(Origin("lrclib", "bbbb"), s.get(a))
     }
@@ -46,7 +46,7 @@ class LyricsOriginsTest {
     @Test
     fun hisOwnTextBackFromTheServerStaysHis() {
         val s = store()
-        s.written(a); s.sent(a, "aaaa")
+        s.written(a, "Unu\nDoi"); s.sent(a, "aaaa")
         s.saved(a, "user", "aaaa")
         assertTrue(s.get(a)!!.written)
         // Somebody else's text for the same song is not his.
@@ -70,7 +70,7 @@ class LyricsOriginsTest {
     @Test
     fun originsFollowMovesAndGoWithDeletedSongs() {
         val s = store()
-        s.saved(a, "genius", "aaaa"); s.written(b)
+        s.saved(a, "genius", "aaaa"); s.written(b, "x")
         s.moved(mapOf(a to "/storage/emulated/0/Music/Nou/Orizont - Norii tăi.mp3"))
         assertNull(s.get(a))
         assertEquals("aaaa", s.get("/storage/emulated/0/Music/Nou/Orizont - Norii tăi.mp3")!!.ref)
@@ -83,7 +83,24 @@ class LyricsOriginsTest {
         File(tmp.root, "date").mkdirs()
         File(tmp.root, "date/origini.json").writeText("{ nu e json")
         assertNull(store().get(a))
-        store().written(a)
+        store().written(a, "x")
         assertTrue(store().get(a)!!.written)
+    }
+
+    /**
+     * Review 2026-12-09: the text is his only while it is the text he wrote. A file put in its place (lyrics that
+     * came with a negative, a copy from a computer) is not, whatever the path remembers.
+     */
+    @Test
+    fun ownershipIsOfTheTextNotOfThePath() {
+        val s = store()
+        s.written(a, "Unu\nDoi")
+        assertTrue(s.get(a)!!.owns("Unu\nDoi"))
+        assertFalse(s.get(a)!!.owns("Alt text"))
+        assertFalse(Origin("genius", "aaaa").owns("Unu\nDoi"))
+        // An edit of his own text keeps what the server called the earlier form.
+        s.sent(a, "aaaa"); s.written(a, "Unu\nDoi\nTrei")
+        assertTrue(s.get(a)!!.owns("Unu\nDoi\nTrei"))
+        assertEquals("aaaa", s.get(a)!!.sentRef)
     }
 }

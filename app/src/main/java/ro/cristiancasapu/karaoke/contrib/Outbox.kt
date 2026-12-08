@@ -57,14 +57,14 @@ class Outbox(private val file: File) {
         if (after != before) save(after)
     }
 
-    private fun same(a: Entry, b: Entry) = a.kind == b.kind && a.path == b.path
+    /** One contribution for a song; one report for a version of its lyrics. */
+    private fun same(a: Entry, b: Entry) = a.kind == b.kind && a.path == b.path && (a.kind != Entry.REPORT || a.ref == b.ref)
 
     fun all(): List<Entry> = synchronized(LOCK) { read() }
     fun add(e: Entry) = edit { (it.filterNot { o -> same(o, e) } + e).takeLast(MAX) }
     fun remove(e: Entry) = edit { it.filterNot { o -> same(o, e) } }
     fun bump(e: Entry) = edit { it.map { o -> if (same(o, e)) o.copy(tries = o.tries + 1) else o } }
     fun moved(moves: Map<String, String>) = edit { it.map { o -> moves[o.path]?.let { to -> o.copy(path = to) } ?: o } }
-    fun removed(paths: Collection<String>) = edit { val gone = paths.toSet(); it.filterNot { o -> o.path in gone } }
 
     companion object {
         const val MAX = 50
