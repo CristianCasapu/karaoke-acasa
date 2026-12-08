@@ -203,6 +203,10 @@
     <string name="credits_lyrics">Versuri: LRCLIB, versuri.org, versmuzica.com, versuri.ro</string>
     <string name="credits_diacritics">Diacritice: dicționar derivat din FrequencyWords/OpenSubtitles (CC-BY-SA-4.0)</string>
     <string name="credits_code">Cod sursă (MIT):\ngithub.com/CristianCasapu/karaoke-acasa</string>
+    <string name="share_lyrics">Trimite versurile</string>
+    <string name="share_negative">Trimite negativul</string>
+    <string name="share_song">Trimite melodia</string>
+    <string name="share_failed">Nu am putut deschide trimiterea.</string>
     <string name="share_app">Trimite aplicația</string>
     <string name="share_link">Trimite linkul</string>
     <string name="share_apk">Trimite fișierul APK</string>
