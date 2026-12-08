@@ -7,6 +7,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -30,6 +31,15 @@ data class SongInfo(
     val checked: Boolean = false,
     /** Where the artist and title came from; null in entries written before 2026-12-07 (see [effectiveOrigin]). */
     val origin: Origin? = null,
+    /** #54: who wrote the lyrics and the music, each list with its source (see [CreditRules.sure]). */
+    val lyricist: List<String> = emptyList(),
+    val lyricistSource: String? = null,
+    val composer: List<String> = emptyList(),
+    val composerSource: String? = null,
+    /** Who sang the song first, when it is someone else. */
+    val originalArtist: String? = null,
+    /** How many times /meta was asked for the credits (see [CreditRules.needsAsking]). */
+    val creditsAsked: Int = 0,
 ) {
     val effectiveOrigin: Origin get() = origin ?: when {
         album != null || year != null -> Origin.PROVIDER
@@ -55,6 +65,11 @@ data class ApiMeta(
     val year: Int? = null,
     val cover_url: String? = null,
     val source: String,
+    /** 0.7.3+: the credits, kept raw and read leniently by [CreditRules.ofMeta]. */
+    val composer: JsonElement? = null,
+    val lyricist: JsonElement? = null,
+    val original_artist: JsonElement? = null,
+    val credits_source: JsonElement? = null,
 )
 
 sealed interface MetaResult {
@@ -173,7 +188,7 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
     fun cached(path: String): SongInfo? = store.get(path)
 
     suspend fun ensure(track: Track, guess: TitleGuess, aiGuess: suspend () -> TitleGuess? = { null }): SongInfo? {
-        store.get(track.file.path)?.let { return it }
+        store.get(track.file.path)?.let { return if (CreditRules.needsAsking(it)) credits(track, it, guess) else it }
         val duration = track.durationMs.takeIf { it > 0 }?.div(1000.0)
         val tries = buildList {
             add(guess)
@@ -197,7 +212,28 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         }
         if (failed && ai == null) return null // offline or a server error: ask again next time
         val read = ai.takeUnless { track.tagged }
-        return keep(track, SongInfo(title = read?.title, artist = read?.artist, checked = true, origin = if (read != null) Origin.AI else Origin.NONE))
+        // Nothing matched, so there are no credits either: not asked again for them.
+        return keep(track, SongInfo(title = read?.title, artist = read?.artist, checked = true, origin = if (read != null) Origin.AI else Origin.NONE, creditsAsked = 2))
+    }
+
+    /**
+     * #54: a song the app already knows, asked once more only for its credits: its names, album and year stay (the
+     * album and the year are filled when missing). Offline or a server error leaves it as it was, to ask again.
+     */
+    suspend fun credits(track: Track, cached: SongInfo, guess: TitleGuess): SongInfo {
+        val duration = track.durationMs.takeIf { it > 0 }?.div(1000.0)
+        val title = cached.title?.takeIf { it.isNotBlank() } ?: guess.title
+        val artist = if (cached.title.isNullOrBlank()) guess.artist else cached.artist
+        return when (val r = fetcher.fetch(artist, title, duration)) {
+            is MetaResult.Found -> {
+                val m = r.meta
+                val c = CreditRules.ofMeta(m).copy(album = m.album, year = m.year)
+                if (m.cover_url != null && !Covers.of(track.file).isFile) covers.download(m.cover_url, Covers.of(track.file))
+                keep(track, CreditRules.merge(cached, c).copy(creditsAsked = CreditRules.askedAfter(cached.creditsAsked, c.source)))
+            }
+            MetaResult.NotFound -> keep(track, cached.copy(creditsAsked = 2))
+            else -> cached
+        }
     }
 
     /**
@@ -208,12 +244,16 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         val duration = track.durationMs.takeIf { it > 0 }?.div(1000.0)
         val m = (fetcher.fetch(owner.artist, owner.title, duration) as? MetaResult.Found)?.meta ?: return null
         m.cover_url?.let { covers.download(it, Covers.of(track.file)) }
-        return keep(track, store.get(track.file.path).ownedBy(owner.artist, owner.title).copy(album = m.album, year = m.year))
+        val c = CreditRules.ofMeta(m)
+        val owned = store.get(track.file.path).ownedBy(owner.artist, owner.title).copy(album = m.album, year = m.year)
+        return keep(track, CreditRules.merge(owned, c).copy(creditsAsked = CreditRules.askedAfter(owned.creditsAsked, c.source)))
     }
 
     private suspend fun found(track: Track, m: ApiMeta): SongInfo {
         m.cover_url?.let { covers.download(it, Covers.of(track.file)) }
-        return SongInfo(title = m.title, artist = m.artist, album = m.album, year = m.year, origin = Origin.PROVIDER)
+        val c = CreditRules.ofMeta(m)
+        val info = SongInfo(title = m.title, artist = m.artist, album = m.album, year = m.year, origin = Origin.PROVIDER)
+        return CreditRules.merge(info, c).copy(creditsAsked = CreditRules.askedAfter(0, c.source))
     }
 
     private suspend fun keep(track: Track, info: SongInfo): SongInfo {

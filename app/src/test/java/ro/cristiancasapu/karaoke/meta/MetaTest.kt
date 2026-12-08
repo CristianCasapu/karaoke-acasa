@@ -199,4 +199,124 @@ class MetaTest {
         val t = Track(File("/x.mp3"), "Norii tăi", "Orizont", 1, 0, tagged = true)
         assertEquals("Norii tăi", t.with(SongInfo(title = "Alt", artist = "Altul", origin = Origin.AI)).title)
     }
+
+    // ---- #54: credits ----
+
+    private fun el(s: String) = kotlinx.serialization.json.Json.parseToJsonElement(s)
+    private fun withCredits(source: String?, lyricist: String = """["Ion Pop"]""") = ApiMeta(
+        "Norii tăi", "Orizont", "Undeva departe", 1996, null, "ytmusic",
+        composer = el("""["Ana Pop"]"""), lyricist = el(lyricist), original_artist = el("\"Primii\""),
+        credits_source = source?.let { el("\"$it\"") },
+    )
+    private val track get() = Track(song(), "Norii tai", "Orizont", 232_000, 0, tagged = false)
+    private val guess = TitleGuess("Orizont", "Norii tai")
+
+    @Test
+    fun apiReadsCreditsAndSurvivesOddOnes() = runTest {
+        server.enqueue(MockResponse().setBody("""{"title":"T","artist":"A","album":null,"year":null,"cover_url":null,"source":"ytmusic","composer":["C"],"lyricist":["L"],"original_artist":null,"credits_source":"musicbrainz"}"""))
+        val ok = (api.fetch("A", "T", null) as MetaResult.Found).meta
+        assertEquals(Credits(listOf("L"), listOf("C"), source = "musicbrainz"), CreditRules.ofMeta(ok))
+        server.enqueue(MockResponse().setBody("""{"title":"T","artist":"A","source":"ytmusic","composer":"C","lyricist":7,"original_artist":["x"],"credits_source":{}}"""))
+        val odd = (api.fetch("A", "T", null) as MetaResult.Found).meta
+        assertEquals("T", odd.title)
+        assertEquals(Credits(), CreditRules.ofMeta(odd))
+    }
+
+    @Test
+    fun aFirstAnswerBringsCredits() = runTest {
+        val t = track
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val info = repo(store, MetaResult.Found(withCredits("musicbrainz"))).ensure(t, guess)!!
+        assertEquals(listOf("Ion Pop") to "musicbrainz", info.lyricist to info.lyricistSource)
+        assertEquals(listOf("Ana Pop") to "musicbrainz", info.composer to info.composerSource)
+        assertEquals("Primii", info.originalArtist)
+        assertEquals(2, info.creditsAsked)
+        assertEquals(info, MetaStore(File(tmp.root, "meta.json")).get(t.file.path))
+    }
+
+    @Test
+    fun aKnownSongIsAskedOnceForCredits() = runTest {
+        val t = track
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        // what 0.8.0 stored: the owner's names, an album, no credits
+        store.put(t.file.path, SongInfo(title = "Al meu", artist = "Eu", album = "Vechi", year = 1990, origin = Origin.OWNER, checked = true))
+        val asked = mutableListOf<Pair<String?, String>>()
+        val r = MetaRepository(store, { a, ti, _ -> asked += a to ti; MetaResult.Found(withCredits("page")) }, { _, _ -> false })
+        val info = r.ensure(t, guess)!!
+        assertEquals(listOf("Eu" to "Al meu"), asked)
+        assertEquals("Al meu" to "Eu", info.title to info.artist)
+        assertEquals("Vechi" to 1990, info.album to info.year)
+        assertEquals(Origin.OWNER, info.origin)
+        assertEquals(listOf("Ion Pop"), info.lyricist)
+        r.ensure(t, guess)
+        assertEquals(1, asked.size)
+    }
+
+    @Test
+    fun anAnswerWithNoneIsAskedOnceMore() = runTest {
+        val t = track
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        var calls = 0
+        val none = MetaRepository(store, { _, _, _ -> calls++; MetaResult.Found(withCredits("none", "[]").copy(composer = el("[]"))) }, { _, _ -> false })
+        assertEquals(1, none.ensure(t, guess)!!.creditsAsked)
+        assertEquals(2, none.ensure(t, guess)!!.creditsAsked)
+        none.ensure(t, guess)
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun notAskedAgainAfterNotFound() = runTest {
+        val t = track
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        store.put(t.file.path, SongInfo(album = "Vechi", origin = Origin.PROVIDER))
+        var calls = 0
+        val r = MetaRepository(store, { _, _, _ -> calls++; MetaResult.NotFound }, { _, _ -> false })
+        assertEquals("Vechi", r.ensure(t, guess)!!.album)
+        r.ensure(t, guess)
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun offlineLeavesTheSongAsItWas() = runTest {
+        val t = track
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val had = SongInfo(album = "Vechi", origin = Origin.PROVIDER)
+        store.put(t.file.path, had)
+        var calls = 0
+        val r = MetaRepository(store, { _, _, _ -> calls++; MetaResult.Offline }, { _, _ -> false })
+        assertEquals(had, r.ensure(t, guess))
+        assertEquals(had, store.get(t.file.path))
+        r.ensure(t, guess)
+        assertEquals(2, calls) // asked again next time
+    }
+
+    @Test
+    fun anAiCreditIsKeptAsAGuess() = runTest {
+        val t = track
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val info = repo(store, MetaResult.Found(withCredits("ai"))).ensure(t, guess)!!
+        assertEquals("ai", info.lyricistSource)
+        assertEquals(2, info.creditsAsked)
+        assertNull(CreditRules.lyricistParam(null, info))
+    }
+
+    @Test
+    fun anOldStoreFileStillLoads() {
+        val f = File(tmp.root, "old.json")
+        f.writeText("""{"/a.mp3":{"title":"T","artist":"A","album":"Al","year":1995,"origin":"PROVIDER"}}""")
+        val info = MetaStore(f).get("/a.mp3")!!
+        assertEquals(emptyList<String>(), info.lyricist)
+        assertEquals(0, info.creditsAsked)
+        assertTrue(CreditRules.needsAsking(info))
+    }
+
+    @Test
+    fun theOwnersNamesBringTheCreditsToo() = runTest {
+        val t = track
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val info = repo(store, MetaResult.Found(withCredits("musicbrainz"))).details(t, TitleGuess("Eu", "Al meu"))!!
+        assertEquals("Al meu" to "Eu", info.title to info.artist)
+        assertEquals(listOf("Ion Pop") to "musicbrainz", info.lyricist to info.lyricistSource)
+        assertEquals(2, info.creditsAsked)
+    }
 }

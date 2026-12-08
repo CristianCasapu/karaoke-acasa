@@ -1,0 +1,88 @@
+package ro.cristiancasapu.karaoke.meta
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import ro.cristiancasapu.karaoke.lyrics.ApiLyrics
+
+/** Who wrote a song, with the album and the year, as one answer of the server gives them (#54). */
+data class Credits(
+    val lyricist: List<String> = emptyList(),
+    val composer: List<String> = emptyList(),
+    val album: String? = null,
+    val year: Int? = null,
+    /** `page`, `genius`, `musicbrainz`, `ai`, `none`: where the names come from. */
+    val source: String? = null,
+    val originalArtist: String? = null,
+)
+
+/**
+ * The rules for credits (spec #54 §5.5, D-0008, D-0010). The server's fields come raw and are read leniently: a
+ * field with an unexpected shape is simply absent. Names guessed by the AI are kept apart from the sure ones: they
+ * are shown as a guess, never sent back to the server and never written into the file.
+ */
+object CreditRules {
+    const val MAX_NAMES = 5
+    const val MAX_NAME = 100
+    const val MAX_PARAM = 200
+    private const val MAX_ALBUM = 200
+    private val FROM_THE_LYRICS_PAGE = setOf("page", "genius")
+
+    fun sure(source: String?): Boolean = !source.isNullOrBlank() && source != "ai" && source != "none"
+
+    private fun string(raw: JsonElement?): String? = (raw as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun names(raw: JsonElement?): List<String> =
+        (raw as? JsonArray).orEmpty().mapNotNull { string(it)?.take(MAX_NAME)?.trim() }.distinct().take(MAX_NAMES)
+
+    fun year(raw: JsonElement?): Int? =
+        (raw as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toIntOrNull()?.takeIf { it in 1000..2100 }
+
+    fun ofLyrics(a: ApiLyrics): Credits = Credits(
+        lyricist = names(a.lyricist), composer = names(a.composer),
+        album = string(a.album)?.take(MAX_ALBUM), year = year(a.year), source = string(a.credits_source),
+    )
+
+    fun ofMeta(m: ApiMeta): Credits = Credits(
+        lyricist = names(m.lyricist), composer = names(m.composer), source = string(m.credits_source),
+        originalArtist = string(m.original_artist)?.take(MAX_NAME),
+    )
+
+    /**
+     * [info] with what [c] adds. The album and the year only fill what is missing. A list of names is taken when the
+     * song has none, when it comes from the page of the lyrics, or when the song's own is a guess and this one is
+     * not; an empty list never removes anything.
+     */
+    fun merge(info: SongInfo, c: Credits): SongInfo {
+        fun takes(stored: List<String>, storedSource: String?, incoming: List<String>) =
+            incoming.isNotEmpty() && (stored.isEmpty() || c.source in FROM_THE_LYRICS_PAGE || (!sure(storedSource) && sure(c.source)))
+        val lyricist = takes(info.lyricist, info.lyricistSource, c.lyricist)
+        val composer = takes(info.composer, info.composerSource, c.composer)
+        return info.copy(
+            album = info.album ?: c.album,
+            year = info.year ?: c.year,
+            lyricist = if (lyricist) c.lyricist else info.lyricist,
+            lyricistSource = if (lyricist) c.source else info.lyricistSource,
+            composer = if (composer) c.composer else info.composer,
+            composerSource = if (composer) c.source else info.composerSource,
+            originalArtist = info.originalArtist ?: c.originalArtist,
+        )
+    }
+
+    /**
+     * The songs the app already knew have no credits: each is asked once more, and once again when the server
+     * answered that it was still looking for them (`credits_source: "none"`). Never a third time.
+     */
+    fun needsAsking(info: SongInfo): Boolean =
+        info.creditsAsked == 0 || (info.creditsAsked == 1 && info.lyricistSource == null && info.composerSource == null)
+
+    /** How many times the song counts as asked after an answer whose credits came from [source]. */
+    fun askedAfter(before: Int, source: String?): Int = if (sure(source) || source == "ai") 2 else (before + 1).coerceAtMost(2)
+
+    /** The `lyricist` of a lyrics request: what the file's tag says, else the stored names when they are sure. */
+    fun lyricistParam(tagLyricist: String?, info: SongInfo?): String? {
+        tagLyricist?.trim()?.takeIf { it.isNotEmpty() }?.let { return it.take(MAX_PARAM) }
+        if (info == null || info.lyricist.isEmpty() || !sure(info.lyricistSource)) return null
+        return info.lyricist.joinToString(", ").take(MAX_PARAM)
+    }
+}
