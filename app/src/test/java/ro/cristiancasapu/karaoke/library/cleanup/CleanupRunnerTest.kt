@@ -288,4 +288,44 @@ class CleanupRunnerTest {
         val r = Report(1, 1, 0, 0, listOf(ReportLine("x.mp3", "y.mp3", LineStatus.UNSURE, null, "AI", path = File(music, "y.mp3").path)))
         assertNull(OwnerChoice.apply(r, 0, "A", "B", Kind.SONG, store) {})
     }
+
+    /** Review, minor 5: organising a song that keeps its name keeps what the app knows about who wrote it. */
+    @Test
+    fun aSongThatKeepsItsNameKeepsItsCredits() = runTest {
+        val f = song("zefirul lumenar.mp3")
+        store.put(f.path, ro.cristiancasapu.karaoke.meta.SongInfo(
+            title = "Zefirul", artist = "Lumenar", album = "Album", year = 1995, origin = ro.cristiancasapu.karaoke.meta.Origin.PROVIDER,
+            lyricist = listOf("Ion Pop"), lyricistSource = "page", composer = listOf("Ana Pop"), composerSource = "page", originalArtist = "Primii", creditsAsked = 2,
+        ))
+        runner.run("k1", listOf(item(f, "Lumenar", "Zefirul")), manual = true) { _, _, _ -> }
+        val info = store.get(File(music, "Lumenar - Zefirul - melodie.mp3").path)!!
+        assertEquals(listOf("Ion Pop") to "page", info.lyricist to info.lyricistSource)
+        assertEquals(listOf("Ana Pop") to "Primii", info.composer to info.originalArtist)
+        assertEquals(2, info.creditsAsked)
+        assertEquals("Album" to 1995, info.album to info.year)
+    }
+
+    @Test
+    fun aSongThatGetsAnotherNameLosesTheOldCredits() = runTest {
+        val f = song("ceva.mp3")
+        store.put(f.path, ro.cristiancasapu.karaoke.meta.SongInfo(
+            title = "Altceva", artist = "Altcineva", origin = ro.cristiancasapu.karaoke.meta.Origin.AI,
+            lyricist = listOf("Ion Pop"), lyricistSource = "page", creditsAsked = 2,
+        ))
+        runner.run("k2", listOf(item(f, "Lumenar", "Zefirul")), manual = true) { _, _, _ -> }
+        val info = store.get(File(music, "Lumenar - Zefirul - melodie.mp3").path)!!
+        assertEquals(emptyList<String>(), info.lyricist)
+        assertEquals(0, info.creditsAsked)
+    }
+
+    @Test
+    fun theOwnersChoiceOfTheSameNameKeepsTheCredits() = runTest {
+        val f = song("Zdob - Alt cantec - melodie.mp3")
+        store.put(f.path, ro.cristiancasapu.karaoke.meta.SongInfo(title = "Alt cantec", artist = "Zdob", lyricist = listOf("Ion Pop"), lyricistSource = "page", creditsAsked = 2))
+        val r = Report(1, 1, 0, 0, listOf(ReportLine("x.mp3", f.name, LineStatus.UNSURE, null, "RULES", path = f.path)))
+        OwnerChoice.apply(r, 0, "Zdob", "Alt cantec", Kind.SONG, store) {}!!
+        val info = store.get(f.path)!!
+        assertEquals(ro.cristiancasapu.karaoke.meta.Origin.OWNER, info.origin)
+        assertEquals(listOf("Ion Pop"), info.lyricist)
+    }
 }

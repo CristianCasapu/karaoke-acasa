@@ -9,7 +9,7 @@ import ro.cristiancasapu.karaoke.library.tags.TagFile
 import ro.cristiancasapu.karaoke.library.tags.Tags
 import ro.cristiancasapu.karaoke.meta.MetaStore
 import ro.cristiancasapu.karaoke.meta.Origin
-import ro.cristiancasapu.karaoke.meta.SongInfo
+import ro.cristiancasapu.karaoke.meta.ownedBy
 import ro.cristiancasapu.karaoke.meta.withoutBorrowed
 import java.io.File
 
@@ -44,8 +44,8 @@ object OwnerChoice {
             store.remap(mapOf(f.path to file.path))
         }
         val wrote = TagFile.write(file, Tags(a, t, null, null, null), setOf(Field.ARTIST, Field.TITLE))
-        val old = store.get(file.path)?.withoutBorrowed()
-        store.put(file.path, SongInfo(t, a, old?.album, old?.year, true, Origin.OWNER, titleChecked = true))
+        // The owner's names: the credits stay when the names are the ones the song had, else they go (see ownedBy).
+        store.put(file.path, store.get(file.path)?.withoutBorrowed().ownedBy(a, t).copy(titleChecked = true))
         val line = l.copy(
             to = file.name, status = LineStatus.RENAMED, source = Source.APP.name, path = file.path, choices = emptyList(),
             reason = if (wrote is ro.cristiancasapu.karaoke.library.tags.WriteResult.Ok) null else Reasons.TAGS_FAILED,

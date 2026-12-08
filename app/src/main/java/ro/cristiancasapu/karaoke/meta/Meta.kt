@@ -220,7 +220,7 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         var other: ApiMeta? = null
         for (g in tries) {
             when (val r = fetcher.fetch(g.artist, g.title, duration)) {
-                is MetaResult.Found -> if (Titles.same(r.meta.title, g.title)) return keep(track, found(track, r.meta)) else other = other ?: r.meta
+                is MetaResult.Found -> if (Titles.same(r.meta.title, g.title)) return keep(track, found(track, r.meta, g.title)) else other = other ?: r.meta
                 MetaResult.NotFound -> Unit
                 else -> failed = true
             }
@@ -228,7 +228,7 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         val ai = aiGuess()?.takeIf { it.title.isNotBlank() && it !in tries }
         if (ai != null) {
             when (val r = fetcher.fetch(ai.artist, ai.title, duration)) {
-                is MetaResult.Found -> if (Titles.same(r.meta.title, ai.title)) return keep(track, found(track, r.meta)) else other = other ?: r.meta
+                is MetaResult.Found -> if (Titles.same(r.meta.title, ai.title)) return keep(track, found(track, r.meta, ai.title)) else other = other ?: r.meta
                 MetaResult.NotFound -> Unit
                 else -> failed = true
             }
@@ -281,10 +281,11 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         return keep(track, CreditRules.merge(owned, c).copy(creditsAsked = CreditRules.askedAfter(owned.creditsAsked, c.source), titleChecked = true))
     }
 
-    private suspend fun found(track: Track, m: ApiMeta): SongInfo {
+    /** [asked]: the title the server was asked for; the song keeps that writing, with the server's diacritics. */
+    private suspend fun found(track: Track, m: ApiMeta, asked: String): SongInfo {
         m.cover_url?.let { covers.download(it, Covers.of(track.file)) }
         val c = CreditRules.ofMeta(m)
-        val info = SongInfo(title = m.title, artist = m.artist, album = m.album, year = m.year, origin = Origin.PROVIDER)
+        val info = SongInfo(title = Titles.spelling(asked, m.title), artist = m.artist, album = m.album, year = m.year, origin = Origin.PROVIDER)
         return CreditRules.merge(info, c).copy(creditsAsked = CreditRules.askedAfter(0, c.source), titleChecked = true)
     }
 

@@ -15,7 +15,9 @@ object SongName {
     private val ANY_BRACKETS = Regex("""\([^()]*\)|\[[^\[\]]*\]|\{[^\{\}]*\}""") // escaped for Android's ICU (0.5.0 crashed)
     private val UNCLOSED = Regex("""\s[(\[][^)\]]*$""")
     private val PREFIX = Regex("""^(?:AudioTranscriberAI|y2mate\.com|ytmp3|savefrom\.net)[\s_-]*""", RegexOption.IGNORE_CASE)
-    private val TRACK_NO = Regex("""^\d{1,3}(?:\s*[.)]\s*|\s*-{1,2}\s*|\s+)(?=\p{L})""")
+    // A number in front is a track number only when it is written as one (owner, 2026-12-08: "20 de ani" keeps its
+    // number): with a zero in front ("07 ", "007 "), or with a dot, a bracket or a dash after ("1. ", "3) ", "12 - ", "128--").
+    private val TRACK_NO = Regex("""^(?:0\d{1,2}\s+|\d{1,3}(?:\s*[.)]\s*|\s*-{2}\s*|\s+-\s*|-\s+|-(?=\p{Lu})))(?=\p{L})""")
     // "@Unu - …", "@Unu și @Doi - …": the channels before the dash are the artists.
     private val LEAD_HANDLE = Regex("""^\s*(@[\p{L}\p{N}_.]+(?:\s*(?:și|si|&|,|x)\s*@[\p{L}\p{N}_.]+)*)\s*[-–—~:|]+\s*""", RegexOption.IGNORE_CASE)
     private val ONE_HANDLE = Regex("""@([\p{L}\p{N}_.]+)""")
@@ -33,12 +35,18 @@ object SongName {
     private val HANDLE = Regex("""(?:^|\s)(?:by\s+)?[@#][\p{L}\p{N}_.]+""", RegexOption.IGNORE_CASE)
 
     // Words that are never part of a title when they stand alone.
-    private val NOISE = Regex(
-        """(?<![\p{L}\p{N}])(?:official\s+(?:music\s+)?(?:video|audio|clip)|video\s*clip\s+oficial|videoclip(?:\s+oficial)?|""" +
+    private const val WORDS =
+        """official\s+(?:music\s+)?(?:video|audio|clip)|video\s*clip\s+oficial|videoclip(?:\s+oficial)?|""" +
             """oficial\s+(?:video|clip)|video\s+oficial|full\s+hd|hd|4k|hq|video|audio|clip|\d{3,4}p|live|cover|nou|new|hit|""" +
-            """lyrics?|karaoke|negativ|playback|instrumental|backing\s+track|acompaniament|(?:19|20)\d{2})(?![\p{L}\p{N}])""",
-        RegexOption.IGNORE_CASE,
-    )
+            """lyrics?|karaoke|negativ|playback|instrumental|backing\s+track|acompaniament"""
+    private val NOISE = Regex("""(?<![\p{L}\p{N}])(?:$WORDS)(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
+    // A year is taken out only next to such a word ("NOU 2018", "2019 Live"): "Anul 2000" and "Decembrie 1989" are
+    // titles (owner, 2026-12-08). TOOK marks the word that already took its own year, so it does not take the
+    // one before it too ("Anul 2000 NOU 2019").
+    private const val TOOK = '\u0001'
+    private const val YEAR = """(?:19|20)\d{2}"""
+    private val YEAR_AFTER = Regex("""(?<![\p{L}\p{N}])($WORDS)[\s!.,-]*\s$YEAR(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
+    private val YEAR_BEFORE = Regex("""(?<![\p{L}\p{N}])$YEAR\s[\s!.,-]*(?=(?:$WORDS)(?![\p{L}\p{N}\u0001]))""", RegexOption.IGNORE_CASE)
     private val NOT_TEXT = Regex("""\s*[^\p{L}\p{N}\s'’.,!?&+\-–—|]+\s*""")
     private val FEAT = Regex("""\s+(?:ft\.?|feat\.?|featuring)\s+.*$""", RegexOption.IGNORE_CASE)
     private val SPACES = Regex("""[ \t]+""")
@@ -67,6 +75,8 @@ object SongName {
         }
         s = UNCLOSED.replace(s, "")
         s = s.replace('_', ' ')
+        // Before the signs go: "3) Artist" is a track number by its bracket.
+        s = TRACK_NO.replace(s.trim(), "")
         val bare = SPACES.replace(s, " ").trim()
         s = HANDLE.replace(s, " ")
         s = PHONE.replace(s, " ")
@@ -129,7 +139,8 @@ object SongName {
     }
 
     private fun tidy(s: String): String {
-        var t = s
+        var t = YEAR_AFTER.replace(s) { it.groupValues[1] + TOOK }
+        t = YEAR_BEFORE.replace(t, " ").replace(TOOK.toString(), "")
         while (true) {
             val n = NOISE.replace(t, " ")
             if (n == t) break

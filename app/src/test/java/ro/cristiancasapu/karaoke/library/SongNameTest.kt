@@ -82,4 +82,44 @@ class SongNameTest {
         ok("Radu Ilisoi - Cum am plecat de-acasă Nunta TV (Backing Track)", "Radu Ilisoi", "Cum am plecat de-acasă")
         ok("Vasile Cerna - Ma uit la tine ca la soare Studioul Arcada&Mia Brasov (Backing Track)", "Vasile Cerna", "Ma uit la tine ca la soare")
     }
+
+    /** Owner, 2026-12-08: a number that belongs to the title or to the artist is never taken out. */
+    @Test
+    fun numbersOfTheTitleStay() {
+        ok("20 de zile", null, "20 de zile")
+        ok("7 sate au aflat (Backing Track) (MDX v2 Voc FT)", null, "7 sate au aflat")
+        ok("100 De Zile", null, "100 De Zile")
+        ok("Orizont - 20 de zile", "Orizont", "20 de zile")
+        ok("Orizont - 100 de zile (Backing Track)", "Orizont", "100 de zile")
+        ok("Orizont - Ora 5 (Videoclip Oficial)", "Orizont", "Ora 5")
+        ok("3 Brazi Est - Amintirea", "3 Brazi Est", "Amintirea")
+        ok("7 sate au aflat - Orizont", "7 sate au aflat", "Orizont")
+    }
+
+    @Test
+    fun aYearInTheTitleStays() {
+        ok("Orizont - Anul 2000", "Orizont", "Anul 2000")
+        ok("Orizont - Decembrie 1989 (Backing Track)", "Orizont", "Decembrie 1989")
+        ok("Orizont - 1989", "Orizont", "1989")
+        ok("Orizont - Norii tai 2019", "Orizont", "Norii tai 2019")
+    }
+
+    /** A year goes only where it stands next to words that are not the title: "NOU 2018", "Live 2025". */
+    @Test
+    fun aYearNextToNoiseStillGoes() {
+        ok("Orizont - Norii tai NOU 2019", "Orizont", "Norii tai")
+        ok("Orizont - Norii tai 2019 Live", "Orizont", "Norii tai")
+        ok("Orizont - Norii tai hit 2020 (Backing Track)", "Orizont", "Norii tai")
+        ok("Orizont - Anul 2000 NOU 2019", "Orizont", "Anul 2000")
+    }
+
+    /** Track numbers are the ones written as such: with a zero in front, or with a dot, a bracket or a dash after. */
+    @Test
+    fun trackNumbersStillGo() {
+        ok("01. Orizont - Norii tai", "Orizont", "Norii tai")
+        ok("3) Orizont - Norii tai", "Orizont", "Norii tai")
+        ok("12 - Orizont - Norii tai", "Orizont", "Norii tai")
+        ok("007 Orizont - Norii tai", "Orizont", "Norii tai")
+        ok("05 Norii tai", null, "Norii tai")
+    }
 }

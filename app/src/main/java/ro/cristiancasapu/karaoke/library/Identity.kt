@@ -10,6 +10,7 @@ data class Identity(val artist: String, val title: String, val source: Source)
 /** Tag values from YouTube downloads: the channel as artist, "Artist - Titlu (Official Video)" as title. */
 object TagClean {
     private val CHANNEL = Regex("""(?i)(?:vevo|official|tv|records|music)$""")
+    private val NUMBER = Regex("""[1-9]\d{0,3}""")
 
     fun artist(raw: String?): String? {
         val a = raw?.trim()?.takeUnless { it.isEmpty() || it == "<unknown>" } ?: return null
@@ -20,7 +21,8 @@ object TagClean {
     fun title(raw: String?): Pair<String?, String>? {
         val t = raw?.trim()?.takeUnless { it.isEmpty() } ?: return null
         val p = SongName.parse(t)
-        if (!p.known || p.title.isBlank()) return null
+        // A file called "1989" says nothing; a tag that says "1989" is a title. "01" is a track number.
+        if (!p.known || p.title.isBlank()) return if (NUMBER.matches(t)) null to t else null
         return p.artist to p.title
     }
 }

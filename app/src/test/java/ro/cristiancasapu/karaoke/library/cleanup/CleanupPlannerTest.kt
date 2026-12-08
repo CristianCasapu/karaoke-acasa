@@ -154,4 +154,13 @@ class CleanupPlannerTest {
         assertEquals(Identity("Orizont", "Zile de vara", Source.RULES), named.identity)
         assertNull(named.meta)
     }
+
+    /** Owner, 2026-12-08: the provider confirms the name and gives its diacritics, not its capitals or its brackets. */
+    @Test
+    fun aConfirmedNameKeepsTheSongsWriting() = runTest {
+        known["Orizont" to "20 de zile"] = ApiMeta("20 De Zile (Live)", "Orizont", "Zile", 2001, null, "itunes")
+        val item = plan("Orizont - 20 de zile.mp3").single()
+        assertEquals(Identity("Orizont", "20 de zile", Source.PROVIDER), item.identity)
+        assertEquals("Zile", item.meta!!.album)
+    }
 }

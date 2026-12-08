@@ -74,7 +74,8 @@ class CleanupPlanner(
             (runCatching { meta.fetch(artist, title, duration) }.getOrNull() as? MetaResult.Found)?.meta?.takeIf { Titles.same(it.title, title) }
         }
 
-        fun confirmed(m: ApiMeta, artist: String) = Identity(m.artist?.takeIf { it.isNotBlank() } ?: artist, m.title, Source.PROVIDER)
+        // The provider confirms the name and gives its diacritics; the song keeps its own writing (owner, 2026-12-08).
+        fun confirmed(m: ApiMeta, artist: String, title: String) = Identity(m.artist?.takeIf { it.isNotBlank() } ?: artist, Titles.spelling(title, m.title), Source.PROVIDER)
 
         tracks.mapIndexed { i, t ->
             async {
@@ -90,7 +91,7 @@ class CleanupPlanner(
                         out[i] = PlanItem(t.file, id, kind, false, null, find(kind, t, id.artist, id.title))
                     Source.RULES -> {
                         val m = find(kind, t, id.artist, id.title)
-                        if (m != null) out[i] = PlanItem(t.file, confirmed(m, id.artist), kind, false, null, m)
+                        if (m != null) out[i] = PlanItem(t.file, confirmed(m, id.artist, id.title), kind, false, null, m)
                         else waiting[i] = Waiting(i, t, kind, id)
                     }
                     else -> waiting[i] = Waiting(i, t, kind, null)
@@ -117,7 +118,7 @@ class CleanupPlanner(
         w: Waiting,
         a: ApiBatchItem?,
         find: suspend (Kind, Track, String?, String) -> ApiMeta?,
-        confirmed: (ApiMeta, String) -> Identity,
+        confirmed: (ApiMeta, String, String) -> Identity,
     ): PlanItem {
         fun item(id: Identity?, unsure: Boolean, skip: String? = null, m: ApiMeta? = null, choices: List<Identity> = emptyList()) =
             PlanItem(w.t.file, id, w.kind, unsure, skip, m, if (unsure) choices.distinct().ifEmpty { listOfNotNull(id) } else emptyList())
@@ -132,14 +133,14 @@ class CleanupPlanner(
             val swapped = fold(aiArtist) == fold(rules.title) && fold(aiTitle) == fold(rules.artist)
             return when {
                 same -> item(rules, false)
-                swapped -> find(w.kind, w.t, aiArtist, aiTitle)?.let { item(confirmed(it, aiArtist), false, m = it) }
+                swapped -> find(w.kind, w.t, aiArtist, aiTitle)?.let { item(confirmed(it, aiArtist, aiTitle), false, m = it) }
                     ?: item(ai, true, choices = listOf(ai, rules))
                 else -> item(rules, true, choices = listOf(rules, ai))
             }
         }
         if (a.status != "ok" || aiTitle == null) return item(null, false, UNREADABLE)
         if (aiArtist == null) return item(null, false, NO_ARTIST)
-        return find(w.kind, w.t, aiArtist, aiTitle)?.let { item(confirmed(it, aiArtist), false, m = it) }
+        return find(w.kind, w.t, aiArtist, aiTitle)?.let { item(confirmed(it, aiArtist, aiTitle), false, m = it) }
             ?: item(Identity(aiArtist, aiTitle, Source.AI), true)
     }
 }

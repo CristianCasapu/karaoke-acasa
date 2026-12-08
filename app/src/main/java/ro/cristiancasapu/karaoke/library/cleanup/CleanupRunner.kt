@@ -18,6 +18,7 @@ import ro.cristiancasapu.karaoke.meta.Covers
 import ro.cristiancasapu.karaoke.meta.MetaStore
 import ro.cristiancasapu.karaoke.meta.Origin
 import ro.cristiancasapu.karaoke.meta.SongInfo
+import ro.cristiancasapu.karaoke.meta.Titles
 import ro.cristiancasapu.karaoke.meta.withoutBorrowed
 import java.io.File
 
@@ -206,7 +207,9 @@ class CleanupRunner(
         }
         // What an answer about another title had brought is not carried over as the song's own (owner, 2026-12-08).
         val own = infoBefore?.withoutBorrowed()
-        store.put(file.path, SongInfo(id.title, id.artist, m?.album ?: own?.album, m?.year ?: own?.year, true, origin, titleChecked = true))
+        // The same song under the same title keeps what the app knows about who wrote it; another title starts clean.
+        val kept = own?.takeIf { it.title == null || Titles.same(it.title, id.title) } ?: SongInfo()
+        store.put(file.path, kept.copy(title = id.title, artist = id.artist, album = m?.album ?: own?.album, year = m?.year ?: own?.year, checked = true, origin = origin, titleChecked = true))
         scan(listOf(it.from.path, file.path).distinct())
         val failed = wrote as? WriteResult.Failed
         val line = ReportLine(it.from.name, file.name, if (it.unsure) LineStatus.UNSURE else LineStatus.RENAMED,

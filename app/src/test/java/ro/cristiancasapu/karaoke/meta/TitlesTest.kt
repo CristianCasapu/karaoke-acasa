@@ -1,5 +1,6 @@
 package ro.cristiancasapu.karaoke.meta
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,5 +37,26 @@ class TitlesTest {
         assertFalse(Titles.same(null, "Norii"))
         assertFalse(Titles.same("Norii", " "))
         assertFalse(Titles.same("!!!", "???"))
+    }
+
+    /**
+     * Owner, 2026-12-08 (library organising): the song keeps the way its title is written; from the server's
+     * spelling only the diacritics are taken. "20 de zile" does not become "20 De Zile".
+     */
+    @Test
+    fun theSongKeepsItsWritingAndGetsTheDiacritics() {
+        assertEquals("20 de zile", Titles.spelling("20 de zile", "20 De Zile"))
+        assertEquals("Norii tăi", Titles.spelling("Norii tai", "Norii Tăi"))
+        assertEquals("norii tăi", Titles.spelling("norii tai", "Norii tăi (Live)"))
+        assertEquals("OMULE ÎN LUME", Titles.spelling("OMULE IN LUME", "Omule în lume"))
+        assertEquals("Ți-am dat un inel", Titles.spelling("Ti-am dat un inel", "Ți-am dat un inel [Official Video]"))
+        assertEquals("Acasă, dorului", Titles.spelling("Acasa, dorului", "ACASĂ DORULUI"))
+    }
+
+    @Test
+    fun wordsJoinedAnotherWayTakeTheServersSpellingWithoutBrackets() {
+        assertEquals("Ți-am dat un inel", Titles.spelling("Ti am dat un inel", "Ți-am dat un inel (Live)"))
+        // not the same title at all: nothing is taken
+        assertEquals("20 de zile", Titles.spelling("20 de zile", "100 de zile"))
     }
 }

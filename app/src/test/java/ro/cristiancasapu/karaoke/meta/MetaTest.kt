@@ -355,7 +355,8 @@ class MetaTest {
         val m = ApiMeta("Norii tăi (Live)", "Orizont", "Undeva departe", 1996, null, "itunes")
         val info = repo(store, MetaResult.Found(m)).ensure(Track(audio, "Norii tai", "Orizont", 1, 0, tagged = true), TitleGuess("Orizont", "Norii tai"))!!
         assertFalse(info.otherTitle)
-        assertEquals("Norii tăi (Live)", info.title)
+        // the song's own writing, with the diacritics the server knows; "(Live)" is not its name
+        assertEquals("Norii tăi", info.title)
         assertEquals("Undeva departe", CreditRules.wantedTags(info)!!.album)
     }
 
@@ -460,5 +461,16 @@ class MetaTest {
         val borrowed = SongInfo(album = "Alt album", year = 2019, lyricist = listOf("Alt Textier"), lyricistSource = "page", otherTitle = true, origin = Origin.AI, title = "Ceva", artist = "Cineva", creditsAsked = 2)
         val owned = borrowed.ownedBy("Orizont", "20 de zile")
         assertEquals(SongInfo(title = "20 de zile", artist = "Orizont", origin = Origin.OWNER, checked = true), owned)
+    }
+
+    @Test
+    fun theServersCapitalsDoNotRenameTheSong() = runTest {
+        val audio = song("Orizont - 20 de zile.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val m = ApiMeta("20 De Zile", "Orizont", "Zile", 2001, null, "itunes")
+        val t = Track(audio, "20 de zile", "Orizont", 1, 0, tagged = false)
+        val info = repo(store, MetaResult.Found(m)).ensure(t, TitleGuess("Orizont", "20 de zile"))!!
+        assertEquals("20 de zile", info.title)
+        assertEquals("20 de zile", t.with(info).title)
     }
 }
