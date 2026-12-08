@@ -118,6 +118,8 @@ fun PlayerScreen(
     onShareLyrics: (() -> Unit)? = null,
     onShareAudio: (() -> Unit)? = null,
     negative: Boolean = false,
+    /** "Scrie versurile": opens the empty editor (null for a song from a link). */
+    onWriteLyrics: (() -> Unit)? = null,
 ) {
     var position by remember { mutableLongStateOf(0L) }
     var starsDialog by remember { mutableStateOf(false) }
@@ -147,7 +149,7 @@ fun PlayerScreen(
             // Big cover only on a tablet held sideways, where it still leaves a real square once the controls fit.
             val big = wide && maxHeight >= 640.dp
             val dialogs = rememberLyricsDialogs()
-            val actions = lyricsActions(lyrics, dialogs, onSearchAgain, onEdit, manualGuess, versions)
+            val actions = lyricsActions(lyrics, dialogs, onSearchAgain, onEdit, manualGuess, versions, onWriteLyrics)
             val menu: @Composable () -> Unit = {
                 PlayerMenu(
                     fontSp, onFontChange, karaoke, synced != null, onKaraokeChange, actions, onSettings, onStop, activity, onActivity,
@@ -161,7 +163,7 @@ fun PlayerScreen(
             val panel: @Composable (Modifier) -> Unit = { m ->
                 LyricsPanel(
                     lyrics, fontSp, karaoke, current, onFontChange, onKaraokeChange, onSearchAgain, onEdit,
-                    m.testTag("lyrics-area"), manualGuess, onManualSearch, versions, dialogs,
+                    m.testTag("lyrics-area"), manualGuess, onManualSearch, versions, dialogs, onWriteLyrics,
                 )
             }
             // The two rating buttons with text get a row only where it costs the lyrics nothing (spec „Favorite și stele”).

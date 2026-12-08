@@ -118,12 +118,14 @@ fun LyricsPanel(
     onManualSearch: (String?, String) -> Unit = { _, _ -> },
     versions: VersionActions = VersionActions(),
     dialogs: LyricsDialogs = rememberLyricsDialogs(),
+    /** "Scrie versurile" (owner, 2026-12-08): opens the empty editor; null for a song without a file. */
+    onWrite: (() -> Unit)? = null,
 ) {
     val choosing = state as? LyricsUi.Versions
     // Under the window stay the lyrics the song already has; without any, what was found waits here (#54).
     val under = choosing?.back ?: state
     var pendingManual by remember { mutableStateOf<TitleGuess?>(null) }
-    val actions = lyricsActions(state, dialogs, onSearchAgain, onEdit, manualGuess, versions)
+    val actions = lyricsActions(state, dialogs, onSearchAgain, onEdit, manualGuess, versions, onWrite)
     // Shown lyrics have the whole area: their actions, the text size and karaoke are in the player's ⋮ (spec 5.3).
     // When there are no lyrics to read, the buttons that lead on stay here, where the owner is looking.
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -143,6 +145,7 @@ fun LyricsPanel(
                     under.guess,
                     onSearch = { versions.search(under.guess) },
                     onFix = { dialogs.manual = under.guess },
+                    onWrite = actions.write,
                 )
             }
         }
@@ -171,6 +174,7 @@ fun LyricsPanel(
                     Text(stringResource(R.string.lyrics_search_manual))
                 }
             }
+            actions.write?.let { a -> WriteButton(a) }
         }
         if (under !is LyricsUi.Shown && under !is LyricsUi.Loading && under !is LyricsUi.Suggest) {
             if (short) {
@@ -251,7 +255,16 @@ private fun Waiting(count: Int, onReopen: () -> Unit) {
 }
 
 @Composable
-private fun Suggestion(guess: TitleGuess, onSearch: () -> Unit, onFix: () -> Unit) {
+private fun WriteButton(onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = TOUCH)) {
+        Icon(Icons.Filled.Edit, null)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.lyrics_write), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun Suggestion(guess: TitleGuess, onSearch: () -> Unit, onFix: () -> Unit, onWrite: (() -> Unit)? = null) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -279,6 +292,8 @@ private fun Suggestion(guess: TitleGuess, onSearch: () -> Unit, onFix: () -> Uni
                 Text(stringResource(R.string.suggest_search), style = MaterialTheme.typography.titleMedium)
             }
         }
+        // The last way on: when the names are right and nobody has the lyrics, the owner writes them.
+        onWrite?.let { WriteButton(it) }
     }
 }
 

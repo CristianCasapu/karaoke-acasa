@@ -127,6 +127,8 @@
     <string name="song_title">Titlu</string>
     <string name="search">Caută</string>
     <string name="lyrics_edit">Editează versurile</string>
+    <string name="lyrics_write">Scrie versurile</string>
+    <string name="editor_write_hint">Scrie sau lipește versurile aici. Lasă un rând gol între strofe.</string>
     <string name="diacritics_note">Diacritice adăugate automat</string>
     <string name="refresh_edited_title">Înlocuiești versurile?</string>
     <string name="refresh_edited_body">Ai corectat aceste versuri. Le înlocuiești cu cele de pe internet?</string>

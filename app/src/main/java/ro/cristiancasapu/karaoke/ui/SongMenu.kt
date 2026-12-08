@@ -42,7 +42,7 @@ import ro.cristiancasapu.karaoke.meta.SongInfo
 import java.util.Locale
 
 /** What the ⋮ of a song row offers (owner, 2026-12-07, #44). */
-enum class SongAction { MOVE, STARS, KIND, RENAME, DELETE, SELECT, LYRICS, DETAILS, SHARE_LYRICS, SHARE_AUDIO }
+enum class SongAction { MOVE, STARS, KIND, RENAME, DELETE, SELECT, LYRICS, DETAILS, SHARE_LYRICS, SHARE_AUDIO, WRITE_LYRICS }
 
 /** The ⋮ on a song row: the song's own actions, without the long press. Deleting the song that plays is off. */
 @Composable
@@ -79,7 +79,8 @@ fun SongMenuButton(
                 SongAction.DELETE to R.string.delete_menu,
                 SongAction.SELECT to R.string.select_one,
                 SongAction.LYRICS to R.string.lyrics_again,
-                (SongAction.SHARE_LYRICS to R.string.share_lyrics).takeIf { hasLyrics },
+                // With lyrics next to it the song sends them; without, the owner can write them (2026-12-08).
+                if (hasLyrics) SongAction.SHARE_LYRICS to R.string.share_lyrics else SongAction.WRITE_LYRICS to R.string.lyrics_write,
                 SongAction.SHARE_AUDIO to if (negative) R.string.share_negative else R.string.share_song,
                 SongAction.DETAILS to R.string.details,
             )

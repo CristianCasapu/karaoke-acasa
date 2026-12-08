@@ -166,6 +166,8 @@ fun LibraryScreen(
     onKaraoke: (Boolean) -> Unit = {},
     onShareLyrics: (Track) -> Unit = {},
     onShareAudio: (Track) -> Unit = {},
+    /** "Scrie versurile", on a song with no lyrics next to it. */
+    onWriteLyrics: (Track) -> Unit = {},
     /** #49: "Caută informațiile" from a song's Detalii. */
     onSearchInfo: (Track, ro.cristiancasapu.karaoke.lyrics.TitleGuess) -> Unit = { _, _ -> },
     /** #44 "Detalii": what the server found about the song (album, year), if anything. */
@@ -471,6 +473,7 @@ fun LibraryScreen(
                                                         SongAction.DETAILS -> details = t
                                                         SongAction.SHARE_LYRICS -> onShareLyrics(t)
                                                         SongAction.SHARE_AUDIO -> onShareAudio(t)
+                                                        SongAction.WRITE_LYRICS -> onWriteLyrics(t)
                                                     }
                                                 }
                                             } },

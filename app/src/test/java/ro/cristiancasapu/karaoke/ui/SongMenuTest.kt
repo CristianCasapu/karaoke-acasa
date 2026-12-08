@@ -51,6 +51,7 @@ class SongMenuTest {
     private var karaoke: Boolean? = null
     private var sharedLyrics: Track? = null
     private var sharedAudio: Track? = null
+    private var wrote: Track? = null
     private fun onDisk(n: Int) = song(n, File(tmp.root, "Melodia numărul $n.mp3").apply { writeText("audio") })
 
     private fun library(songs: List<Track>, playing: String? = null, step: UiStep = UiStep.SMALL, info: SongInfo? = null) = rule.setContent {
@@ -66,6 +67,7 @@ class SongMenuTest {
                     onDelete = { deleted = it }, onLyricsAgain = { again = it }, infoOf = { info },
                     marks = marks, karaoke = karaokeOn, onKaraoke = { karaoke = it },
                     onShareLyrics = { sharedLyrics = it }, onShareAudio = { sharedAudio = it },
+                    onWriteLyrics = { wrote = it },
                 )
             }
         }
@@ -274,5 +276,21 @@ class SongMenuTest {
         rule.onNodeWithText("Trimite melodia").assertDoesNotExist()
         rule.onNodeWithText("Trimite negativul").performClick()
         assertEquals(s, sharedAudio)
+    }
+
+    /** Owner, 2026-12-08: lyrics that are not there and cannot be found are written by hand. */
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun aSongWithoutLyricsCanGetThemWritten() {
+        val with = onDisk(1)
+        ro.cristiancasapu.karaoke.lyrics.Sidecar.txt(with.file).writeText("Un vers\n")
+        val without = onDisk(2)
+        library(listOf(with, without))
+        openMenu(1)
+        rule.onNodeWithText("Scrie versurile").assertDoesNotExist()
+        rule.onNodeWithText("Detalii").performClick()
+        rule.onNodeWithText("Închide").performClick()
+        openMenu(2)
+        rule.onNodeWithText("Scrie versurile").performClick()
+        assertEquals(without, wrote)
     }
 }

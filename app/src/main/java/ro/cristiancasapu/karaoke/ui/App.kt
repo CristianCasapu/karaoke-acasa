@@ -66,7 +66,12 @@ sealed interface Screen {
     data object Library : Screen
     data object Player : Screen
     /** A snapshot taken when "Editează" is tapped: song changes do not touch the editor. */
-    data class Editor(val path: String, val lyrics: ro.cristiancasapu.karaoke.lyrics.Lyrics) : Screen
+    data class Editor(val path: String, val lyrics: ro.cristiancasapu.karaoke.lyrics.Lyrics, val back: Screen = Player) : Screen {
+        companion object {
+            /** "Scrie versurile": the editor with nothing in it, for a song without lyrics. */
+            fun empty(path: String, back: Screen) = Editor(path, ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), ""), back)
+        }
+    }
     data object Settings : Screen
     data object About : Screen
     data object Negative : Screen
@@ -206,6 +211,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onDelete = vm::trash, onFindAll = { vm.findAll(it) }, onLyricsAgain = vm::lyricsAgain, onSearchInfo = { t, g -> vm.searchInfo(t.file.path, g) },
             karaoke = prefs.karaoke, onKaraoke = { vm.setKaraoke(it) },
             onShareLyrics = { vm.shareLyrics(it.file.path) },
+            onWriteLyrics = { vm.screen.value = Screen.Editor.empty(it.file.path, Screen.Library) },
             onShareAudio = { t -> vm.shareAudio(t.file.path, ro.cristiancasapu.karaoke.library.Kinds.of(t, prefs.kindMarks) == ro.cristiancasapu.karaoke.library.Kind.NEGATIVE) },
             infoOf = { meta[it] },
             creditsOf = { vm.shownCredits(it) },
@@ -225,6 +231,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
                 onShareLyrics = local?.let { p -> { vm.shareLyrics(p) } },
                 onShareAudio = local?.let { p -> { vm.shareAudio(p, negativeNow) } },
                 negative = negativeNow,
+                onWriteLyrics = local?.let { p -> { vm.screen.value = Screen.Editor.empty(p, Screen.Player) } },
                 transpose = if (now.path == null) null else TransposeUi(
                     vm.transposeNow.collectAsState().value, vm.transposeOwn.collectAsState().value, prefs.transposeGeneral,
                     onSet = { n -> vm.transposeBy(n - vm.transposeNow.value) }, onReset = vm::transposeReset,
@@ -262,8 +269,8 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             var saveError by remember { mutableStateOf<String?>(null) }
             EditorScreen(
                 ed.lyrics, prefs.fontSp,
-                onSave = { edited -> scope.launch { saveError = vm.saveEdited(ed.path, edited); if (saveError == null) vm.screen.value = Screen.Player } },
-                onClose = { vm.screen.value = Screen.Player },
+                onSave = { edited -> scope.launch { saveError = vm.saveEdited(ed.path, edited); if (saveError == null) vm.screen.value = ed.back } },
+                onClose = { vm.screen.value = ed.back },
             )
             saveError?.let { MessageDialog(it) { saveError = null } }
         }

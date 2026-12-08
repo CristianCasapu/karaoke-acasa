@@ -1193,6 +1193,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!ok) return str(R.string.save_failed)
         if (!edited.synced) settings.markEdited(path, true)
         if (path == lyricsFor) _lyrics.value = LyricsUi.Shown(edited, true)
+        // Lyrics written from the library: the list shows the song's mark at once.
+        _lyricsSaved.update { it + 1 }
         return null
     }
 

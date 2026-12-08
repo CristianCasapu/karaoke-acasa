@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -66,6 +67,8 @@ fun EditorScreen(
             if (original.synced) addAll(original.lines.map { TextFieldValue(it.text) }) else add(TextFieldValue(Edits.editableText(original)))
         }
     }
+    // "Scrie versurile": nothing to start from, the owner writes or pastes the whole text.
+    val fresh = !original.synced && original.text.isBlank()
     var focused by remember { mutableIntStateOf(0) }
     var lineFocused by remember { mutableStateOf(false) }
     var find by remember { mutableStateOf("") }
@@ -88,7 +91,7 @@ fun EditorScreen(
     }
 
     ScreenColumn(
-        title = stringResource(R.string.editor_title),
+        title = stringResource(if (fresh) R.string.lyrics_write else R.string.editor_title),
         onBack = { close() },
         scroll = false,
         bottom = {
@@ -98,7 +101,8 @@ fun EditorScreen(
                     val texts = fields.map { it.text }
                     onSave(if (original.synced) Edits.applyLines(original, texts) else Edits.applyText(original, texts.single()))
                 },
-                enabled = dirty,
+                // A new text of only spaces and empty rows is not lyrics.
+                enabled = dirty && (!fresh || fields.any { it.text.isNotBlank() }),
                 modifier = Modifier.heightIn(min = TOUCH),
             ) { Text(stringResource(R.string.save)) }
         },
@@ -163,11 +167,12 @@ fun EditorScreen(
                     }
                 }
             } else {
+                if (fresh && !compact) Text(stringResource(R.string.editor_write_hint), style = MaterialTheme.typography.bodyLarge)
                 OutlinedTextField(
                     value = fields[0],
                     onValueChange = { fields[0] = it },
                     textStyle = MaterialTheme.typography.titleLarge.copy(fontSize = fontSp.coerceAtLeast(24).sp, lineHeight = (fontSp.coerceAtLeast(24) * 1.25f).sp),
-                    modifier = Modifier.aboveKeyboard().weight(1f).fillMaxWidth().onFocusChanged { if (it.isFocused) { focused = 0; lineFocused = true } },
+                    modifier = Modifier.aboveKeyboard().weight(1f).fillMaxWidth().testTag("editor-text").onFocusChanged { if (it.isFocused) { focused = 0; lineFocused = true } },
                 )
             }
         }

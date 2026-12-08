@@ -52,6 +52,8 @@ data class LyricsActions(
     val otherVersions: (() -> Unit)? = null,
     val manual: (() -> Unit)? = null,
     val edit: (() -> Unit)? = null,
+    /** Owner, 2026-12-08: "Scrie versurile", for a song whose lyrics are not there and cannot be found. */
+    val write: (() -> Unit)? = null,
 )
 
 /** The dialogs the lyrics actions open: shared by the ⋮ menu and the buttons of the "not found" states. */
@@ -71,6 +73,8 @@ fun lyricsActions(
     onEdit: () -> Unit,
     manualGuess: () -> TitleGuess,
     versions: VersionActions,
+    /** Opens the empty editor; null when the song has no file to write the lyrics next to. */
+    onWrite: (() -> Unit)? = null,
 ): LyricsActions {
     val shown = state as? LyricsUi.Shown
     val busy = state is LyricsUi.Loading || state is LyricsUi.Suggest
@@ -81,6 +85,8 @@ fun lyricsActions(
         otherVersions = shown?.let { { versions.search(null) } },
         manual = if (busy) null else { { dialogs.manual = manualGuess() } },
         edit = shown?.let { onEdit },
+        // Not while a search runs, and not over versions that wait to be chosen.
+        write = onWrite.takeIf { shown == null && state !is LyricsUi.Loading && state !is LyricsUi.Versions },
     )
 }
 
@@ -188,6 +194,7 @@ fun PlayerMenu(
             item(R.string.lyrics_other_versions, Icons.AutoMirrored.Filled.List, lyricsActions.otherVersions)
             item(R.string.lyrics_search_manual, Icons.Filled.Search, lyricsActions.manual)
             item(R.string.lyrics_edit, Icons.Filled.Edit, lyricsActions.edit)
+            item(R.string.lyrics_write, Icons.Filled.Edit, lyricsActions.write)
             item(R.string.share_lyrics, Icons.Filled.Share, onShareLyrics)
             item(shareAudioLabel, Icons.Filled.Share, onShareAudio)
             HorizontalDivider()
