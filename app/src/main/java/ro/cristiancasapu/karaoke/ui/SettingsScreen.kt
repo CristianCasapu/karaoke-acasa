@@ -58,6 +58,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.platform.testTag
 import ro.cristiancasapu.karaoke.R
 import ro.cristiancasapu.karaoke.settings.Prefs
 
@@ -76,6 +79,9 @@ fun SettingsScreen(
     onLyricsShare: (Int) -> Unit = {},
     /** #41: the step every song plays at unless the player gave it its own. */
     onTransposeGeneral: (Int) -> Unit = {},
+    /** Owner, 2026-12-08: the karaoke switch (the same one as in the song's menu) and auto-play. */
+    onKaraoke: (Boolean) -> Unit = {},
+    onAutoPlay: (Boolean) -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
     var url by remember { mutableStateOf(prefs.apiUrl) }
@@ -159,6 +165,10 @@ fun SettingsScreen(
             }
             result?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             HorizontalDivider()
+            SectionTitle(stringResource(R.string.settings_playback_title))
+            SwitchRow("set-karaoke", R.string.settings_karaoke, R.string.settings_karaoke_hint, prefs.karaoke, onKaraoke)
+            SwitchRow("set-autoplay", R.string.settings_autoplay, R.string.settings_autoplay_hint, prefs.autoPlay, onAutoPlay)
+            HorizontalDivider()
             SectionTitle(stringResource(R.string.play_mode_title))
             Column(Modifier.selectableGroup()) {
                 listOf(
@@ -209,5 +219,21 @@ fun SettingsScreen(
             OutlinedButton(onClick = onAddRoot, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.add_folder)) }
             extra()
         }
+    }
+}
+
+/** One switch of Settings: the whole row is the touch target; the hint says what "off" means. */
+@Composable
+private fun SwitchRow(tag: String, label: Int, hint: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = TOUCH).toggleable(checked, role = Role.Switch, onValueChange = onChange).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(hint), style = MaterialTheme.typography.bodyLarge)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

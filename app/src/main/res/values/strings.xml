@@ -180,6 +180,11 @@
     <string name="update_ready_title">Versiunea %1$s e gata</string>
     <string name="update_ready_body">Am descărcat versiunea nouă a aplicației. Apasă „Instalează acum”, apoi confirmă în fereastra Android.</string>
     <string name="install_now">Instalează acum</string>
+    <string name="settings_playback_title">Redare</string>
+    <string name="settings_karaoke">Mod karaoke</string>
+    <string name="settings_karaoke_hint">Versul cântat e evidențiat, la piesele cu versuri cu timpi.</string>
+    <string name="settings_autoplay">Redare automată</string>
+    <string name="settings_autoplay_hint">Oprită: fiecare piesă se încarcă și așteaptă să apeși Play.</string>
     <string name="play_mode_title">La finalul piesei</string>
     <string name="play_mode_next">Începe următoarea piesă</string>
     <string name="play_mode_repeat">Repetă aceeași piesă</string>

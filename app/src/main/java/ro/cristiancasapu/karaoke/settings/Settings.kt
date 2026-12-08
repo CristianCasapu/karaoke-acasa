@@ -34,6 +34,8 @@ data class Prefs(
     val sort: Sort = Sort.AZ,
     val fontSp: Int = FONT_DEFAULT,
     val karaoke: Boolean = false,
+    /** Owner, 2026-12-08: off means every song is loaded and waits for Play, wherever it comes from. */
+    val autoPlay: Boolean = false,
     val musicRoot: String? = null,
     /** All music folders, in the order the owner added them; the first one holds "Negative". */
     val musicRoots: List<String> = emptyList(),
@@ -85,6 +87,7 @@ class Settings(
         val sort = stringPreferencesKey("sort")
         val font = intPreferencesKey("font_sp")
         val karaoke = booleanPreferencesKey("karaoke")
+        val autoPlay = booleanPreferencesKey("auto_play")
         val root = stringPreferencesKey("music_root")
         val roots = stringPreferencesKey("music_roots")
         val edited = stringSetPreferencesKey("edited_txt")
@@ -112,6 +115,7 @@ class Settings(
         sort = p[K.sort]?.let { runCatching { Sort.valueOf(it) }.getOrNull() } ?: Sort.AZ,
         fontSp = (p[K.font] ?: Prefs.FONT_DEFAULT).coerceIn(Prefs.FONT_MIN, Prefs.FONT_MAX),
         karaoke = p[K.karaoke] ?: false,
+        autoPlay = p[K.autoPlay] ?: false,
         musicRoot = p[K.root],
         musicRoots = p[K.roots]?.split("\n")?.filter { it.isNotBlank() } ?: listOfNotNull(p[K.root]),
         editedTxt = p[K.edited].orEmpty(),
@@ -140,6 +144,7 @@ class Settings(
     suspend fun setSort(v: Sort) = context.store.edit { it[K.sort] = v.name }
     suspend fun setFont(v: Int) = context.store.edit { it[K.font] = v.coerceIn(Prefs.FONT_MIN, Prefs.FONT_MAX) }
     suspend fun setKaraoke(v: Boolean) = context.store.edit { it[K.karaoke] = v }
+    suspend fun setAutoPlay(v: Boolean) = context.store.edit { it[K.autoPlay] = v }
     suspend fun setMusicRoot(v: String) = addMusicRoot(v)
     suspend fun addMusicRoot(v: String) = context.store.edit {
         val cur = it[K.roots]?.split("\n")?.filter { r -> r.isNotBlank() } ?: listOfNotNull(it[K.root])
