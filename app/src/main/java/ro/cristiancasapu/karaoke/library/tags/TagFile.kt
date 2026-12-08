@@ -22,11 +22,15 @@ import java.nio.file.StandardCopyOption
 import java.util.logging.Level
 import java.util.logging.Logger
 
-class Tags(val artist: String?, val title: String?, val album: String?, val year: Int?, val cover: ByteArray?) {
-    override fun toString() = "Tags($artist, $title, $album, $year, cover=${cover?.size})"
+class Tags(
+    val artist: String?, val title: String?, val album: String?, val year: Int?, val cover: ByteArray?,
+    /** #54: who wrote the verses and the music, each as one text (several names joined with ", "). */
+    val lyricist: String? = null, val composer: String? = null,
+) {
+    override fun toString() = "Tags($artist, $title, $album, $year, cover=${cover?.size}, $lyricist, $composer)"
 }
 
-enum class Field { ARTIST, TITLE, ALBUM, YEAR, COVER }
+enum class Field { ARTIST, TITLE, ALBUM, YEAR, COVER, LYRICIST, COMPOSER }
 
 sealed interface WriteResult {
     data class Ok(val before: Tags) : WriteResult
@@ -51,26 +55,45 @@ object TagFile {
 
     private fun tagsOf(t: Tag?): Tags {
         if (t == null) return Tags(null, null, null, null, null)
-        fun get(k: FieldKey) = runCatching { t.getFirst(k) }.getOrNull()?.trim()?.takeUnless { it.isEmpty() }
-        val year = get(FieldKey.YEAR)?.let { Regex("""\d{4}""").find(it)?.value?.toInt() }
-        return Tags(get(FieldKey.ARTIST), get(FieldKey.TITLE), get(FieldKey.ALBUM), year, runCatching { t.firstArtwork?.binaryData }.getOrNull())
+        fun text(k: FieldKey) = runCatching { t.getFirst(k) }.getOrNull()?.trim()?.takeUnless { it.isEmpty() }
+        val year = text(FieldKey.YEAR)?.let { Regex("""\d{4}""").find(it)?.value?.toInt() }
+        return Tags(
+            text(FieldKey.ARTIST), text(FieldKey.TITLE), text(FieldKey.ALBUM), year, runCatching { t.firstArtwork?.binaryData }.getOrNull(),
+            lyricist = text(FieldKey.LYRICIST), composer = text(FieldKey.COMPOSER),
+        )
     }
 
-    /** Undo: the file gets exactly [old] back; fields [old] does not have are removed. */
-    fun restore(f: File, old: Tags): WriteResult = write(f, old, Field.entries.toSet(), clear = true)
+    /** What the cleanup writes and its journal remembers; the credits (#54) are not among them. */
+    val BASIC = setOf(Field.ARTIST, Field.TITLE, Field.ALBUM, Field.YEAR, Field.COVER)
 
-    fun write(f: File, new: Tags, overwrite: Set<Field>, clear: Boolean = false): WriteResult =
-        FileLocks.withPath(f.path) { writeLocked(f, new, overwrite, clear) }
+    /**
+     * Undo: of [fields], the file gets exactly what [old] has; those [old] does not have are removed. The other
+     * fields stay as they are: undoing a cleanup never takes away credits written since.
+     */
+    fun restore(f: File, old: Tags, fields: Set<Field> = BASIC): WriteResult =
+        FileLocks.withPath(f.path) { writeLocked(f, old, fields, clear = true, keepFrames = false) }
 
-    private fun writeLocked(f: File, new: Tags, overwrite: Set<Field>, clear: Boolean): WriteResult {
+    /**
+     * [keepFrames]: for writes nobody asked for one by one (the credits): an mp3 whose tag holds frames the library
+     * would not write back is refused, as for the stars (plan reparații C5).
+     */
+    fun write(f: File, new: Tags, overwrite: Set<Field>, clear: Boolean = false, keepFrames: Boolean = false): WriteResult =
+        FileLocks.withPath(f.path) { writeLocked(f, new, overwrite, clear, keepFrames) }
+
+    private fun writeLocked(f: File, new: Tags, overwrite: Set<Field>, clear: Boolean, keepFrames: Boolean): WriteResult {
         if (!supports(f)) return WriteResult.Failed("format")
         val copy = File(f.parentFile, ".${f.name}.tmp")
         try {
             val before = tagsOf(AudioFileIO.read(f).tag)
+            val want = if (clear) restored(before, new, overwrite) else merge(before, new, overwrite)
+            // The file already says all this: nothing to write, so no copy, no new MediaStore row, no new date.
+            if (same(before, want, clear = true)) return WriteResult.Ok(before)
+            val rawBefore = if (keepFrames) rawFrames(f)?.size ?: return WriteResult.Failed("frames") else 0
             f.copyTo(copy, overwrite = true)
             val af: AudioFile = AudioFileIO.readAs(copy, f.extension.lowercase())
             val tag = af.tagOrCreateAndSetDefault
-            val want = if (clear) new else merge(before, new, overwrite)
+            if (keepFrames && tag is ID3v22Tag) return WriteResult.Failed("format").also { copy.delete() }
+            val heldBefore = tag.fieldCount
             fun put(k: FieldKey, old: String?, v: String?) {
                 if (v != null && v != old) tag.setField(k, v)
                 if (v == null && old != null && clear) tag.deleteField(k)
@@ -79,6 +102,8 @@ object TagFile {
             put(FieldKey.TITLE, before.title, want.title)
             put(FieldKey.ALBUM, before.album, want.album)
             put(FieldKey.YEAR, before.year?.toString(), want.year?.toString())
+            put(FieldKey.LYRICIST, before.lyricist, want.lyricist)
+            put(FieldKey.COMPOSER, before.composer, want.composer)
             if (clear && want.cover == null && before.cover != null) tag.deleteArtworkField()
             if (want.cover != null && want.cover !== before.cover) {
                 tag.deleteArtworkField()
@@ -88,7 +113,12 @@ object TagFile {
                     pictureType = 3 // front cover
                 })
             }
+            val added = tag.fieldCount - heldBefore
             AudioFileIO.write(af)
+            // The frames really in the file must be the ones it had plus the ones added: fewer means the library
+            // dropped a frame it could not read (an encrypted one, say), and the owner's file would lose it.
+            if (keepFrames && tag is AbstractID3v2Tag && (rawFrames(copy)?.size ?: -1) < rawBefore + added)
+                return WriteResult.Failed("frames").also { copy.delete() }
             val back = tagsOf(AudioFileIO.readAs(copy, f.extension.lowercase()).tag)
             if (!same(back, want, clear)) return WriteResult.Failed("verify").also { copy.delete() }
             Files.move(copy.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
@@ -96,7 +126,25 @@ object TagFile {
         } catch (e: Exception) {
             copy.delete()
             return WriteResult.Failed(e.javaClass.simpleName + ": " + (e.message ?: ""))
+        } catch (e: OutOfMemoryError) {
+            // A huge file must not take the app down: the write fails, is retried, then given up.
+            copy.delete()
+            return WriteResult.Failed("OutOfMemoryError")
         }
+    }
+
+    /** [before] with the [fields] taken from [old], empty ones included: what an undo leaves in the file. */
+    private fun restored(before: Tags, old: Tags, fields: Set<Field>): Tags {
+        fun <T> pick(field: Field, now: T?, was: T?): T? = if (field in fields) was else now
+        return Tags(
+            pick(Field.ARTIST, before.artist, old.artist),
+            pick(Field.TITLE, before.title, old.title),
+            pick(Field.ALBUM, before.album, old.album),
+            pick(Field.YEAR, before.year, old.year),
+            pick(Field.COVER, before.cover, old.cover),
+            lyricist = pick(Field.LYRICIST, before.lyricist, old.lyricist),
+            composer = pick(Field.COMPOSER, before.composer, old.composer),
+        )
     }
 
     private const val FREEFORM_RATING = "----:com.apple.iTunes:RATING"
@@ -305,11 +353,14 @@ object TagFile {
             pick(Field.ALBUM, old.album, new.album),
             pick(Field.YEAR, old.year, new.year),
             pick(Field.COVER, old.cover, new.cover),
+            lyricist = pick(Field.LYRICIST, old.lyricist, new.lyricist),
+            composer = pick(Field.COMPOSER, old.composer, new.composer),
         )
     }
 
     private fun same(a: Tags, b: Tags, clear: Boolean) = a.artist == b.artist && a.title == b.title && a.album == b.album &&
-        a.year == b.year && (if (b.cover == null) !clear || a.cover == null else a.cover?.contentEquals(b.cover) == true)
+        a.year == b.year && a.lyricist == b.lyricist && a.composer == b.composer &&
+        (if (b.cover == null) !clear || a.cover == null else a.cover?.contentEquals(b.cover) == true)
 
     private fun mime(b: ByteArray) = if (b.size > 3 && b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte()) "image/png" else "image/jpeg"
 }

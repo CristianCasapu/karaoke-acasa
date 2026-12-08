@@ -397,6 +397,10 @@
     <string name="details_format">Formatul: %s</string>
     <string name="details_album">Albumul: %s</string>
     <string name="details_year">Anul: %d</string>
+    <string name="details_lyricist">Versuri: %s</string>
+    <string name="details_composer">Muzica: %s</string>
+    <string name="details_original_artist">Interpret original: %s</string>
+    <string name="details_guessed">%s (probabil)</string>
     <plurals name="trash_confirm">
         <item quantity="one">Muți piesa în coș? O poți recupera din coșul telefonului sau din dosarul „Coș”.</item>
         <item quantity="few">Muți %d piese în coș? Le poți recupera din coșul telefonului sau din dosarul „Coș”.</item>

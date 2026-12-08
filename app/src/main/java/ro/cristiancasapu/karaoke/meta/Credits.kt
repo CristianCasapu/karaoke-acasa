@@ -3,6 +3,7 @@ package ro.cristiancasapu.karaoke.meta
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import ro.cristiancasapu.karaoke.library.tags.Tags
 import ro.cristiancasapu.karaoke.lyrics.ApiLyrics
 
 /** Who wrote a song, with the album and the year, as one answer of the server gives them (#54). */
@@ -14,6 +15,15 @@ data class Credits(
     /** `page`, `genius`, `musicbrainz`, `ai`, `none`: where the names come from. */
     val source: String? = null,
     val originalArtist: String? = null,
+)
+
+/** The credits as "Detalii" shows them (#54): a guessed name is marked, one from the file's own tag never is. */
+data class ShownCredits(
+    val lyricist: String?,
+    val composer: String?,
+    val originalArtist: String?,
+    val lyricistGuessed: Boolean,
+    val composerGuessed: Boolean,
 )
 
 /**
@@ -43,6 +53,13 @@ object CreditRules {
         album = string(a.album)?.take(MAX_ALBUM), year = year(a.year), source = string(a.credits_source),
     )
 
+    /**
+     * The credits a saved version brings. A version found only by its title may be another song with the same name:
+     * its credits are kept only when the server matched the artist and the title, or the owner [chosen] it.
+     */
+    fun ofVersion(v: ro.cristiancasapu.karaoke.lyrics.ApiVersion, chosen: Boolean): Credits =
+        if (chosen || v.sureMatch) ofLyrics(v.lyrics) else Credits()
+
     fun ofMeta(m: ApiMeta): Credits = Credits(
         lyricist = names(m.lyricist), composer = names(m.composer), source = string(m.credits_source),
         originalArtist = string(m.original_artist)?.take(MAX_NAME),
@@ -58,9 +75,11 @@ object CreditRules {
             incoming.isNotEmpty() && (stored.isEmpty() || c.source in FROM_THE_LYRICS_PAGE || (!sure(storedSource) && sure(c.source)))
         val lyricist = takes(info.lyricist, info.lyricistSource, c.lyricist)
         val composer = takes(info.composer, info.composerSource, c.composer)
+        // An album that came along with names the AI guessed is a guess too: it is not kept (D-0010).
+        val trusted = c.source != "ai"
         return info.copy(
-            album = info.album ?: c.album,
-            year = info.year ?: c.year,
+            album = info.album ?: c.album.takeIf { trusted },
+            year = info.year ?: c.year.takeIf { trusted },
             lyricist = if (lyricist) c.lyricist else info.lyricist,
             lyricistSource = if (lyricist) c.source else info.lyricistSource,
             composer = if (composer) c.composer else info.composer,
@@ -78,6 +97,29 @@ object CreditRules {
 
     /** How many times the song counts as asked after an answer whose credits came from [source]. */
     fun askedAfter(before: Int, source: String?): Int = if (sure(source) || source == "ai") 2 else (before + 1).coerceAtMost(2)
+
+    /**
+     * What goes into the file's tags (D-0008): the names only when their source is sure, with the album and the
+     * year the song has. Never the artist, the title or the cover. Null when there is nothing to write.
+     */
+    fun wantedTags(info: SongInfo): Tags? {
+        val lyricist = info.lyricist.takeIf { it.isNotEmpty() && sure(info.lyricistSource) }?.joinToString(", ")
+        val composer = info.composer.takeIf { it.isNotEmpty() && sure(info.composerSource) }?.joinToString(", ")
+        if (lyricist == null && composer == null && info.album == null && info.year == null) return null
+        return Tags(null, null, info.album, info.year, null, lyricist = lyricist, composer = composer)
+    }
+
+    /** What "Detalii" shows: the file's own tag first (never a guess), else what the app knows, a guess marked. */
+    fun shown(tags: Tags?, info: SongInfo?): ShownCredits {
+        fun stored(names: List<String>?) = names?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+        val lyricist = tags?.lyricist ?: stored(info?.lyricist)
+        val composer = tags?.composer ?: stored(info?.composer)
+        return ShownCredits(
+            lyricist, composer, info?.originalArtist,
+            lyricistGuessed = tags?.lyricist == null && lyricist != null && !sure(info?.lyricistSource),
+            composerGuessed = tags?.composer == null && composer != null && !sure(info?.composerSource),
+        )
+    }
 
     /** The `lyricist` of a lyrics request: what the file's tag says, else the stored names when they are sure. */
     fun lyricistParam(tagLyricist: String?, info: SongInfo?): String? {

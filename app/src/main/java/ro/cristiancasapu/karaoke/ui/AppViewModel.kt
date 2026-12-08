@@ -220,16 +220,71 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         },
     )
 
-    /** Writes the queued ratings, except the [loaded] song's; one pass at a time, and never a crash. */
+    /** #54, D-0008: the credits go into the files the way the stars do, after them, in the same pass. */
+    private val creditsWriter = ro.cristiancasapu.karaoke.library.tags.CreditsWriter(
+        pending = { settings.current().creditsPending },
+        credits = { p -> _meta.value[p]?.let { CreditRules.wantedTags(it) } },
+        done = { settings.creditsDone(it) },
+        retry = { p, stamp -> settings.creditsRetry(p, stamp) },
+        index = { files -> withTimeoutOrNull(15_000) { MusicIndex.index(getApplication(), files) } },
+        allowed = { p -> Roots.allows(Roots.normalize(settings.current().musicRoots), p) },
+        written = { p ->
+            // Android dates the rewritten song "now": keep the date it had, for "Cele mai noi".
+            (_library.value as? Library.Ready)?.tracks?.firstOrNull { it.file.path == p }?.let { t ->
+                withContext(Dispatchers.IO) { ro.cristiancasapu.karaoke.library.AddedDates.of(getApplication<Application>().filesDir).keep(p, t.dateAddedSec) }
+            }
+        },
+    )
+
+    /** Writes the queued ratings, then the queued credits, except the [loaded] song's; one pass at a time, and never a crash. */
     private fun flushRatings(loaded: String?) = viewModelScope.launch {
+        // The loaded song is asked again for each file: one started during the pass is left alone.
+        val loadedNow = { if (player.connected.value) player.state.value.path else loaded }
+        ratingFlush.withLock {
+            try {
+                ratingWriter.flush(loadedNow)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w("rating", "scriere eșuată", mapOf("type" to e.javaClass.simpleName))
+            }
+            try {
+                creditsWriter.flush(loadedNow)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w("credits", "scriere eșuată", mapOf("type" to e.javaClass.simpleName))
+            }
+        }
+    }
+
+    /**
+     * A song's stored credits changed ([before] to [after]): when what would go into its file changed too, the file
+     * is queued. Nothing is written here, and never under the player (see [creditsWriter]).
+     */
+    private suspend fun queueCredits(path: String, before: SongInfo?, after: SongInfo) {
         try {
-            // The loaded song is asked again for each file: one started during the pass is left alone.
-            ratingFlush.withLock { ratingWriter.flush { if (player.connected.value) player.state.value.path else loaded } }
+            val want = CreditRules.wantedTags(after) ?: return
+            fun key(t: ro.cristiancasapu.karaoke.library.tags.Tags?) = t?.let { listOf(it.lyricist, it.composer, it.album, it.year) }
+            if (key(before?.let { CreditRules.wantedTags(it) }) == key(want)) return
+            val f = File(path)
+            if (!ro.cristiancasapu.karaoke.library.tags.TagFile.supports(f)) return
+            val stamp = withContext(Dispatchers.IO) { if (f.isFile) f.length() to f.lastModified() else null } ?: return
+            settings.creditsQueue(path, stamp)
+            if (player.connected.value) flushRatings(player.state.value.path)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppLog.w("rating", "scriere eșuată", mapOf("type" to e.javaClass.simpleName))
+            AppLog.w("credits", "necoadă", mapOf("type" to e.javaClass.simpleName))
         }
+    }
+
+    /** #54 "Detalii": who wrote the song: the file's own tag first, else what the app knows (a guess is marked). */
+    suspend fun shownCredits(path: String): ro.cristiancasapu.karaoke.meta.ShownCredits {
+        val tags = withContext(Dispatchers.IO) {
+            runCatching { File(path).takeIf { it.isFile && ro.cristiancasapu.karaoke.library.tags.TagFile.supports(it) }?.let { ro.cristiancasapu.karaoke.library.tags.TagFile.read(it) } }.getOrNull()
+        }
+        return CreditRules.shown(tags, _meta.value[path])
     }
 
     /** [stars] 1–5, or null to remove the rating; saved at once, written to the files later. */
@@ -270,10 +325,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val file = File(path)
         val lyricsApi = LyricsApi(p.apiUrl, token, http)
         val api = MetaApi(p.apiUrl, token, http)
+        val had = _meta.value[path]
         val info = MetaRepository(metaStore, api, api).ensure(track, TitleGuess.from(track.artist, track.title, file.name)) {
             if (track.tagged) null else lyricsApi.parse(file.nameWithoutExtension)?.let { TitleGuess(it.artist, it.title) }
         } ?: return null
         _meta.update { it + (path to info) }
+        queueCredits(path, had, info)
         CoverCache.changed()
         replaceTracks { all -> all.map { if (it.file.path == path) it.with(info) else it } }
         return info
@@ -300,6 +357,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             MetaRepository(metaStore, api, api).details(track, g)
         } ?: return@launch
         _meta.update { it + (path to more) }
+        queueCredits(path, info, more)
         CoverCache.changed()
         replaceTracks { all -> all.map { if (it.file.path == path) it.with(more) else it } }
     }
@@ -605,6 +663,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             settings.remapKinds(paths)
             settings.remapTranspose(paths)
             settings.remapRatings(paths)
+            settings.remapCredits(paths)
             rescan(*(moved.keys + moved.values).toTypedArray())
         }
         return tracks
@@ -645,6 +704,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         settings.remapKinds(paths)
         settings.remapTranspose(paths)
         settings.remapRatings(paths)
+        settings.remapCredits(paths)
     }
 
     /** Moves and renames running now, until their ratings follow the new names: ratings are not pruned meanwhile. */
@@ -818,7 +878,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val r = LyricsSearch.find(api, repo, audio, guess(audio), duration, lyricistFor(path), budget, attended = false)
         logSearch(r, attended = false)
         when (r) {
-            is SearchResult.Saved -> { keepCredits(path, r.version); settings.markChoose(path, false) }
+            is SearchResult.Saved -> { keepCredits(path, r.version, chosen = false); settings.markChoose(path, false) }
             is SearchResult.Choose -> if (withContext(Dispatchers.IO) { repo.readLocal(audio)?.lyrics } == null) settings.markChoose(path, true)
             else -> Unit
         }
@@ -918,8 +978,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** What "Caută manual" starts from: the tags, or the file name. */
     fun lyricsGuess(path: String?): TitleGuess = path?.let { guess(File(it)) } ?: TitleGuess(null, "")
 
-    /** Who wrote the lyrics, for the request: what the app knows for sure (the file's own tag comes first). */
-    private fun lyricistFor(path: String): String? = CreditRules.lyricistParam(null, _meta.value[path])
+    /** Who wrote the lyrics, for the request: the file's own tag first, else what the app knows for sure. */
+    private suspend fun lyricistFor(path: String): String? {
+        val tag = withContext(Dispatchers.IO) {
+            runCatching { File(path).takeIf { it.isFile && ro.cristiancasapu.karaoke.library.tags.TagFile.supports(it) }?.let { ro.cristiancasapu.karaoke.library.tags.TagFile.read(it)?.lyricist } }.getOrNull()
+        }
+        return CreditRules.lyricistParam(tag, _meta.value[path])
+    }
 
     /** The log gets numbers and kinds only: never a title, an artist or a verse. */
     private fun logSearch(r: SearchResult, attended: Boolean) {
@@ -933,14 +998,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         AppLog.i("lyrics", "variante", mapOf("result" to kind, "count" to count, "attended" to attended))
     }
 
-    /** The credits of a saved version go to the song (#54): album and year fill, names by [CreditRules.merge]. */
-    private suspend fun keepCredits(path: String, v: ApiVersion) {
-        val info = withContext(Dispatchers.IO) {
+    /**
+     * The credits of a saved version go to the song (#54): album and year fill, names by [CreditRules.merge]. Those
+     * of a version saved without the owner choosing it count only when the server was sure of the song.
+     */
+    private suspend fun keepCredits(path: String, v: ApiVersion, chosen: Boolean) {
+        val (had, next) = withContext(Dispatchers.IO) {
             val had = metaStore.get(path)
-            val next = CreditRules.merge(had ?: SongInfo(origin = ro.cristiancasapu.karaoke.meta.Origin.NONE), CreditRules.ofLyrics(v.lyrics))
-            if (next == (had ?: SongInfo(origin = ro.cristiancasapu.karaoke.meta.Origin.NONE))) null else next.also { metaStore.put(path, it) }
-        } ?: return
-        _meta.update { it + (path to info) }
+            val base = had ?: SongInfo(origin = ro.cristiancasapu.karaoke.meta.Origin.NONE)
+            val next = CreditRules.merge(base, CreditRules.ofVersion(v, chosen))
+            if (next != base) metaStore.put(path, next)
+            had to next.takeIf { it != base }
+        }
+        if (next == null) return
+        _meta.update { it + (path to next) }
+        queueCredits(path, had, next)
     }
 
     fun loadLyrics(path: String?, force: Boolean = false, manual: TitleGuess? = null) = searchLyrics(path, force, manual, TaskKind.LYRICS)
@@ -986,7 +1058,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 when (r) {
                     is SearchResult.Saved -> {
                         val l = r.loaded.lyrics!!
-                        keepCredits(path, r.version)
+                        keepCredits(path, r.version, chosen = false)
                         settings.markChoose(path, false)
                         if (!l.synced) settings.markEdited(path, false)
                         show(LyricsUi.Shown(l, isEdited(path, l)))
@@ -1029,7 +1101,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val loaded = LyricsRepository().choose(File(path), v.lyrics)
             val l = loaded.lyrics ?: run { _notice.value = message(loaded.problem); return@launch }
-            keepCredits(path, v)
+            keepCredits(path, v, chosen = true)
             settings.markChoose(path, false)
             if (!l.synced) settings.markEdited(path, false)
             forgetListings()

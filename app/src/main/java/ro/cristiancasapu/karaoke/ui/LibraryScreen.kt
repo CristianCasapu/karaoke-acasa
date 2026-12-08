@@ -163,6 +163,8 @@ fun LibraryScreen(
     onSearchInfo: (Track, ro.cristiancasapu.karaoke.lyrics.TitleGuess) -> Unit = { _, _ -> },
     /** #44 "Detalii": what the server found about the song (album, year), if anything. */
     infoOf: (String) -> ro.cristiancasapu.karaoke.meta.SongInfo? = { null },
+    /** #54 "Detalii": who wrote the song (the file's own tag first), asked when the window opens. */
+    creditsOf: suspend (String) -> ro.cristiancasapu.karaoke.meta.ShownCredits? = { null },
 ) {
     // Opens where it was, else on the first music folder, so songs are visible right away (the tree shows the others).
     val startRoot = startDir?.let { s -> roots.firstOrNull { s == it || s.path.startsWith(it.path + File.separator) } }
@@ -511,7 +513,11 @@ fun LibraryScreen(
         val doomed = chosen
         TrashConfirmDialog(doomed.size, onDismiss = { deleting = false; single = null }) { onDelete(doomed); selected = emptySet(); tick++ }
     }
-    details?.let { t -> SongDetailsDialog(t, infoOf(t.file.path), onDismiss = { details = null }, onSearchInfo = { g -> onSearchInfo(t, g) }) }
+    details?.let { t ->
+        var credits by remember(t.file.path) { mutableStateOf<ro.cristiancasapu.karaoke.meta.ShownCredits?>(null) }
+        androidx.compose.runtime.LaunchedEffect(t.file.path) { credits = creditsOf(t.file.path) }
+        SongDetailsDialog(t, infoOf(t.file.path), onDismiss = { details = null }, onSearchInfo = { g -> onSearchInfo(t, g) }, credits = credits)
+    }
     message?.let { MessageDialog(it) { message = null } }
 }
 

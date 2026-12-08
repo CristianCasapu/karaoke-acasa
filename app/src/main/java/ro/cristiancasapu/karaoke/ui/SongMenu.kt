@@ -13,6 +13,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +68,11 @@ internal fun sizeLabel(bytes: Long): String =
 
 /** "Detalii": read-only facts about one song; the album and the year only when the server found them. */
 @Composable
-fun SongDetailsDialog(t: Track, info: SongInfo?, onDismiss: () -> Unit, onSearchInfo: ((ro.cristiancasapu.karaoke.lyrics.TitleGuess) -> Unit)? = null) {
+fun SongDetailsDialog(
+    t: Track, info: SongInfo?, onDismiss: () -> Unit, onSearchInfo: ((ro.cristiancasapu.karaoke.lyrics.TitleGuess) -> Unit)? = null,
+    /** #54: who wrote the song; a name the AI guessed is marked "(probabil)" (D-0010). */
+    credits: ro.cristiancasapu.karaoke.meta.ShownCredits? = null,
+) {
     var searching by remember { mutableStateOf(false) }
     if (searching && onSearchInfo != null) {
         InfoSearchDialog(ro.cristiancasapu.karaoke.lyrics.TitleGuess(t.artist, t.title ?: t.label), onDismiss = { searching = false }) { g ->
@@ -81,11 +87,19 @@ fun SongDetailsDialog(t: Track, info: SongInfo?, onDismiss: () -> Unit, onSearch
         add(stringResource(R.string.details_format, t.file.extension.uppercase(Locale.ROOT)))
         info?.album?.let { add(stringResource(R.string.details_album, it)) }
         info?.year?.let { add(stringResource(R.string.details_year, it)) }
+        if (credits != null) {
+            val guessed = stringResource(R.string.details_guessed)
+            fun marked(v: String, guess: Boolean) = if (guess) String.format(guessed, v) else v
+            credits.lyricist?.let { add(stringResource(R.string.details_lyricist, marked(it, credits.lyricistGuessed))) }
+            credits.composer?.let { add(stringResource(R.string.details_composer, marked(it, credits.composerGuessed))) }
+            credits.originalArtist?.let { add(stringResource(R.string.details_original_artist, it)) }
+        }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(t.label) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { lines.forEach { Text(it, style = MaterialTheme.typography.titleMedium) } } },
+        // Long credits scroll inside the window: the buttons stay in reach.
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { lines.forEach { Text(it, style = MaterialTheme.typography.titleMedium) } } },
         confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.close)) } },
         // #49: album, year and cover by the names the owner gives.
         dismissButton = onSearchInfo?.let { { TextButton(onClick = { searching = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.info_search)) } } },

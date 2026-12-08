@@ -118,6 +118,70 @@ class SongMenuTest {
         rule.onNodeWithText("Durata: 3:20").assertExists()
     }
 
+    // ---- #54: who wrote the song, in "Detalii" ----
+
+    private fun details(credits: ro.cristiancasapu.karaoke.meta.ShownCredits?) = rule.setContent {
+        KaraokeTheme(dark = false) { SongDetailsDialog(song(1), SongInfo(album = "Albumul verii", year = 1998), onDismiss = {}, credits = credits) }
+    }
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun detailsShowTheCredits() {
+        details(ro.cristiancasapu.karaoke.meta.ShownCredits("Ion Pădureanu, Ana Vale", "Dan Munte", "Formația Veche", lyricistGuessed = false, composerGuessed = false))
+        rule.onNodeWithText("Versuri: Ion Pădureanu, Ana Vale").assertIsDisplayed()
+        rule.onNodeWithText("Muzica: Dan Munte").assertIsDisplayed()
+        rule.onNodeWithText("Interpret original: Formația Veche").assertIsDisplayed()
+        rule.onNodeWithText("Albumul: Albumul verii").assertIsDisplayed()
+    }
+
+    /** D-0010: a name the AI guessed says so. */
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun anAiCreditSaysProbabil() {
+        details(ro.cristiancasapu.karaoke.meta.ShownCredits("Poate Cineva", "Dan Munte", null, lyricistGuessed = true, composerGuessed = false))
+        rule.onNodeWithText("Versuri: Poate Cineva (probabil)").assertIsDisplayed()
+        rule.onNodeWithText("Muzica: Dan Munte").assertIsDisplayed()
+        rule.onNodeWithText("Interpret original", substring = true).assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun withoutCreditsDetailsStayAsTheyWere() {
+        details(null)
+        rule.onNodeWithText("Albumul: Albumul verii").assertIsDisplayed()
+        rule.onNodeWithText("Versuri:", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Muzica:", substring = true).assertDoesNotExist()
+    }
+
+    /** The longest credits the server may send (five names of a hundred letters, twice) still leave "Închide" in reach. */
+    @Test @Config(qualifiers = "ro-w360dp-h640dp-port")
+    fun longCreditsStillLeaveTheButtons() {
+        val names = (1..5).joinToString(", ") { n -> "Nume$n " + "a".repeat(94) }
+        details(ro.cristiancasapu.karaoke.meta.ShownCredits(names, names, "Formația Veche", lyricistGuessed = false, composerGuessed = true))
+        rule.onNodeWithText("Închide").assertIsDisplayed()
+        rule.assertAllClickablesAtLeast()
+    }
+
+    /** The library asks for a song's credits when its "Detalii" opens (the file's tag is read then). */
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun detailsAskForTheSongsCredits() {
+        val s = song(1)
+        var asked: String? = null
+        rule.setContent {
+            KaraokeTheme(dark = false) {
+                LibraryScreen(
+                    root = pop, roots = listOf(music), sort = Sort.AZ, entriesOf = { _, _, _ -> listOf(Entry.Song(s)) },
+                    nowPlaying = NowPlaying(null, "", null, false, 0),
+                    onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                    onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                    onSettings = {}, onAbout = {}, refreshKey = 0,
+                    creditsOf = { p -> asked = p; ro.cristiancasapu.karaoke.meta.ShownCredits("Ion Pădureanu", null, null, lyricistGuessed = false, composerGuessed = false) },
+                )
+            }
+        }
+        openMenu(1)
+        rule.onNodeWithText("Detalii").performClick()
+        rule.onNodeWithText("Versuri: Ion Pădureanu").assertIsDisplayed()
+        assertEquals(s.file.path, asked)
+    }
+
     @Test @Config(qualifiers = "ro-w360dp-h640dp-port-420dpi") @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun songRowFitsAtXLargeOnASmallPhone() {
         library(listOf(song(1)), step = UiStep.XLARGE)

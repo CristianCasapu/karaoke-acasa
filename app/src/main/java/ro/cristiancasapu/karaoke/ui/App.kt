@@ -204,6 +204,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             startDir = vm.libraryDir.collectAsState().value,
             onDelete = vm::trash, onFindAll = { vm.findAll(it) }, onLyricsAgain = vm::lyricsAgain, onSearchInfo = { t, g -> vm.searchInfo(t.file.path, g) },
             infoOf = { meta[it] },
+            creditsOf = { vm.shownCredits(it) },
             refreshKey = refresh,
             )
         }

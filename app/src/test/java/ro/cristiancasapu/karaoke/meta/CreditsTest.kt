@@ -137,4 +137,80 @@ class CreditsTest {
         assertFalse(CreditRules.needsAsking(SongInfo(creditsAsked = 2)))
         assertFalse(CreditRules.needsAsking(SongInfo(creditsAsked = 9)))
     }
+
+    // ---- into the file's tags (D-0008) and into "Detalii" (D-0010) ----
+
+    @Test
+    fun wantedTagsJoinTheSureNames() {
+        val t = CreditRules.wantedTags(SongInfo(album = "Albumul verii", year = 1998, lyricist = listOf("A", "B"), lyricistSource = "page", composer = listOf("C"), composerSource = "musicbrainz"))!!
+        assertEquals(listOf("A, B", "C", "Albumul verii", 1998), listOf(t.lyricist, t.composer, t.album, t.year))
+        // Never the artist, the title or the cover: those are the cleanup's to write, with its journal.
+        assertEquals(listOf(null, null, null), listOf(t.artist, t.title, t.cover))
+    }
+
+    @Test
+    fun anAiLyricistIsNeverInTheWantedTags() {
+        assertNull(CreditRules.wantedTags(ai))
+        val t = CreditRules.wantedTags(ai.copy(composer = listOf("Sigur"), composerSource = "genius"))!!
+        assertNull(t.lyricist)
+        assertEquals("Sigur", t.composer)
+    }
+
+    @Test
+    fun nothingSureMeansNothingWanted() {
+        assertNull(CreditRules.wantedTags(SongInfo()))
+        assertNull(CreditRules.wantedTags(SongInfo(lyricist = listOf("Fără sursă"), originalArtist = "Primul")))
+    }
+
+    /** An album that came with names the AI guessed is a guess too: it is not kept, so it never reaches the file. */
+    @Test
+    fun anAiAlbumIsNotKept() {
+        val guessed = CreditRules.merge(SongInfo(), Credits(lyricist = listOf("Ghicit"), album = "Poate", year = 1990, source = "ai"))
+        assertEquals(listOf(null, null), listOf(guessed.album, guessed.year))
+        assertEquals(listOf("Ghicit"), guessed.lyricist)
+        val sure = CreditRules.merge(SongInfo(), Credits(album = "Albumul verii", year = 1998, source = "genius"))
+        assertEquals(listOf("Albumul verii", 1998), listOf(sure.album, sure.year))
+    }
+
+    private fun tags(lyricist: String? = null, composer: String? = null) = ro.cristiancasapu.karaoke.library.tags.Tags(null, null, null, null, null, lyricist = lyricist, composer = composer)
+
+    @Test
+    fun shownCreditsComeFromTheSongsInfo() {
+        val s = CreditRules.shown(null, mb.copy(originalArtist = "Primul"))
+        assertEquals(ShownCredits("Vechi", "Comp", "Primul", lyricistGuessed = false, composerGuessed = false), s)
+    }
+
+    @Test
+    fun anAiCreditIsShownAsAGuess() {
+        val s = CreditRules.shown(tags(), ai.copy(composer = listOf("Sigur"), composerSource = "page"))
+        assertEquals(ShownCredits("Ghicit", "Sigur", null, lyricistGuessed = true, composerGuessed = false), s)
+    }
+
+    @Test
+    fun theTagWinsAndIsNotAGuess() {
+        val s = CreditRules.shown(tags(lyricist = "Din fișier"), ai)
+        assertEquals(ShownCredits("Din fișier", null, null, lyricistGuessed = false, composerGuessed = false), s)
+    }
+
+    @Test
+    fun aSongWithoutCreditsShowsNone() {
+        assertEquals(ShownCredits(null, null, null, lyricistGuessed = false, composerGuessed = false), CreditRules.shown(null, null))
+    }
+
+    /**
+     * A version found only by its title may be another song with the same name (ringtone-api 0.9.0, `match`): saved
+     * by itself, its credits wait. They are kept when the server matched artist and title, or the owner chose it.
+     */
+    @Test
+    fun creditsOfAnUnsureVersionWaitForTheOwnersChoice() {
+        fun version(match: String?) = ro.cristiancasapu.karaoke.lyrics.ApiVersion(
+            id = "1", lyrics = ApiLyrics(source = "genius", synced = false, text = "Un vers", lyricist = json("""["Ion Pădureanu"]"""), credits_source = json("\"genius\""), album = json("\"Albumul verii\"")),
+            match = match?.let { json("\"$it\"") },
+        )
+        assertEquals(listOf("Ion Pădureanu"), CreditRules.ofVersion(version("artist_title"), chosen = false).lyricist)
+        for (m in listOf("title_only", "canonical", "ai", null)) {
+            assertEquals("match $m", Credits(), CreditRules.ofVersion(version(m), chosen = false))
+            assertEquals("match $m", "Albumul verii", CreditRules.ofVersion(version(m), chosen = true).album)
+        }
+    }
 }

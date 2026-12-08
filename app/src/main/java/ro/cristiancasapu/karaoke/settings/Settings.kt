@@ -54,6 +54,8 @@ data class Prefs(
     val ratings: Map<String, Int> = emptyMap(),
     /** Files whose tag still has to get the rating (spec „Favorite și stele”). */
     val ratingPending: List<ro.cristiancasapu.karaoke.library.PendingWrites.Entry> = emptyList(),
+    /** #54: songs whose credits wait to be written into the file (see [CreditsQueue]). */
+    val creditsPending: List<ro.cristiancasapu.karaoke.library.PendingWrites.Entry> = emptyList(),
     /** #41: a song's own step (path -> −4…+4), set from the player; first over [transposeGeneral]. */
     val transpose: Map<String, Int> = emptyMap(),
     /** #41: the step every song plays at unless it has its own. */
@@ -99,6 +101,7 @@ class Settings(
         val lyricsShare = intPreferencesKey("lyrics_share")
         val ratings = stringSetPreferencesKey("rating_marks")
         val ratingPending = stringSetPreferencesKey("rating_pending")
+        val creditsPending = stringSetPreferencesKey("credits_pending")
     }
 
     val prefs: Flow<Prefs> = context.store.data.map { p -> read(p) }
@@ -125,6 +128,7 @@ class Settings(
         lyricsShare = lyricsShareClamp(p[K.lyricsShare] ?: Prefs.LYRICS_SHARE_DEFAULT),
         ratings = ro.cristiancasapu.karaoke.library.RatingMarks.decode(p[K.ratings].orEmpty()),
         ratingPending = ro.cristiancasapu.karaoke.library.PendingWrites.decode(p[K.ratingPending].orEmpty()),
+        creditsPending = ro.cristiancasapu.karaoke.library.PendingWrites.decode(p[K.creditsPending].orEmpty()),
     )
 
     suspend fun current(): Prefs = prefs.first()
@@ -160,6 +164,20 @@ class Settings(
     }
     suspend fun remapChoose(moves: Map<String, String>) = context.store.edit {
         it[K.chooseLyrics] = ChooseMarks.remap(it[K.chooseLyrics].orEmpty(), moves)
+    }
+    suspend fun creditsQueue(path: String, stamp: Pair<Long, Long>) = context.store.edit {
+        it[K.creditsPending] = CreditsQueue.add(it[K.creditsPending].orEmpty(), path, stamp)
+    }
+    suspend fun creditsDone(path: String) = context.store.edit {
+        val cur = it[K.creditsPending].orEmpty()
+        val next = CreditsQueue.done(cur, path)
+        if (next != cur) it[K.creditsPending] = next
+    }
+    suspend fun creditsRetry(path: String, stamp: Pair<Long, Long>?) = context.store.edit {
+        it[K.creditsPending] = CreditsQueue.retry(it[K.creditsPending].orEmpty(), path, stamp)
+    }
+    suspend fun remapCredits(moves: Map<String, String>) = context.store.edit {
+        it[K.creditsPending] = CreditsQueue.remap(it[K.creditsPending].orEmpty(), moves)
     }
     suspend fun forgetChoose(paths: Collection<String>) = context.store.edit {
         it[K.chooseLyrics] = ChooseMarks.without(it[K.chooseLyrics].orEmpty(), paths)
