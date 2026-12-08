@@ -136,6 +136,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _notice = MutableStateFlow<String?>(null)
     /** A one-time message (e.g. "Caută din nou" failed but the local lyrics stay). */
     val notice: StateFlow<String?> = _notice
+    private val _lyricsSaved = MutableStateFlow(0)
+    /** Grows each time a version is saved for a song: the library's rows look for their lyrics again. */
+    val lyricsSaved: StateFlow<Int> = _lyricsSaved
     fun clearNotice() { _notice.value = null }
 
     // ---- metadate (album, an, copertă; artist și titlu pentru piesele fără tag-uri) ----
@@ -1003,6 +1006,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * of a version saved without the owner choosing it count only when the server was sure of the song.
      */
     private suspend fun keepCredits(path: String, v: ApiVersion, chosen: Boolean) {
+        // Called for every version saved, by a search or by the owner's choice: the list shows the song's mark.
+        _lyricsSaved.update { it + 1 }
         val (had, next) = withContext(Dispatchers.IO) {
             val had = metaStore.get(path)
             val base = had ?: SongInfo(origin = ro.cristiancasapu.karaoke.meta.Origin.NONE)

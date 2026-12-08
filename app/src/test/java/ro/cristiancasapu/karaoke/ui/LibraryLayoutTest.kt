@@ -475,4 +475,36 @@ class LibraryLayoutTest {
             dir.deleteRecursively()
         }
     }
+
+    /**
+     * Emulator, 2026-12-08: after a search on several songs the rows kept saying nothing until the folder was opened
+     * again. Lyrics saved while the list is on screen show their mark at once.
+     */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land")
+    fun lyricsSavedMeanwhileShowTheirMark() {
+        val dir = java.nio.file.Files.createTempDirectory("biblioteca").toFile()
+        try {
+            val audio = File(dir, "Melodia fara versuri.mp3").apply { writeText("a") }
+            val list = listOf(Entry.Song(Track(audio, "Melodia fara versuri", "Artistul", 200_000, 0)))
+            val saved = androidx.compose.runtime.mutableIntStateOf(0)
+            rule.setContent {
+                KaraokeTheme(dark = false) {
+                    LibraryScreen(
+                        root = pop, roots = listOf(music), sort = Sort.AZ, entriesOf = { _, _, _ -> list },
+                        nowPlaying = NowPlaying(null, "", "", false, 0),
+                        onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                        onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                        onSettings = {}, onAbout = {}, refreshKey = 0, lyricsKey = saved.intValue,
+                    )
+                }
+            }
+            assertEquals(0, rule.onAllNodesWithText("versuri").fetchSemanticsNodes().size)
+            File(dir, "Melodia fara versuri.txt").writeText("Un vers")
+            saved.intValue++
+            rule.waitForIdle()
+            assertEquals(1, rule.onAllNodesWithText("versuri").fetchSemanticsNodes().size)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

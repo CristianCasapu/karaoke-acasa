@@ -136,6 +136,8 @@ fun LibraryScreen(
     onSettings: () -> Unit,
     onAbout: () -> Unit,
     refreshKey: Int,
+    /** Changes when lyrics were saved while the list is on screen: the rows look for their lyrics again. */
+    lyricsKey: Int = 0,
     onNegative: () -> Unit = {},
     onAddFolder: () -> Unit = {},
     onDirChange: (File) -> Unit = {},
@@ -444,7 +446,7 @@ fun LibraryScreen(
                                             negative = Kinds.of(t, marks) == Kind.NEGATIVE,
                                             showFolder = searching || dir == Roots.FAVORITES,
                                             favorite = (ratings[t.file.path] ?: 0) >= ro.cristiancasapu.karaoke.library.Stars.FAVORITE_MIN,
-                                            chooseLyrics = t.file.path in chooseLyrics,
+                                            chooseLyrics = t.file.path in chooseLyrics, lyricsKey = lyricsKey,
                                             onClick = {
                                                 if (selecting) selected = if (isSel) selected - t else selected + t
                                                 else onPlay(songs, songs.indexOf(t))
@@ -585,10 +587,10 @@ private fun FolderRow(e: Entry.Folder, enabled: Boolean, onOpen: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boolean, negative: Boolean, showFolder: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, favorite: Boolean = false, chooseLyrics: Boolean = false, menu: (@Composable () -> Unit)? = null) {
+private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boolean, negative: Boolean, showFolder: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, favorite: Boolean = false, chooseLyrics: Boolean = false, lyricsKey: Int = 0, menu: (@Composable () -> Unit)? = null) {
     val palette = LocalPalette.current
     val ui = LocalUiSize.current
-    val hasLyrics = remember(t.file) {
+    val hasLyrics = remember(t.file, lyricsKey) {
         val base = t.file.nameWithoutExtension
         File(t.file.parentFile, "$base.lrc").exists() || File(t.file.parentFile, "$base.txt").exists()
     }

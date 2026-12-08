@@ -205,7 +205,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onDelete = vm::trash, onFindAll = { vm.findAll(it) }, onLyricsAgain = vm::lyricsAgain, onSearchInfo = { t, g -> vm.searchInfo(t.file.path, g) },
             infoOf = { meta[it] },
             creditsOf = { vm.shownCredits(it) },
-            refreshKey = refresh,
+            refreshKey = refresh, lyricsKey = vm.lyricsSaved.collectAsState().value,
             )
         }
         Screen.Player -> {

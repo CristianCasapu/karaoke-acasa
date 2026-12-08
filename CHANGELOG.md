@@ -4,6 +4,20 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+### Adăugat
+- Fereastra „Alege versurile”: când serverul găsește mai multe variante, le vezi pe toate, cu titlul, artistul, sursa și primele versuri. Atingi una ca s-o vezi întreagă și o salvezi cu „Salvează aceste versuri”. Cu „Renunță” variantele rămân la îndemână, pe butonul „Alege versurile (N)”.
+- Strofe: versurile apar pe strofe, iar refrenul e marcat cu „Refren” și o bară colorată.
+- În bibliotecă, piesele pentru care sunt mai multe variante au semnul „alege versurile”.
+- Detalii: cine a scris versurile, cine a compus muzica și interpretul original. Un nume ghicit apare cu „(probabil)”.
+- Textierul, compozitorul, albumul și anul se scriu și în fișierul piesei, doar în câmpurile goale. Numele ghicite nu se scriu.
+
+### Schimbat
+- Versurile se caută într-un singur drum: întâi informațiile piesei, apoi variantele de versuri. O singură variantă se salvează singură; mai multe se aleg din fereastră.
+- La căutarea pentru mai multe piese se salvează singure doar versurile sigure; restul rămân de ales.
+- „Alte variante” nu mai înlocuiește versurile pe care le ai: arată doar variantele diferite.
+
+### Reparat
+- După căutarea pentru mai multe piese, semnul „versuri” apare imediat în listă.
 
 ## [0.8.0] - 2026-12-08
 ### Adăugat
