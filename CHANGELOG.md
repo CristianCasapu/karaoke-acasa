@@ -4,6 +4,8 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+
+## [0.10.0] - 2026-12-08
 ### Adăugat
 - Setări → „Redare”: comutatoarele „Mod karaoke” și „Redare automată”.
 - În ⋮ de pe piesă, în bibliotecă: „Activare mod karaoke”, la piesele care au versuri cu timpi. E același comutator ca în Setări și în player.
