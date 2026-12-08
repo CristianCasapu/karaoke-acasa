@@ -13,6 +13,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -117,6 +118,9 @@ fun PlayerMenu(
     onShareLyrics: (() -> Unit)? = null,
     onShareAudio: (() -> Unit)? = null,
     shareAudioLabel: Int = R.string.share_song,
+    /** #57: opens the reasons window; null when there is nothing to report. [reported]: these lyrics already were. */
+    onReport: (() -> Unit)? = null,
+    reported: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -195,6 +199,14 @@ fun PlayerMenu(
             item(R.string.lyrics_search_manual, Icons.Filled.Search, lyricsActions.manual)
             item(R.string.lyrics_edit, Icons.Filled.Edit, lyricsActions.edit)
             item(R.string.lyrics_write, Icons.Filled.Edit, lyricsActions.write)
+            if (reported && onReport != null) {
+                DropdownMenuItem(
+                    { Text(stringResource(R.string.lyrics_reported)) }, {}, enabled = false,
+                    leadingIcon = { androidx.compose.material3.Icon(Icons.Filled.Flag, null) }, modifier = Modifier.heightIn(min = TOUCH),
+                )
+            } else {
+                item(R.string.lyrics_report, Icons.Filled.Flag, onReport)
+            }
             item(R.string.share_lyrics, Icons.Filled.Share, onShareLyrics)
             item(shareAudioLabel, Icons.Filled.Share, onShareAudio)
             HorizontalDivider()

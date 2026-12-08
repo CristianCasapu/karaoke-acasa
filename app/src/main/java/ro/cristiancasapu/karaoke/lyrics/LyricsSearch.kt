@@ -32,9 +32,9 @@ data class SearchEnd(val result: SearchResult, val local: Lyrics?)
 object LyricsSearch {
     suspend fun search(
         api: LyricsVersions, repo: LyricsRepository, audio: File, guess: TitleGuess, durationSec: Double?,
-        lyricist: String?, budget: SearchBudget, attended: Boolean,
+        lyricist: String?, budget: SearchBudget, attended: Boolean, savedRef: String? = null,
     ): SearchEnd {
-        val r = find(api, repo, audio, guess, durationSec, lyricist, budget, attended)
+        val r = find(api, repo, audio, guess, durationSec, lyricist, budget, attended, savedRef)
         // Read again at the very end: another search for the same song (the player's, a search on several songs)
         // may have saved lyrics since this one began. What the panel falls back to is what is on disk now.
         val local = if (r is SearchResult.Saved) r.loaded.lyrics else withContext(Dispatchers.IO) { repo.readLocal(audio)?.lyrics }
@@ -43,7 +43,7 @@ object LyricsSearch {
 
     suspend fun find(
         api: LyricsVersions, repo: LyricsRepository, audio: File, guess: TitleGuess, durationSec: Double?,
-        lyricist: String?, budget: SearchBudget, attended: Boolean,
+        lyricist: String?, budget: SearchBudget, attended: Boolean, savedRef: String? = null,
     ): SearchResult {
         val raw = guess.raw ?: audio.nameWithoutExtension
         val found = when (val r = budget.step { api.versions(guess.artist, guess.title, durationSec, raw, lyricist) }) {
@@ -58,7 +58,11 @@ object LyricsSearch {
         if (local != null) {
             val mine = verses(local)
             // The same words again are nothing new, unless they now come with times and the song's own have none.
-            val other = usable.filter { (_, l) -> verses(l) != mine || (l.synced && !local.synced) }
+            // #57: nor is a version the owner corrected, unless it is the very text saved ([savedRef]): a fix of the
+            // times alone reads the same.
+            val other = usable.filter { (v, l) ->
+                verses(l) != mine || (l.synced && !local.synced) || (v.lyrics.revised_at != null && v.lyrics.ref != null && v.lyrics.ref != savedRef)
+            }
             return if (other.isEmpty()) SearchResult.NothingNew else SearchResult.Choose(other.map { it.first })
         }
         // A lyrics file is there but nothing could be read from it: it is the owner's, so nothing replaces it by

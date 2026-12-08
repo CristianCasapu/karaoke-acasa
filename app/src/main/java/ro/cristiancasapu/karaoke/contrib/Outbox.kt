@@ -77,7 +77,7 @@ class Outbox(private val file: File) {
 object ContribRules {
     const val MIN_VERSES = 4
     const val MAX_CHARS = 20_000
-    private val LABEL = Regex("""^\[?\s*(refren|chorus|pre-?refren|pre-?chorus|punte|bridge|intro|final|outro|strofa|verse)\s*\d{0,3}\s*:?\s*]?\s*:?$""")
+    private val LABEL = Regex("""^\[?\s*(refren|chorus|pre-?refren|pre-?chorus|punte|bridge|intro|final|outro|strofa|verse)\s*\d{0,3}\s*:?\s*\]?\s*:?$""")
 
     private fun label(row: String): Boolean =
         LABEL.matches(Normalizer.normalize(row, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase())

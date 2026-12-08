@@ -134,6 +134,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val lyrics: StateFlow<LyricsUi> = _lyrics
     val screen = MutableStateFlow<Screen>(Screen.Library)
     private var lyricsFor: String? = null
+
+    // #57: where the saved lyrics came from, and what waits to go to the server.
+    private val origins by lazy { ro.cristiancasapu.karaoke.lyrics.LyricsOrigins.of(getApplication<android.app.Application>().filesDir) }
+    private val outbox by lazy { ro.cristiancasapu.karaoke.contrib.Outbox.of(getApplication<android.app.Application>().filesDir) }
+    private val _origin = MutableStateFlow<ro.cristiancasapu.karaoke.lyrics.Origin?>(null)
+    /** The origin of the lyrics of the song in the player. */
+    val lyricsOrigin: StateFlow<ro.cristiancasapu.karaoke.lyrics.Origin?> = _origin
+    private suspend fun refreshOrigin() {
+        val p = lyricsFor
+        _origin.value = if (p == null) null else withContext(Dispatchers.IO) { origins.get(p) }
+    }
+    private suspend fun savedRef(path: String): String? = withContext(Dispatchers.IO) { origins.get(path)?.ref }
+
+    /** Hand-written lyrics go to the server by themselves, with nothing shown (owner, 2026-12-09). */
+    private suspend fun queueContribution(path: String) {
+        val audio = File(path)
+        if (ro.cristiancasapu.karaoke.player.ExternalAudio.isLink(path)) return
+        val g = guess(audio)
+        val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
+        withContext(Dispatchers.IO) {
+            if (!audio.isFile) return@withContext
+            outbox.add(ro.cristiancasapu.karaoke.contrib.Entry.contribution(path, g.artist, g.title, duration, g.raw ?: audio.nameWithoutExtension, System.currentTimeMillis()))
+            ro.cristiancasapu.karaoke.contrib.Contrib.kick(getApplication())
+        }
+    }
+
+    /** "Raportează versurile": the report waits in the queue with what is on screen now; the lyrics stay as they are. */
+    fun reportLyrics(path: String, reason: String) = viewModelScope.launch {
+        val g = guess(File(path))
+        withContext(Dispatchers.IO) {
+            val o = origins.get(path)
+            outbox.add(ro.cristiancasapu.karaoke.contrib.Entry.report(path, g.artist, g.title, o?.source, o?.ref, reason, System.currentTimeMillis()))
+            origins.reported(path)
+            ro.cristiancasapu.karaoke.contrib.Contrib.kick(getApplication())
+        }
+        refreshOrigin()
+        _notice.value = str(R.string.lyrics_report_thanks)
+    }
     private val _notice = MutableStateFlow<String?>(null)
     /** A one-time message (e.g. "Caută din nou" failed but the local lyrics stay). */
     val notice: StateFlow<String?> = _notice
@@ -187,6 +225,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setTransposeGeneral(n: Int) = viewModelScope.launch { settings.setTransposeGeneral(n) }
 
     init {
+        viewModelScope.launch { _lyrics.collect { refreshOrigin() } }
+        // What a closed app left unsent goes on from here.
+        viewModelScope.launch(Dispatchers.IO) { if (outbox.all().isNotEmpty()) ro.cristiancasapu.karaoke.contrib.Contrib.kick(getApplication()) }
         ActivityCenter.failText = str(R.string.activity_failed)
         viewModelScope.launch { vol.changes().collect { _volume.value = it } }
         startLog()
@@ -846,6 +887,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         player.forget(gone.map { it.path }.toSet())
         forgetListings()
         viewModelScope.launch { settings.forgetChoose(gone.map { it.path }) }
+        // #57: a song that is gone has nothing to send, and its place may be taken by another file later.
+        viewModelScope.launch(Dispatchers.IO) { gone.map { it.path }.let { origins.removed(it); outbox.removed(it) } }
     }
 
     // ---- informații și versuri în masă (#45) ----
@@ -894,7 +937,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun searchAlone(api: LyricsApi, repo: LyricsRepository, audio: File, budget: SearchBudget): SearchResult {
         val path = audio.path
         val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
-        val r = LyricsSearch.find(api, repo, audio, guess(audio), duration, lyricistFor(path), budget, attended = false)
+        val r = LyricsSearch.find(api, repo, audio, guess(audio), duration, lyricistFor(path), budget, attended = false, savedRef = savedRef(path))
         logSearch(r, attended = false)
         when (r) {
             is SearchResult.Saved -> { keepCredits(path, r.version, chosen = false); settings.markChoose(path, false) }
@@ -1045,6 +1088,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * of a version saved without the owner choosing it count only when the server was sure of the song.
      */
     private suspend fun keepCredits(path: String, v: ApiVersion, chosen: Boolean) {
+        // #57: every version saved passes through here; its origin is kept for a report and for a corrected version.
+        withContext(Dispatchers.IO) { origins.saved(path, v.lyrics.source, v.lyrics.ref) }
+        if (path == lyricsFor) refreshOrigin()
         val asked = guess(File(path)).title
         // Called for every version saved, by a search or by the owner's choice: the list shows the song's mark.
         _lyricsSaved.update { it + 1 }
@@ -1101,7 +1147,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
                 // Names typed by hand still go with the file name, for the server's own reading of it.
                 val asked = manual?.withRaw(audio.nameWithoutExtension) ?: guess(audio)
-                val end = LyricsSearch.search(fetcher, repo, audio, asked, duration, lyricistFor(path), budget, attended = true)
+                val end = LyricsSearch.search(fetcher, repo, audio, asked, duration, lyricistFor(path), budget, attended = true, savedRef = savedRef(path))
                 val r = end.result
                 logSearch(r, attended = true)
                 // What the song has on disk now: another search for it may have saved lyrics since this one began.
@@ -1152,6 +1198,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun chooseVersion(path: String?, v: ApiVersion) {
         if (path == null || path != lyricsFor) return
         viewModelScope.launch {
+            val before = savedRef(path)
+            val corrected = v.lyrics.revised_at != null && v.lyrics.ref != before
             val loaded = LyricsRepository().choose(File(path), v.lyrics)
             val l = loaded.lyrics ?: run { _notice.value = message(loaded.problem); return@launch }
             keepCredits(path, v, chosen = true)
@@ -1160,7 +1208,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             forgetListings()
             if (path != lyricsFor) return@launch
             _lyrics.value = LyricsUi.Shown(l, isEdited(path, l))
-            ActivityCenter.finish(Done(TaskKind.LYRICS, str(R.string.toast_version_saved), true, null))
+            ActivityCenter.finish(Done(TaskKind.LYRICS, str(if (corrected) R.string.lyrics_corrected_saved else R.string.toast_version_saved), true, null))
             if (loaded.problem != null) _notice.value = message(loaded.problem)
         }
     }
@@ -1192,6 +1240,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val ok = LyricsRepository().save(File(path), edited)
         if (!ok) return str(R.string.save_failed)
         if (!edited.synced) settings.markEdited(path, true)
+        // #57: his own hand-written text, changed: the new form goes up. An edit over a version of a source never does.
+        if (!edited.synced && withContext(Dispatchers.IO) { origins.get(path)?.written == true }) queueContribution(path)
         if (path == lyricsFor) _lyrics.value = LyricsUi.Shown(edited, true)
         // Lyrics written from the library: the list shows the song's mark at once.
         _lyricsSaved.update { it + 1 }
@@ -1204,7 +1254,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (r == ro.cristiancasapu.karaoke.lyrics.NewSave.SAVED) {
             settings.markEdited(path, true)
             settings.markChoose(path, false)
-            if (path == lyricsFor) _lyrics.value = LyricsUi.Shown(written, true)
+            withContext(Dispatchers.IO) { origins.written(path) }
+            queueContribution(path)
+            if (path == lyricsFor) { refreshOrigin(); _lyrics.value = LyricsUi.Shown(written, true) }
             _lyricsSaved.update { it + 1 }
         }
         return r

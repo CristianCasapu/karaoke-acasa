@@ -474,4 +474,15 @@
     <string name="info_search_go">Caută</string>
     <string name="info_found">Am găsit informațiile: %1$s.</string>
     <string name="info_try_other">Informațiile: încearcă alt nume, de exemplu fără „feat.” sau cu diacritice.</string>
+    <string name="lyrics_report">Raportează versurile</string>
+    <string name="lyrics_reported">Versuri raportate</string>
+    <string name="lyrics_report_title">Ce e în neregulă cu versurile?</string>
+    <string name="lyrics_report_wrong_song">E altă piesă</string>
+    <string name="lyrics_report_wrong_text">Au greșeli</string>
+    <string name="lyrics_report_incomplete">Lipsesc versuri</string>
+    <string name="lyrics_report_bad_timing">Nu se potrivesc cu muzica</string>
+    <string name="lyrics_report_thanks">Mulțumim! Am notat raportarea.</string>
+    <string name="lyrics_corrected_saved">Am pus versurile corectate.</string>
+    <string name="version_from_user">de la un utilizator</string>
+    <string name="version_corrected">corectată</string>
 </resources>

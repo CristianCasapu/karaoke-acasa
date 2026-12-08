@@ -120,6 +120,8 @@ fun PlayerScreen(
     negative: Boolean = false,
     /** "Scrie versurile": opens the empty editor (null for a song from a link). */
     onWriteLyrics: (() -> Unit)? = null,
+    /** #57: "Raportează versurile"; null when the lyrics on screen are not to be reported (none, a link, the user's own). */
+    report: ReportUi? = null,
 ) {
     var position by remember { mutableLongStateOf(0L) }
     var starsDialog by remember { mutableStateOf(false) }
@@ -150,6 +152,11 @@ fun PlayerScreen(
             val big = wide && maxHeight >= 640.dp
             val dialogs = rememberLyricsDialogs()
             val actions = lyricsActions(lyrics, dialogs, onSearchAgain, onEdit, manualGuess, versions, onWriteLyrics)
+            var reportOpen by remember { mutableStateOf(false) }
+            val reporting = report.takeIf { lyrics is LyricsUi.Shown }
+            if (reportOpen && reporting != null) {
+                ReportDialog(synced != null, onReason = { reportOpen = false; reporting.onReason(it) }, onDismiss = { reportOpen = false })
+            }
             val menu: @Composable () -> Unit = {
                 PlayerMenu(
                     fontSp, onFontChange, karaoke, synced != null, onKaraokeChange, actions, onSettings, onStop, activity, onActivity,
@@ -158,6 +165,7 @@ fun PlayerScreen(
                     onTranspose = transpose?.onSet, onTransposeReset = transpose?.onReset ?: {},
                     onShareLyrics = onShareLyrics.takeIf { lyrics is LyricsUi.Shown }, onShareAudio = onShareAudio,
                     shareAudioLabel = if (negative) R.string.share_negative else R.string.share_song,
+                    onReport = reporting?.let { { reportOpen = true } }, reported = reporting?.reported == true,
                 )
             }
             val panel: @Composable (Modifier) -> Unit = { m ->

@@ -263,4 +263,23 @@ class LyricsSearchTest {
             Sidecar.txt(s).delete(); s.delete()
         }
     }
+
+    /**
+     * #57: a version the owner corrected is offered even when its verses read the same as the saved ones (a fix of
+     * the times alone), unless it is the very text the song already has.
+     */
+    @Test
+    fun aCorrectedVersionIsNeverHiddenAsTheSameText(): Unit = runBlocking {
+        val s = song()
+        Sidecar.txt(s).writeText("Unu\nDoi")
+        fun revised(ref: String, at: String?) = version("1", "Unu\nDoi").let {
+            it.copy(lyrics = it.lyrics.copy(refRaw = JsonPrimitive(ref), revisedRaw = at?.let { d -> JsonPrimitive(d) }))
+        }
+        suspend fun ask(v: ApiVersion, saved: String?) =
+            LyricsSearch.find(Fake(found(v)), LyricsRepository(), s, guess, 214.0, null, SearchBudget(), attended = true, savedRef = saved)
+        assertTrue(ask(revised("bbbb", "2026-12-09T10:00:00Z"), "aaaa") is SearchResult.Choose)
+        assertTrue(ask(revised("bbbb", "2026-12-09T10:00:00Z"), null) is SearchResult.Choose)
+        assertEquals(SearchResult.NothingNew, ask(revised("bbbb", "2026-12-09T10:00:00Z"), "bbbb"))
+        assertEquals(SearchResult.NothingNew, ask(revised("bbbb", null), "aaaa"))
+    }
 }

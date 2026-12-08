@@ -230,6 +230,9 @@ class Settings(
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             ro.cristiancasapu.karaoke.library.tags.RatingSeen.of(context.filesDir).moved(moves)
             ro.cristiancasapu.karaoke.library.AddedDates.of(context.filesDir).moved(moves)
+            // #57: where the lyrics came from, and what waits to be sent, follow the song.
+            ro.cristiancasapu.karaoke.lyrics.LyricsOrigins.of(context.filesDir).moved(moves)
+            ro.cristiancasapu.karaoke.contrib.Outbox.of(context.filesDir).moved(moves)
         }
     }
     suspend fun pendingDone(path: String) = ratingEdit { RatingEdits.done(it, path) }

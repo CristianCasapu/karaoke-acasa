@@ -235,6 +235,10 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
                 onShareAudio = local?.let { p -> { vm.shareAudio(p, negativeNow) } },
                 negative = negativeNow,
                 onWriteLyrics = local?.let { p -> { vm.screen.value = Screen.Editor.empty(p, Screen.Player) } },
+                // #57: any lyrics of a song on the device can be reported, except the ones the user wrote himself.
+                report = vm.lyricsOrigin.collectAsState().value.let { o ->
+                    local?.takeIf { o?.written != true }?.let { p -> ReportUi(o?.reported == true) { reason -> vm.reportLyrics(p, reason) } }
+                },
                 transpose = if (now.path == null) null else TransposeUi(
                     vm.transposeNow.collectAsState().value, vm.transposeOwn.collectAsState().value, prefs.transposeGeneral,
                     onSet = { n -> vm.transposeBy(n - vm.transposeNow.value) }, onReset = vm::transposeReset,

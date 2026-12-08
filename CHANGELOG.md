@@ -4,6 +4,10 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+### Adăugat
+- „Raportează versurile”, în ⋮ din player: alegi ce e în neregulă („E altă piesă”, „Au greșeli”, „Lipsesc versuri”, „Nu se potrivesc cu muzica”) și raportarea pleacă singură. După aceea rândul arată „Versuri raportate”.
+- Versurile scrise cu „Scrie versurile” ajung și în biblioteca comună de versuri, ca să le găsească și alții pentru aceeași piesă. Versurile editate peste o variantă găsită rămân doar pe dispozitiv.
+- În „Alege versurile”: variantele scrise de alți utilizatori apar ca „de la un utilizator”, iar cele îndreptate după o raportare poartă semnul „corectată”.
 
 ## [0.10.0] - 2026-12-08
 ### Adăugat

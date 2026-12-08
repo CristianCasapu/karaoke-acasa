@@ -54,6 +54,10 @@ private fun sourceLabel(s: String) = when (s) {
     else -> s
 }
 
+/** #57: lyrics another user wrote have no site to name. */
+@Composable
+private fun sourceText(s: String) = if (s == "user") stringResource(R.string.version_from_user) else sourceLabel(s)
+
 /**
  * The window "Alege versurile" (#54, D-0007): a card for each version found, with its title, who sings it, who wrote
  * the verses and the first few of them; a tap shows that version whole, and from there it is saved for the song.
@@ -156,7 +160,8 @@ private fun VersionCards(list: List<ApiVersion>, onOpen: (ApiVersion) -> Unit) {
                     val tags = listOfNotNull(
                         stringResource(R.string.version_synced).takeIf { v.lyrics.synced },
                         stringResource(R.string.version_same_artist).takeIf { v.same_artist },
-                        sourceLabel(v.lyrics.source),
+                        sourceText(v.lyrics.source),
+                        stringResource(R.string.version_corrected).takeIf { v.lyrics.revised_at != null },
                     )
                     Text(tags.joinToString(" · "), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     val preview = remember(v) { preview(v) }
