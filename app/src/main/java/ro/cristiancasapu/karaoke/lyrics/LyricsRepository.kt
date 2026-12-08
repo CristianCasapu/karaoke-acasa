@@ -19,6 +19,9 @@ data class Lyrics(
     val stanzas: List<Stanza> = emptyList(),
 )
 
+/** What became of lyrics written by hand: saved; not written, because some were [FOUND] meanwhile; or the write failed. */
+enum class NewSave { SAVED, FOUND, FAILED }
+
 /** [problem] can come with lyrics: e.g. a failed "Caută din nou" keeps the local ones, or they could not be saved. */
 data class Loaded(val source: LyricsSource, val lyrics: Lyrics?, val problem: ApiResult? = null) {
     /** Lyrics this search brought; the ones kept from disk after a failed "Caută din nou" carry their problem. */
@@ -49,6 +52,21 @@ class LyricsRepository {
             true
         } catch (e: IOException) {
             false
+        }
+    }
+
+    /**
+     * "Scrie versurile": lyrics written by hand for a song that had none. If some appeared meanwhile (a search that
+     * ended while the owner typed), nothing is written until he says his take their place ([replace]): written
+     * beside them they would never be shown again, written over them the found ones would be lost unasked.
+     */
+    suspend fun saveNew(audio: File, lyrics: Lyrics, replace: Boolean): NewSave = withContext(Dispatchers.IO) {
+        try {
+            if (!replace && hasFile(audio)) return@withContext NewSave.FOUND
+            write(audio, lyrics, replaceOther = true)
+            NewSave.SAVED
+        } catch (e: IOException) {
+            NewSave.FAILED
         }
     }
 

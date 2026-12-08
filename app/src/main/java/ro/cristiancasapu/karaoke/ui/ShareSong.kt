@@ -15,7 +15,7 @@ import java.util.Locale
  * text, or the right to read one audio file; the owner's file is never changed, moved or deleted.
  */
 object ShareSong {
-    /** A copy is made only for a file MediaStore does not know yet; bigger ones are not copied. */
+    /** The last resort, for a file neither the app's provider nor MediaStore can give: a passing copy; bigger ones are not copied. */
     private const val MAX_COPY = 300L * 1024 * 1024
 
     fun mime(fileName: String): String = when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) {

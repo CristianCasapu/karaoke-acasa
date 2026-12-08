@@ -112,4 +112,16 @@ class WriteLyricsTest {
         rule.onNodeWithText("Scrie versurile").assertDoesNotExist()
         rule.onNodeWithText("Înlocuiește peste tot").assertIsDisplayed()
     }
+
+    /** Review 2026-12-08: lyrics that a search brought while the owner typed are never covered or lost without asking. */
+    @Test
+    fun lyricsFoundMeanwhileAreTheOwnersChoice() {
+        val picked = mutableListOf<String>()
+        rule.setContent { KaraokeTheme { WrittenMeanwhileDialog(onMine = { picked += "mine" }, onFound = { picked += "found" }, onDismiss = { picked += "back" }) } }
+        rule.onNodeWithText("Între timp au apărut versuri").assertIsDisplayed()
+        rule.onNodeWithText("Cât ai scris, căutarea a adus versuri pentru piesa asta. Pe care le păstrezi?").assertIsDisplayed()
+        rule.onNodeWithText("Pe cele găsite").assertHeightIsAtLeast(56.dp).performClick()
+        rule.onNodeWithText("Pe ale mele").assertHeightIsAtLeast(56.dp).performClick()
+        assertEquals(listOf("found", "mine"), picked)
+    }
 }

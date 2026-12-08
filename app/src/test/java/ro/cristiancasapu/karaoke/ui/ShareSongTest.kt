@@ -47,7 +47,7 @@ class ShareSongTest {
     private val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
 
     /** FileProvider remembers its folders for the whole run, and every test here gets new ones: it is made to look again. */
-    @org.junit.Before
+    @org.junit.Before @org.junit.After
     fun forgetTheFolders() {
         val cache = androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.get(null) as MutableMap<*, *>
         synchronized(cache) { cache.clear() }

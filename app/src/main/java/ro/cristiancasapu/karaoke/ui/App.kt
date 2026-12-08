@@ -1,5 +1,6 @@
 package ro.cristiancasapu.karaoke.ui
 
+import ro.cristiancasapu.karaoke.lyrics.NewSave
 import kotlinx.coroutines.delay
 import ro.cristiancasapu.karaoke.ui.cleanup.CleanupReportScreen
 import ro.cristiancasapu.karaoke.ui.cleanup.ChooseTitleScreen
@@ -69,6 +70,8 @@ sealed interface Screen {
     data class Editor(val path: String, val lyrics: ro.cristiancasapu.karaoke.lyrics.Lyrics, val back: Screen = Player) : Screen {
         companion object {
             /** "Scrie versurile": the editor with nothing in it, for a song without lyrics. */
+            /** Nothing to start from: the text is being written, not edited. */
+            fun fresh(l: ro.cristiancasapu.karaoke.lyrics.Lyrics) = !l.synced && l.text.isBlank()
             fun empty(path: String, back: Screen) = Editor(path, ro.cristiancasapu.karaoke.lyrics.Lyrics(false, emptyList(), ""), back)
         }
     }
@@ -267,11 +270,36 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             val ed = screen as Screen.Editor
             val scope = rememberCoroutineScope()
             var saveError by remember { mutableStateOf<String?>(null) }
+            var foundMeanwhile by remember { mutableStateOf<ro.cristiancasapu.karaoke.lyrics.Lyrics?>(null) }
+            val saveFailed = stringResource(R.string.save_failed)
             EditorScreen(
                 ed.lyrics, prefs.fontSp,
-                onSave = { edited -> scope.launch { saveError = vm.saveEdited(ed.path, edited); if (saveError == null) vm.screen.value = ed.back } },
+                onSave = { edited ->
+                    scope.launch {
+                        if (Screen.Editor.fresh(ed.lyrics)) when (vm.saveWritten(ed.path, edited, replace = false)) {
+                            NewSave.SAVED -> vm.screen.value = ed.back
+                            NewSave.FOUND -> foundMeanwhile = edited
+                            NewSave.FAILED -> saveError = saveFailed
+                        } else {
+                            saveError = vm.saveEdited(ed.path, edited)
+                            if (saveError == null) vm.screen.value = ed.back
+                        }
+                    }
+                },
                 onClose = { vm.screen.value = ed.back },
             )
+            foundMeanwhile?.let { mine ->
+                WrittenMeanwhileDialog(
+                    onMine = {
+                        foundMeanwhile = null
+                        scope.launch {
+                            if (vm.saveWritten(ed.path, mine, replace = true) == NewSave.SAVED) vm.screen.value = ed.back else saveError = saveFailed
+                        }
+                    },
+                    onFound = { foundMeanwhile = null; vm.showFound(ed.path); vm.screen.value = ed.back },
+                    onDismiss = { foundMeanwhile = null },
+                )
+            }
             saveError?.let { MessageDialog(it) { saveError = null } }
         }
         Screen.Settings -> SettingsScreen(

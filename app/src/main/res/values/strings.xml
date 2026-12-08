@@ -128,6 +128,10 @@
     <string name="search">Caută</string>
     <string name="lyrics_edit">Editează versurile</string>
     <string name="lyrics_write">Scrie versurile</string>
+    <string name="written_meanwhile_title">Între timp au apărut versuri</string>
+    <string name="written_meanwhile_body">Cât ai scris, căutarea a adus versuri pentru piesa asta. Pe care le păstrezi?</string>
+    <string name="written_keep_mine">Pe ale mele</string>
+    <string name="written_keep_found">Pe cele găsite</string>
     <string name="editor_write_hint">Scrie sau lipește versurile aici. Lasă un rând gol între strofe.</string>
     <string name="diacritics_note">Diacritice adăugate automat</string>
     <string name="refresh_edited_title">Înlocuiești versurile?</string>

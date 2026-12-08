@@ -540,7 +540,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun previewChoice() {
         val path = choicePath() ?: return
         if (player.state.value.path == path) player.toggle()
-        else player.play(listOf(Track(File(path), null, null, 0, 0)), 0)
+        else player.play(listOf(Track(File(path), null, null, 0, 0)), 0, asked = true)
     }
 
     fun closeChoice() {
@@ -1196,6 +1196,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Lyrics written from the library: the list shows the song's mark at once.
         _lyricsSaved.update { it + 1 }
         return null
+    }
+
+    /** "Scrie versurile": see [LyricsRepository.saveNew]; saved, they are the owner's own lyrics for the song. */
+    suspend fun saveWritten(path: String, written: Lyrics, replace: Boolean): ro.cristiancasapu.karaoke.lyrics.NewSave {
+        val r = LyricsRepository().saveNew(File(path), written, replace)
+        if (r == ro.cristiancasapu.karaoke.lyrics.NewSave.SAVED) {
+            settings.markEdited(path, true)
+            settings.markChoose(path, false)
+            if (path == lyricsFor) _lyrics.value = LyricsUi.Shown(written, true)
+            _lyricsSaved.update { it + 1 }
+        }
+        return r
+    }
+
+    /** The owner kept the lyrics a search brought while he wrote: the player shows them if this is its song. */
+    fun showFound(path: String) {
+        _lyricsSaved.update { it + 1 }
+        if (path == lyricsFor) loadLyrics(path)
     }
 
     // ---- negativ ----

@@ -86,4 +86,15 @@ class AutoPlayFollowerTest {
         f.onMediaItemTransition(song, Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
         assertEquals(emptyList<String>(), calls)
     }
+
+    /**
+     * Review 2026-12-08: "Ascultă" on the "alege numele" window is a Play button, not a song being opened: it plays
+     * at once, whatever "Redare automată" says.
+     */
+    @Test
+    fun anExplicitPlayButtonPlaysAtOnce() {
+        org.junit.Assert.assertFalse(PlayerConnection.playsAtOnce(autoPlay = false, asked = false))
+        org.junit.Assert.assertTrue(PlayerConnection.playsAtOnce(autoPlay = false, asked = true))
+        org.junit.Assert.assertTrue(PlayerConnection.playsAtOnce(autoPlay = true, asked = false))
+    }
 }

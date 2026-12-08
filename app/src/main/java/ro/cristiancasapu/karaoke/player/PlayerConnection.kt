@@ -33,6 +33,11 @@ data class NowPlaying(
 /** The UI side of PlaybackService: a MediaController plus the state the screens show. */
 /** [connect] false: no playback session (screenshots on the JVM). */
 class PlayerConnection(context: Context, connect: Boolean = true) {
+    companion object {
+        /** Whether a song given to the player starts by itself: with "Redare automată" on, or when a Play button [asked] for it. */
+        fun playsAtOnce(autoPlay: Boolean, asked: Boolean): Boolean = autoPlay || asked
+    }
+
     private val _state = MutableStateFlow(NowPlaying())
     val state: StateFlow<NowPlaying> = _state
     private val _connected = MutableStateFlow(false)
@@ -52,7 +57,7 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
     /** "Redare automată": off, a song that is opened is loaded and waits for Play (owner, 2026-12-08). */
     fun setAutoPlay(on: Boolean) { autoPlay = on }
 
-    private fun start(c: MediaController) { if (autoPlay) c.play() else c.pause() }
+    private fun start(c: MediaController, asked: Boolean = false) { if (playsAtOnce(autoPlay, asked)) c.play() else c.pause() }
 
     private fun applyMode(c: MediaController) {
         val p = mode.plan()
@@ -94,7 +99,8 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
 
     val positionMs: Long get() = controller?.currentPosition ?: 0
 
-    fun play(queue: List<Track>, start: Int) {
+    /** [asked]: a Play button was pressed for this song (not a song being opened): it plays whatever "Redare automată" says. */
+    fun play(queue: List<Track>, start: Int, asked: Boolean = false) {
         val c = controller ?: return
         val items = queue.map { t ->
             MediaItem.Builder()
@@ -106,7 +112,7 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
         val (queued, first) = mode.queue(items, start)
         c.setMediaItems(queued, first, 0)
         c.prepare()
-        start(c)
+        start(c, asked)
     }
 
     /** A song from a file manager's link, when its real file is not known (no lyrics). */

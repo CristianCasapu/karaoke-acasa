@@ -53,6 +53,18 @@ import ro.cristiancasapu.karaoke.lyrics.ReplaceAll
 private val LETTERS = listOf("ă", "â", "î", "ș", "ț", "Ă", "Â", "Î", "Ș", "Ț")
 
 /** Quick lyrics editor: .txt as one text, .lrc line by line (times stay), replace-all and a row of Romanian letters. */
+/** Lyrics that a search brought while the owner wrote his own: he says which ones stay (review 2026-12-08). */
+@Composable
+fun WrittenMeanwhileDialog(onMine: () -> Unit, onFound: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.written_meanwhile_title)) },
+        text = { Text(stringResource(R.string.written_meanwhile_body)) },
+        confirmButton = { TextButton(onMine, Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.written_keep_mine)) } },
+        dismissButton = { TextButton(onFound, Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.written_keep_found)) } },
+    )
+}
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun EditorScreen(

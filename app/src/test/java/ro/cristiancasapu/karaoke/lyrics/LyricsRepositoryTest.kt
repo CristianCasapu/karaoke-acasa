@@ -198,4 +198,53 @@ class LyricsRepositoryTest {
         // A bracketed row that is no label stays a verse, as in the owner's own files.
         assertEquals("Unu\n[x2]\nDoi", LyricsRepository().toLyrics(ApiLyrics("versuri_org", false, text = "Unu\n[x2]\nDoi"))!!.text)
     }
+
+    // ---- "Scrie versurile" (owner, 2026-12-08): lyrics written by hand for a song that had none ----
+
+    private val mine = Lyrics(false, emptyList(), "Scris\nde mână")
+
+    @Test
+    fun writtenLyricsAreSavedAsTxt() = runTest {
+        val s = song()
+        assertEquals(NewSave.SAVED, repo.saveNew(s, mine, replace = false))
+        assertTrue(Sidecar.txt(s).isFile)
+        assertEquals("Scris\nde mână", repo.readLocal(s)!!.lyrics!!.text)
+    }
+
+    /** Review 2026-12-08: a search that ended while the owner typed left a `.lrc`; his `.txt` was written beside it and never shown again. */
+    @Test
+    fun writtenLyricsDoNotGoUnderTheOnesFoundMeanwhile() = runTest {
+        val s = song()
+        Sidecar.lrc(s).writeText("[00:01.00]Găsit\n")
+        assertEquals(NewSave.FOUND, repo.saveNew(s, mine, replace = false))
+        assertFalse(Sidecar.txt(s).exists())
+        assertEquals("Găsit", repo.readLocal(s)!!.lyrics!!.lines.single().text)
+        // The owner keeps his: they are the song's lyrics from now on.
+        assertEquals(NewSave.SAVED, repo.saveNew(s, mine, replace = true))
+        assertFalse(Sidecar.lrc(s).exists())
+        assertEquals("Scris\nde mână", repo.readLocal(s)!!.lyrics!!.text)
+    }
+
+    @Test
+    fun aTextFoundMeanwhileIsNotOverwrittenWithoutAsking() = runTest {
+        val s = song()
+        Sidecar.txt(s).writeText("Găsit")
+        assertEquals(NewSave.FOUND, repo.saveNew(s, mine, replace = false))
+        assertEquals("Găsit", Sidecar.txt(s).readText())
+    }
+
+    /** An empty `.lrc` next to the song is not lyrics: the written text must be what the song shows. */
+    @Test
+    fun anEmptyLrcDoesNotSwallowTheWrittenText() = runTest {
+        val s = song()
+        Sidecar.lrc(s).writeText("")
+        assertEquals(NewSave.SAVED, repo.saveNew(s, mine, replace = false))
+        assertEquals("Scris\nde mână", repo.readLocal(s)!!.lyrics!!.text)
+    }
+
+    @Test
+    fun aTextThatCannotBeWrittenSaysSo() = runTest {
+        val gone = File(File(tmp.root, "dosar care nu este"), "Orizont - Acasă.mp3")
+        assertEquals(NewSave.FAILED, repo.saveNew(gone, mine, replace = false))
+    }
 }
