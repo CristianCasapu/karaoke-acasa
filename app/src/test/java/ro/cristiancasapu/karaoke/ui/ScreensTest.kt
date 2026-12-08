@@ -150,6 +150,73 @@ class ScreensTest {
         assertTrue(asked) // nothing is replaced yet: the owner still picks a version
     }
 
+    // ---- #54: stanzas on screen, the chorus marked ----
+
+    private val V = ro.cristiancasapu.karaoke.lyrics.StanzaKind.VERSE
+    private val C = ro.cristiancasapu.karaoke.lyrics.StanzaKind.CHORUS
+    private fun stanza(kind: ro.cristiancasapu.karaoke.lyrics.StanzaKind, first: Int, count: Int) = ro.cristiancasapu.karaoke.lyrics.Stanza(kind, first, count)
+    private val withChorus = Lyrics(
+        false, emptyList(), "Strofa unu\nMerge mai departe\n\nCântă cu mine\nPână în zori\n\nStrofa doi\nSe apropie seara\n\nCântă cu mine\nPână în zori",
+        stanzas = listOf(stanza(V, 0, 2), stanza(C, 2, 2), stanza(V, 4, 2), stanza(C, 6, 2)),
+    )
+    private val syncedWithChorus = Lyrics(
+        true, listOf("Unu", "Doi", "Trei", "Patru", "Refrenul începe", "Refrenul se termină").mapIndexed { i, t -> LrcLine(i * 2000L, t) },
+        "Unu\nDoi\nTrei\nPatru\nRefrenul începe\nRefrenul se termină", stanzas = listOf(stanza(V, 0, 4), stanza(C, 4, 2)),
+    )
+
+    private fun styleOf(text: String): androidx.compose.ui.text.TextStyle {
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        rule.onAllNodesWithText(text)[0].fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        return layouts.first().layoutInput.style
+    }
+
+    @Test
+    fun theChorusHasItsLabel() {
+        panel(withChorus)
+        assertEquals(2, rule.onAllNodesWithText("Refren").fetchSemanticsNodes().size)
+        // The chorus is written out each time it is sung.
+        assertEquals(2, rule.onAllNodesWithText("Cântă cu mine").fetchSemanticsNodes().size)
+        rule.onNodeWithText("Strofa doi").assertIsDisplayed()
+    }
+
+    @Test
+    fun lyricsWithoutStructureHaveNoLabel() {
+        panel(plain)
+        rule.onNodeWithText("Primul vers").assertIsDisplayed()
+        assertEquals(0, rule.onAllNodesWithText("Refren").fetchSemanticsNodes().size)
+    }
+
+    /** The chorus stands apart: its verses start 12 dp further in, beside the bar. */
+    @Test
+    fun chorusVersesStandApartFromTheOthers() {
+        panel(withChorus)
+        val verse = rule.onNodeWithText("Strofa unu").fetchSemanticsNode().boundsInRoot.left
+        val chorus = rule.onAllNodesWithText("Cântă cu mine")[0].fetchSemanticsNode().boundsInRoot.left
+        assertEquals(with(rule.density) { 12.dp.toPx() }, chorus - verse, 1f)
+    }
+
+    /** The label follows the size of the lyrics, but is never smaller than the smallest lyrics (18 sp). */
+    @Test
+    fun theChorusLabelIsNeverSmallerThan18sp() {
+        panel(withChorus, font = 18)
+        assertEquals(18f, styleOf("Refren").fontSize.value, 0.01f)
+    }
+
+    @Test
+    fun theChorusLabelGrowsWithTheLyrics() {
+        panel(withChorus, font = 40)
+        assertEquals(24f, styleOf("Refren").fontSize.value, 0.01f)
+    }
+
+    /** Karaoke counts verses, the screen has more rows (labels, gaps): the lit one is still the verse being sung. */
+    @Test
+    fun karaokeHighlightsTheRightVerseAfterALabel() {
+        rule.setContent { KaraokeTheme { LyricsPanel(LyricsUi.Shown(syncedWithChorus, false), 32, true, 4, {}, {}, {}, {}) } }
+        assertEquals(androidx.compose.ui.text.font.FontWeight.Bold, styleOf("Refrenul începe").fontWeight)
+        assertEquals(androidx.compose.ui.text.font.FontWeight.Normal, styleOf("Refrenul se termină").fontWeight)
+        assertEquals(androidx.compose.ui.text.font.FontWeight.Normal, styleOf("Patru").fontWeight)
+    }
+
     @Test
     fun plainLyricsHaveNoKaraokeSwitch() {
         panel(plain)

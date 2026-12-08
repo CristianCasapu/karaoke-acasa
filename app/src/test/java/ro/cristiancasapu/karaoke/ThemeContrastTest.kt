@@ -62,6 +62,13 @@ class ThemeContrastTest {
         }
     }
 
+    /** #54: the label "Refren" and the chorus bar are primary, on the player's dark stage (its three shades). */
+    @Test
+    fun theChorusLabelIsReadable() {
+        val d = Palette.Dark
+        for ((name, bg) in listOf("top" to 0xFF3A1428, "middle" to 0xFF1A0A12, "bottom" to 0xFF12070D)) check("chorus label on the stage, $name", d.primary, bg, 7.0)
+    }
+
     @Test
     fun formulaMatchesWcagReference() {
         assertTrue(contrast(0xFF000000, 0xFFFFFFFF) in 20.99..21.01)

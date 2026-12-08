@@ -461,6 +461,23 @@ class PhoneShotTest {
     @Test @Config(qualifiers = "w720dp-h720dp-xhdpi")
     fun aWholeVersionOnATablet() = versionsShot("version-whole-tablet.png", whole = true, dark = false)
 
+    /** #54: stanzas in the player, the chorus with its label and bar. */
+    private val chorusLyrics get() = ro.cristiancasapu.karaoke.lyrics.Lyrics(
+        false, emptyList(),
+        "Dacă zefirul s-ar opri\nși cerul s-ar deschide\n\nAș rămâne lângă tine\nPână dimineața, când se face iar lumină peste sat\n\nNe-am întoarce pe cărare\nfără grabă",
+        stanzas = listOf(
+            ro.cristiancasapu.karaoke.lyrics.Stanza(ro.cristiancasapu.karaoke.lyrics.StanzaKind.VERSE, 0, 2),
+            ro.cristiancasapu.karaoke.lyrics.Stanza(ro.cristiancasapu.karaoke.lyrics.StanzaKind.CHORUS, 2, 2),
+            ro.cristiancasapu.karaoke.lyrics.Stanza(ro.cristiancasapu.karaoke.lyrics.StanzaKind.VERSE, 4, 2),
+        ),
+    )
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun chorusOnATablet() = player(LyricsUi.Shown(chorusLyrics, false), "chorus-tablet.png")
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun chorusOnASmallPhone() = player(LyricsUi.Shown(chorusLyrics, false), "chorus-small-phone.png")
+
     /** Under the window: found, not chosen yet, the window closed. */
     @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     fun versionsWaitingOnATablet() = player(LyricsUi.Versions(versions(), null, open = false), "versions-waiting-tablet.png")

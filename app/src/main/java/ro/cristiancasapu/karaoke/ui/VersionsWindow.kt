@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -42,9 +40,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ro.cristiancasapu.karaoke.R
 import ro.cristiancasapu.karaoke.lyrics.ApiVersion
-import ro.cristiancasapu.karaoke.lyrics.LyricRow
 import ro.cristiancasapu.karaoke.lyrics.LyricsRepository
-import ro.cristiancasapu.karaoke.lyrics.StanzaKind
 import ro.cristiancasapu.karaoke.lyrics.Stanzas
 import ro.cristiancasapu.karaoke.meta.CreditRules
 
@@ -183,6 +179,7 @@ private fun preview(v: ApiVersion): String {
 
 private const val PREVIEW_LINES = 4
 private const val PREVIEW_CHARS = 200
+private const val WHOLE_FONT_SP = 22
 
 @Composable
 private fun WholeVersion(v: ApiVersion) {
@@ -194,19 +191,8 @@ private fun WholeVersion(v: ApiVersion) {
             Modifier.weight(1f).fillMaxWidth().testTag("version_full"),
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
         ) {
-            items(rows.size) { i ->
-                when (val r = rows[i]) {
-                    LyricRow.Gap -> Spacer(Modifier.height(14.dp))
-                    is LyricRow.Label -> if (r.kind == StanzaKind.CHORUS) {
-                        Text(
-                            stringResource(R.string.stanza_chorus),
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    is LyricRow.Verse -> Text(r.text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 2.dp))
-                }
-            }
+            // The same rows as in the player, at a size that reads well in a window.
+            items(rows.size) { i -> LyricRowItem(rows[i], WHOLE_FONT_SP) }
         }
     }
 }

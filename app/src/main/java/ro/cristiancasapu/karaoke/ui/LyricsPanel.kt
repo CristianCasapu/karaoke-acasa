@@ -79,7 +79,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ro.cristiancasapu.karaoke.R
+import ro.cristiancasapu.karaoke.lyrics.LyricRow
 import ro.cristiancasapu.karaoke.lyrics.Lyrics
+import ro.cristiancasapu.karaoke.lyrics.StanzaKind
+import ro.cristiancasapu.karaoke.lyrics.Stanzas
 import ro.cristiancasapu.karaoke.settings.Prefs
 import ro.cristiancasapu.karaoke.ui.theme.LocalPalette
 
@@ -319,13 +322,15 @@ private fun Info(text: String) {
 
 @Composable
 private fun Verses(lyrics: Lyrics, fontSp: Int, karaoke: Boolean, currentIndex: Int, onFontChange: (Int) -> Unit) {
-    val lines = if (lyrics.synced) lyrics.lines.map { it.text } else lyrics.text.split("\n")
+    // The rows on screen (#54): the verses, the gaps between stanzas and a label above each chorus. Karaoke counts
+    // verses, so the row of the verse being sung is looked up, never assumed.
+    val rows = remember(lyrics) { Stanzas.rows(lyrics) }
     val list = rememberLazyListState()
-    val palette = LocalPalette.current
     val font by rememberUpdatedState(fontSp)
     var zoom by remember { mutableFloatStateOf(1f) }
-    LaunchedEffect(karaoke, currentIndex) {
-        if (karaoke && currentIndex >= 0) list.animateScrollToItem((currentIndex - 2).coerceAtLeast(0))
+    LaunchedEffect(karaoke, currentIndex, rows) {
+        val row = if (karaoke && currentIndex >= 0) Stanzas.rowOf(rows, currentIndex) else -1
+        if (row >= 0) list.animateScrollToItem((row - 2).coerceAtLeast(0))
     }
     LazyColumn(
         state = list,
@@ -344,35 +349,68 @@ private fun Verses(lyrics: Lyrics, fontSp: Int, karaoke: Boolean, currentIndex: 
             },
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        itemsIndexed(lines) { i, line ->
-            if (line.isBlank()) {
-                Spacer(Modifier.height((fontSp * 0.6f).dp))
-            } else {
-                val current = karaoke && i == currentIndex
-                val dim = karaoke && currentIndex >= 0 && !current
-                val underline = Color(palette.karaokeLineBg)
-                OneLine(
-                    text = line,
-                    fontSp = if (current) (fontSp * 1.15f).toInt() else fontSp,
-                    // Other lines are dimmed, but stay above 7:1 on the dark stage (ThemeContrastTest).
-                    color = when {
-                        current -> Color(palette.karaokeLine)
-                        dim -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
-                        else -> MaterialTheme.colorScheme.onSurface
-                    },
-                    bold = current,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp, horizontal = 4.dp)
-                        .then(
-                            if (current) Modifier.drawBehind {
-                                val h = 5.dp.toPx()
-                                drawRoundRect(underline, topLeft = Offset(0f, size.height - h), size = Size(size.width * 0.6f, h), cornerRadius = CornerRadius(h / 2))
-                            } else Modifier,
-                        )
-                        .padding(bottom = if (current) 10.dp else 0.dp),
-                )
-            }
+        items(rows.size) { i ->
+            val row = rows[i]
+            val current = karaoke && row is LyricRow.Verse && row.index == currentIndex
+            LyricRowItem(row, fontSp, current = current, dim = karaoke && currentIndex >= 0 && !current)
+        }
+    }
+}
+
+/** How far in the chorus stands, and how wide the bar beside it is. */
+private val CHORUS_INDENT = 12.dp
+private val CHORUS_BAR = 4.dp
+
+/** A chorus row: the bar on the left, over the whole height of the row, so the rows of one chorus join into a block. */
+@Composable
+private fun Modifier.chorusBar(): Modifier {
+    val bar = MaterialTheme.colorScheme.primary
+    return drawBehind { drawRect(bar, size = Size(CHORUS_BAR.toPx(), size.height)) }.padding(start = CHORUS_INDENT)
+}
+
+/**
+ * One row of lyrics (#54), the same in the player and in the window "Alege versurile": a verse, the gap between two
+ * stanzas, or the label above a chorus. Lyrics without a known structure have only verses and gaps, as before.
+ */
+@Composable
+internal fun LyricRowItem(row: LyricRow, fontSp: Int, current: Boolean = false, dim: Boolean = false) {
+    when (row) {
+        LyricRow.Gap -> Spacer(Modifier.height((fontSp * 0.6f).dp))
+        is LyricRow.Label -> if (row.kind == StanzaKind.CHORUS) {
+            // Smaller than the verses, but never under the smallest size lyrics can have.
+            val size = (fontSp * 0.6f).coerceAtLeast(Prefs.FONT_MIN.toFloat())
+            Text(
+                stringResource(R.string.stanza_chorus),
+                fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().chorusBar().padding(horizontal = 4.dp, vertical = 2.dp),
+            )
+        }
+        is LyricRow.Verse -> {
+            val palette = LocalPalette.current
+            val underline = Color(palette.karaokeLineBg)
+            OneLine(
+                text = row.text,
+                fontSp = if (current) (fontSp * 1.15f).toInt() else fontSp,
+                // Other lines are dimmed, but stay above 7:1 on the dark stage (ThemeContrastTest).
+                color = when {
+                    current -> Color(palette.karaokeLine)
+                    dim -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+                bold = current,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (row.chorus) Modifier.chorusBar() else Modifier)
+                    .padding(vertical = 6.dp, horizontal = 4.dp)
+                    .then(
+                        if (current) Modifier.drawBehind {
+                            val h = 5.dp.toPx()
+                            drawRoundRect(underline, topLeft = Offset(0f, size.height - h), size = Size(size.width * 0.6f, h), cornerRadius = CornerRadius(h / 2))
+                        } else Modifier,
+                    )
+                    .padding(bottom = if (current) 10.dp else 0.dp),
+            )
         }
     }
 }
