@@ -8,7 +8,7 @@ import java.io.File
 sealed interface SearchResult {
     /** Saved next to the song; [version] carries its credits. [loaded] has a problem when the file could not be written. */
     data class Saved(val loaded: Loaded, val version: ApiVersion) : SearchResult
-    /** Several versions, or one that would replace the song's lyrics: the owner chooses in the window. */
+    /** Several versions, one that would replace the song's lyrics, or a lone one found only by its title: the owner chooses in the window. */
     data class Choose(val versions: List<ApiVersion>) : SearchResult
     /** The song has lyrics and every version found is the same text. */
     data object NothingNew : SearchResult
@@ -20,9 +20,10 @@ sealed interface SearchResult {
  * The one way lyrics are searched (#54, ringtone-api 0.9.0): a single request for every version, the server doing
  * the rest (without the artist, the canonical name, the AI assistant). Then:
  * - lyrics the song already has are never replaced here: what was found is offered, to be chosen in the window;
- * - a song without lyrics gets the only version found; with someone there to choose ([attended]) several versions
- *   are offered; with nobody there the first is saved only when the server matched the artist and the title
- *   (D-0009), else they wait for the owner.
+ * - a song without lyrics gets the only version found, unless it was found only by its title or by the AI: that
+ *   one may be another song with the same name and waits to be chosen (owner, 2026-12-08); with someone there to
+ *   choose ([attended]) several versions are offered; with nobody there the first is saved only when the server
+ *   matched the artist and the title (D-0009), else they wait for the owner.
  * All inside [budget] (owner 2026-12-07: under a minute); a search cut by it counts as "not found".
  */
 /** How a search ended, with the lyrics the song has on disk at that moment. */
@@ -65,7 +66,7 @@ object LyricsSearch {
         if (withContext(Dispatchers.IO) { repo.hasFile(audio) }) return SearchResult.Choose(usable.map { it.first })
         val first = usable.first().first
         val alone = usable.size == 1
-        if (alone || (!attended && first.sureMatch)) {
+        if ((alone && !first.byTitleOnly) || (!attended && first.sureMatch)) {
             val saved = repo.choose(audio, first.lyrics)
             return if (saved.lyrics != null) SearchResult.Saved(saved, first) else SearchResult.NotFound
         }

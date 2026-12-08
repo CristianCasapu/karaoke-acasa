@@ -40,6 +40,13 @@ data class SongInfo(
     val originalArtist: String? = null,
     /** How many times /meta was asked for the credits (see [CreditRules.needsAsking]). */
     val creditsAsked: Int = 0,
+    /**
+     * Owner, 2026-12-08: the server answered about a song with another title. What it gave (album, year, credits)
+     * is shown in "Detalii" only: never written into the file, and the song keeps its own names.
+     */
+    val otherTitle: Boolean = false,
+    /** The names were compared with what was asked; false in entries older than that rule (see [MetaRepository.ensure]). */
+    val titleChecked: Boolean = false,
 ) {
     val effectiveOrigin: Origin get() = origin ?: when {
         album != null || year != null -> Origin.PROVIDER
@@ -187,17 +194,33 @@ class MetaStore(private val file: File) {
 class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetcher, private val covers: CoverDownloader) {
     fun cached(path: String): SongInfo? = store.get(path)
 
-    suspend fun ensure(track: Track, guess: TitleGuess, aiGuess: suspend () -> TitleGuess? = { null }): SongInfo? {
-        store.get(track.file.path)?.let { return if (CreditRules.needsAsking(it)) credits(track, it, guess) else it }
+    /**
+     * [own]: the names the file itself has (its tags, else its name), read only when an entry older than the title
+     * rule has to be checked: [guess] is made from the names on screen, which such an entry may have changed.
+     */
+    suspend fun ensure(track: Track, guess: TitleGuess, own: suspend () -> TitleGuess? = { null }, aiGuess: suspend () -> TitleGuess? = { null }): SongInfo? {
+        var first = guess
+        store.get(track.file.path)?.let { cached ->
+            if (!CreditRules.needsAsking(cached)) return cached
+            // An entry from before the title rule, named by the server: if that title is not one the file itself
+            // has, it may be another song's. It is asked again as a new song, with the file's own names.
+            val mine = if (cached.effectiveOrigin == Origin.PROVIDER && !cached.titleChecked && cached.title != null) own() else null
+            val fromName = TitleGuess.from(null, null, track.file.name)
+            val has = listOfNotNull(mine?.title, mine?.artist, fromName.title, fromName.artist)
+            if (mine == null || has.any { Titles.same(cached.title, it) }) return credits(track, cached, guess)
+            first = mine
+        }
         val duration = track.durationMs.takeIf { it > 0 }?.div(1000.0)
         val tries = buildList {
-            add(guess)
-            if (!guess.artist.isNullOrBlank()) add(TitleGuess(guess.title, guess.artist))
+            add(first)
+            if (!first.artist.isNullOrBlank()) add(TitleGuess(first.title, first.artist))
         }
         var failed = false
+        // The first answer that was about another title: kept for "Detalii" when no reading finds the song itself.
+        var other: ApiMeta? = null
         for (g in tries) {
             when (val r = fetcher.fetch(g.artist, g.title, duration)) {
-                is MetaResult.Found -> return keep(track, found(track, r.meta))
+                is MetaResult.Found -> if (Titles.same(r.meta.title, g.title)) return keep(track, found(track, r.meta)) else other = other ?: r.meta
                 MetaResult.NotFound -> Unit
                 else -> failed = true
             }
@@ -205,7 +228,7 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         val ai = aiGuess()?.takeIf { it.title.isNotBlank() && it !in tries }
         if (ai != null) {
             when (val r = fetcher.fetch(ai.artist, ai.title, duration)) {
-                is MetaResult.Found -> return keep(track, found(track, r.meta))
+                is MetaResult.Found -> if (Titles.same(r.meta.title, ai.title)) return keep(track, found(track, r.meta)) else other = other ?: r.meta
                 MetaResult.NotFound -> Unit
                 else -> failed = true
             }
@@ -213,8 +236,13 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         if (failed && ai == null) return null // offline or a server error: ask again next time
         val read = ai.takeUnless { track.tagged }
         // Nothing matched, so there are no credits either: not asked again for them.
-        return keep(track, SongInfo(title = read?.title, artist = read?.artist, checked = true, origin = if (read != null) Origin.AI else Origin.NONE, creditsAsked = 2))
+        val named = SongInfo(title = read?.title, artist = read?.artist, checked = true, origin = if (read != null) Origin.AI else Origin.NONE, creditsAsked = 2, titleChecked = true)
+        return keep(track, other?.let { borrowed(named, it) } ?: named)
     }
+
+    /** [info] with what an answer about another title gave: for "Detalii" only (see [SongInfo.otherTitle]). No cover. */
+    private fun borrowed(info: SongInfo, m: ApiMeta): SongInfo =
+        CreditRules.merge(info.withoutBorrowed().copy(album = m.album, year = m.year, otherTitle = true), CreditRules.ofMeta(m)).copy(creditsAsked = 2, titleChecked = true)
 
     /**
      * #54: a song the app already knows, asked once more only for its credits: its names, album and year stay (the
@@ -227,11 +255,13 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         return when (val r = fetcher.fetch(artist, title, duration)) {
             is MetaResult.Found -> {
                 val m = r.meta
+                // About another title: nothing of it is added to a song the app already knows.
+                if (!Titles.same(m.title, title)) return keep(track, cached.copy(creditsAsked = 2, titleChecked = true))
                 val c = CreditRules.ofMeta(m).copy(album = m.album, year = m.year)
                 if (m.cover_url != null && !Covers.of(track.file).isFile) covers.download(m.cover_url, Covers.of(track.file))
-                keep(track, CreditRules.merge(cached, c).copy(creditsAsked = CreditRules.askedAfter(cached.creditsAsked, c.source)))
+                keep(track, CreditRules.merge(cached, c).copy(creditsAsked = CreditRules.askedAfter(cached.creditsAsked, c.source), titleChecked = true))
             }
-            MetaResult.NotFound -> keep(track, cached.copy(creditsAsked = 2))
+            MetaResult.NotFound -> keep(track, cached.copy(creditsAsked = 2, titleChecked = true))
             else -> cached
         }
     }
@@ -243,17 +273,19 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
     suspend fun details(track: Track, owner: TitleGuess): SongInfo? {
         val duration = track.durationMs.takeIf { it > 0 }?.div(1000.0)
         val m = (fetcher.fetch(owner.artist, owner.title, duration) as? MetaResult.Found)?.meta ?: return null
+        val names = store.get(track.file.path).ownedBy(owner.artist, owner.title)
+        if (!Titles.same(m.title, owner.title)) return keep(track, borrowed(names, m))
         m.cover_url?.let { covers.download(it, Covers.of(track.file)) }
         val c = CreditRules.ofMeta(m)
-        val owned = store.get(track.file.path).ownedBy(owner.artist, owner.title).copy(album = m.album, year = m.year)
-        return keep(track, CreditRules.merge(owned, c).copy(creditsAsked = CreditRules.askedAfter(owned.creditsAsked, c.source)))
+        val owned = names.withoutBorrowed().copy(album = m.album, year = m.year)
+        return keep(track, CreditRules.merge(owned, c).copy(creditsAsked = CreditRules.askedAfter(owned.creditsAsked, c.source), titleChecked = true))
     }
 
     private suspend fun found(track: Track, m: ApiMeta): SongInfo {
         m.cover_url?.let { covers.download(it, Covers.of(track.file)) }
         val c = CreditRules.ofMeta(m)
         val info = SongInfo(title = m.title, artist = m.artist, album = m.album, year = m.year, origin = Origin.PROVIDER)
-        return CreditRules.merge(info, c).copy(creditsAsked = CreditRules.askedAfter(0, c.source))
+        return CreditRules.merge(info, c).copy(creditsAsked = CreditRules.askedAfter(0, c.source), titleChecked = true)
     }
 
     private suspend fun keep(track: Track, info: SongInfo): SongInfo {
@@ -261,6 +293,12 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         return info
     }
 }
+
+/** [this] without what an answer about another title brought (see [SongInfo.otherTitle]). */
+fun SongInfo.withoutBorrowed(): SongInfo = if (!otherTitle) this else copy(
+    album = null, year = null, lyricist = emptyList(), lyricistSource = null, composer = emptyList(), composerSource = null,
+    originalArtist = null, otherTitle = false,
+)
 
 /** A track with what the app found for it: confirmed details always, an AI reading only where the name says nothing. */
 fun Track.with(info: SongInfo?): Track = when {
@@ -277,6 +315,6 @@ fun SongInfo?.ownedBy(artist: String?, title: String): SongInfo {
     fun same(was: String?, said: String?) = was == null || said == null || was.trim().equals(said.trim(), ignoreCase = true)
     // Another song now: who wrote the old one is not kept, and the server is asked again for the new names (#54).
     val base = if (same(old.artist, artist) && same(old.title, title)) old
-    else old.copy(lyricist = SongInfo().lyricist, lyricistSource = null, composer = SongInfo().composer, composerSource = null, originalArtist = null, creditsAsked = 0)
+    else old.withoutBorrowed().copy(lyricist = emptyList(), lyricistSource = null, composer = emptyList(), composerSource = null, originalArtist = null, creditsAsked = 0, titleChecked = false)
     return base.copy(artist = artist, title = title, origin = Origin.OWNER, checked = true)
 }

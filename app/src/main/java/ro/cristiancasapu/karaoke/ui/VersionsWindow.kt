@@ -139,7 +139,7 @@ private fun VersionCards(list: List<ApiVersion>, onOpen: (ApiVersion) -> Unit) {
         item {
             Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                 Text(stringResource(R.string.versions_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.versions_hint), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(if (list.size == 1) R.string.versions_hint_one else R.string.versions_hint), style = MaterialTheme.typography.bodyLarge)
             }
         }
         items(list, key = { it.id }) { v ->

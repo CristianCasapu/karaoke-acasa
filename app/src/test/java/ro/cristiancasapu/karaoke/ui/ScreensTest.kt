@@ -294,6 +294,7 @@ class ScreensTest {
 
     /** #54: "Renunță" on a song without lyrics keeps what was found: a message and the way back to the window. */
     @Test
+    @Config(sdk = [35], qualifiers = "ro-w1280dp-h800dp-land") // the count is said by the Romanian rules, as in the app
     fun closedVersionsShowTheReopenButton() {
         var reopened = false
         val list = listOf(version("1", "Lumenar", true, "Dacă zefirul s-ar opri"), version("2", null, false, "Altă variantă"))
@@ -548,4 +549,19 @@ class ScreensTest {
         rule.assertAllClickablesAtLeast()
     }
 
+
+    /** Owner, 2026-12-08: one version waiting is counted as one, in good Romanian. */
+    @Test
+    fun oneClosedVersionIsCountedAsOne() {
+        rule.setContent {
+            KaraokeTheme {
+                LyricsPanel(
+                    LyricsUi.Versions(listOf(version("1", "Lumenar", true, "Dacă zefirul s-ar opri")), null, open = false), 32, false, -1, {}, {}, {}, {},
+                    versions = VersionActions(reopen = {}),
+                )
+            }
+        }
+        rule.onNodeWithText("Am găsit o variantă de versuri.").assertIsDisplayed()
+        rule.onNodeWithText("Alege versurile (1)").assertIsDisplayed()
+    }
 }

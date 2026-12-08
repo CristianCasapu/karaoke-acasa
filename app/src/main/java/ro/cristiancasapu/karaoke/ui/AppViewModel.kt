@@ -319,7 +319,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val had = _meta.value[path]?.album
             val info = fetchMetaNow(path)
             // The album is announced when it is new, not at every later question for the credits.
-            Outcome(info, info?.album?.takeIf { had == null }?.let { str(R.string.toast_meta_found, it) })
+            Outcome(info, info?.takeUnless { it.otherTitle }?.album?.takeIf { had == null }?.let { str(R.string.toast_meta_found, it) })
         }
     }
 
@@ -332,7 +332,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val lyricsApi = LyricsApi(p.apiUrl, token, http)
         val api = MetaApi(p.apiUrl, token, http)
         val had = _meta.value[path]
-        val info = MetaRepository(metaStore, api, api).ensure(track, TitleGuess.from(track.artist, track.title, file.name)) {
+        val info = MetaRepository(metaStore, api, api).ensure(
+            track, TitleGuess.from(track.artist, track.title, file.name),
+            // The names the file itself has: the ones on screen may come from an older answer about another song.
+            own = { withContext(Dispatchers.IO) { ownNames(file) } },
+        ) {
             if (track.tagged) null else lyricsApi.parse(file.nameWithoutExtension)?.let { TitleGuess(it.artist, it.title) }
         } ?: return null
         _meta.update { it + (path to info) }
@@ -342,10 +346,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return info
     }
 
+    private fun ownNames(file: File): TitleGuess {
+        val tags = runCatching {
+            file.takeIf { it.isFile && ro.cristiancasapu.karaoke.library.tags.TagFile.supports(it) }?.let { ro.cristiancasapu.karaoke.library.tags.TagFile.read(it) }
+        }.getOrNull()
+        return TitleGuess.from(tags?.artist, tags?.title, file.name)
+    }
+
     /** #49, "Caută informațiile" from Detalii: the names typed become the song's, then album, year and cover. */
     fun searchInfo(path: String, g: TitleGuess) = viewModelScope.launch {
         val more = rememberOwnerIdentity(path, g).join().let { _meta.value[path] }
-        _notice.value = more?.album?.let { str(R.string.info_found, listOfNotNull(it, more.year?.toString()).joinToString(", ")) }
+        // An answer about another title is not "found": it only shows in "Detalii", and other names are worth a try.
+        _notice.value = more?.takeUnless { it.otherTitle }?.album?.let { str(R.string.info_found, listOfNotNull(it, more.year?.toString()).joinToString(", ")) }
             ?: str(R.string.info_try_other)
     }
 
@@ -908,7 +920,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     is SearchResult.Saved -> Outcome(Unit, str(R.string.toast_lyrics_found, name))
                     is SearchResult.Choose -> Outcome(
                         Unit,
-                        if (hadLyrics) str(R.string.lyrics_again_kept, r.versions.size) else str(R.string.lyrics_again_choose, r.versions.size, name),
+                        if (hadLyrics) plural(R.plurals.lyrics_again_kept, r.versions.size)
+                        else getApplication<Application>().resources.getQuantityString(R.plurals.lyrics_again_choose, r.versions.size, r.versions.size, name),
                     )
                     SearchResult.NothingNew -> Outcome(Unit, str(R.string.versions_none_new))
                     SearchResult.NotFound ->
@@ -1009,6 +1022,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * of a version saved without the owner choosing it count only when the server was sure of the song.
      */
     private suspend fun keepCredits(path: String, v: ApiVersion, chosen: Boolean) {
+        val asked = guess(File(path)).title
         // Called for every version saved, by a search or by the owner's choice: the list shows the song's mark.
         _lyricsSaved.update { it + 1 }
         // The lyrics are saved by now: trouble with the app's own storage (a full disk) must not take the app down.
@@ -1016,7 +1030,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) {
                 val had = metaStore.get(path)
                 val base = had ?: SongInfo(origin = ro.cristiancasapu.karaoke.meta.Origin.NONE)
-                val next = CreditRules.merge(base, CreditRules.ofVersion(v, chosen))
+                val next = CreditRules.withVersion(base, CreditRules.ofVersion(v, chosen, asked))
                 if (next != base) metaStore.put(path, next)
                 had to next.takeIf { it != base }
             }

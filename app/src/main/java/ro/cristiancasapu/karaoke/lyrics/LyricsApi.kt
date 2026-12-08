@@ -63,6 +63,9 @@ data class ApiVersion(
 ) {
     /** Found with the artist and the title asked for: the only match saved with nobody there to choose (D-0009). */
     val sureMatch: Boolean get() = (match as? JsonPrimitive)?.takeIf { it.isString }?.content == "artist_title"
+
+    /** Found only by its title, or by the AI: it may be another song with the same name. */
+    val byTitleOnly: Boolean get() = (match as? JsonPrimitive)?.takeIf { it.isString }?.content.let { it == "title_only" || it == "ai" }
 }
 
 sealed interface VersionsResult {

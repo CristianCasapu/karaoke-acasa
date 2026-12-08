@@ -15,6 +15,7 @@ import org.junit.rules.TemporaryFolder
 import ro.cristiancasapu.karaoke.library.FileOps
 import ro.cristiancasapu.karaoke.library.MoveResult
 import ro.cristiancasapu.karaoke.library.Track
+import ro.cristiancasapu.karaoke.library.tags.Tags
 import ro.cristiancasapu.karaoke.lyrics.TitleGuess
 import java.io.File
 
@@ -203,8 +204,8 @@ class MetaTest {
     // ---- #54: credits ----
 
     private fun el(s: String) = kotlinx.serialization.json.Json.parseToJsonElement(s)
-    private fun withCredits(source: String?, lyricist: String = """["Ion Pop"]""") = ApiMeta(
-        "Norii tăi", "Orizont", "Undeva departe", 1996, null, "ytmusic",
+    private fun withCredits(source: String?, lyricist: String = """["Ion Pop"]""", title: String = "Norii tăi") = ApiMeta(
+        title, "Orizont", "Undeva departe", 1996, null, "ytmusic",
         composer = el("""["Ana Pop"]"""), lyricist = el(lyricist), original_artist = el("\"Primii\""),
         credits_source = source?.let { el("\"$it\"") },
     )
@@ -241,7 +242,7 @@ class MetaTest {
         // what 0.8.0 stored: the owner's names, an album, no credits
         store.put(t.file.path, SongInfo(title = "Al meu", artist = "Eu", album = "Vechi", year = 1990, origin = Origin.OWNER, checked = true))
         val asked = mutableListOf<Pair<String?, String>>()
-        val r = MetaRepository(store, { a, ti, _ -> asked += a to ti; MetaResult.Found(withCredits("page")) }, { _, _ -> false })
+        val r = MetaRepository(store, { a, ti, _ -> asked += a to ti; MetaResult.Found(withCredits("page", title = "Al meu")) }, { _, _ -> false })
         val info = r.ensure(t, guess)!!
         assertEquals(listOf("Eu" to "Al meu"), asked)
         assertEquals("Al meu" to "Eu", info.title to info.artist)
@@ -318,5 +319,146 @@ class MetaTest {
         assertEquals("Al meu" to "Eu", info.title to info.artist)
         assertEquals(listOf("Ion Pop") to "musicbrainz", info.lyricist to info.lyricistSource)
         assertEquals(2, info.creditsAsked)
+    }
+
+    // ---- owner, 2026-12-08: only an answer about the same title names the song and reaches its file
+
+    private fun other(title: String = "100 de zile") = ApiMeta(
+        title, "Altcineva", "Alt album", 2019, "$base/c.jpg", "itunes",
+        lyricist = el("""["Alt Textier"]"""), credits_source = el("\"page\""),
+    )
+
+    @Test
+    fun anAnswerAboutAnotherTitleNamesNothingAndStaysOutOfTheFile() = runTest {
+        val audio = song("Orizont - 20 de zile.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val t = Track(audio, "20 de zile", "Orizont", 232_000, 0, tagged = true)
+        val info = repo(store, MetaResult.Found(other())).ensure(t, TitleGuess("Orizont", "20 de zile"))!!
+        assertEquals(listOf(null, null), listOf(info.title, info.artist))
+        assertTrue(info.otherTitle)
+        // shown in "Detalii"...
+        assertEquals("Alt album" to 2019, info.album to info.year)
+        assertEquals(listOf("Alt Textier"), info.lyricist)
+        // ...but never written, never sent, never the song's name or cover
+        assertNull(CreditRules.wantedTags(info))
+        assertNull(CreditRules.lyricistParam(null, info))
+        assertEquals("20 de zile" to "Orizont", t.with(info).let { it.title to it.artist })
+        assertFalse(Covers.of(audio).exists())
+        assertEquals(info, store.get(audio.path))
+        assertFalse(CreditRules.needsAsking(info))
+    }
+
+    @Test
+    fun theSameTitleWrittenAnotherWayIsTheSong() = runTest {
+        val audio = song("Orizont - Norii tai.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val m = ApiMeta("Norii tăi (Live)", "Orizont", "Undeva departe", 1996, null, "itunes")
+        val info = repo(store, MetaResult.Found(m)).ensure(Track(audio, "Norii tai", "Orizont", 1, 0, tagged = true), TitleGuess("Orizont", "Norii tai"))!!
+        assertFalse(info.otherTitle)
+        assertEquals("Norii tăi (Live)", info.title)
+        assertEquals("Undeva departe", CreditRules.wantedTags(info)!!.album)
+    }
+
+    @Test
+    fun afterAnotherTitleTheOtherReadingsAreStillTried() = runTest {
+        val audio = song("Zefirul - Lumenar.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val repo = MetaRepository(store, { a, _, _ ->
+            if (a == "Lumenar") MetaResult.Found(ApiMeta("Zefirul", "Lumenar", "Spiritus Sancti", 1995, null, "itunes")) else MetaResult.Found(other())
+        }, { _, _ -> false })
+        val info = repo.ensure(Track(audio, "Zefirul - Lumenar", null, 1, 0), TitleGuess("Zefirul", "Lumenar"))!!
+        assertEquals("Zefirul" to "Lumenar", info.title to info.artist)
+        assertFalse(info.otherTitle)
+        assertEquals("Spiritus Sancti", info.album)
+    }
+
+    @Test
+    fun withAnotherTitleAnUntaggedSongKeepsTheAiReading() = runTest {
+        val audio = song("a1b2c3.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val repo = MetaRepository(store, { _, _, _ -> MetaResult.Found(other()) }, { _, _ -> false })
+        val info = repo.ensure(Track(audio, "a1b2c3", null, 1, 0), TitleGuess(null, "a1b2c3")) { TitleGuess("Orizont", "20 de zile") }!!
+        assertEquals("20 de zile" to "Orizont", info.title to info.artist)
+        assertEquals(Origin.AI, info.origin)
+        assertTrue(info.otherTitle)
+        assertNull(CreditRules.wantedTags(info))
+    }
+
+    @Test
+    fun aQuestionForCreditsAnsweredAboutAnotherTitleAddsNothing() = runTest {
+        val t = track
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val before = SongInfo(title = "Al meu", artist = "Eu", album = "Vechi", year = 1990, origin = Origin.OWNER, checked = true)
+        store.put(t.file.path, before)
+        val info = MetaRepository(store, { _, _, _ -> MetaResult.Found(other()) }, { _, _ -> false }).ensure(t, guess)!!
+        assertEquals(before.copy(creditsAsked = 2, titleChecked = true), info)
+        assertEquals("Vechi", CreditRules.wantedTags(info)!!.album)
+    }
+
+    @Test
+    fun anOlderEntryNamedByTheServerIsAskedAgainWithTheSongsOwnNames() = runTest {
+        val audio = song("Orizont - 20 de zile.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        // what an older version stored: the server's title, which was another song's
+        store.put(audio.path, SongInfo(title = "100 de zile", artist = "Altcineva", album = "Alt album", year = 2019, origin = Origin.PROVIDER))
+        val asked = mutableListOf<Pair<String?, String>>()
+        val right = ApiMeta("20 de zile", "Orizont", "Zile", 2001, null, "itunes", lyricist = el("""["Ion Pop"]"""), credits_source = el("\"page\""))
+        val repo = MetaRepository(store, { a, ti, _ -> asked += a to ti; if (ti == "20 de zile") MetaResult.Found(right) else MetaResult.Found(other()) }, { _, _ -> false })
+        val shown = Track(audio, "100 de zile", "Altcineva", 1, 0, tagged = true)
+        val info = repo.ensure(shown, TitleGuess("Altcineva", "100 de zile"), own = { TitleGuess("Orizont", "20 de zile") })!!
+        assertEquals(listOf<Pair<String?, String>>("Orizont" to "20 de zile"), asked)
+        assertEquals("20 de zile" to "Orizont", info.title to info.artist)
+        assertEquals("Zile" to 2001, info.album to info.year)
+        assertEquals(listOf("Ion Pop"), info.lyricist)
+        assertTrue(info.titleChecked)
+    }
+
+    @Test
+    fun anOlderEntryWithTheSongsOwnTitleIsOnlyAskedForCredits() = runTest {
+        val audio = song("Orizont - Norii tai.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        store.put(audio.path, SongInfo(title = "Norii tăi", artist = "Orizont", album = "Undeva departe", year = 1996, origin = Origin.PROVIDER))
+        val asked = mutableListOf<Pair<String?, String>>()
+        val repo = MetaRepository(store, { a, ti, _ -> asked += a to ti; MetaResult.Found(withCredits("page")) }, { _, _ -> false })
+        // the file has no tags: its name is what it has
+        val info = repo.ensure(Track(audio, "Norii tăi", "Orizont", 1, 0), TitleGuess("Orizont", "Norii tăi"), own = { TitleGuess("Orizont", "Norii tai") })!!
+        assertEquals(listOf<Pair<String?, String>>("Orizont" to "Norii tăi"), asked)
+        assertEquals("Undeva departe", info.album)
+        assertEquals(listOf("Ion Pop"), info.lyricist)
+    }
+
+    @Test
+    fun theOwnersNamesAnsweredAboutAnotherTitleStayOutOfTheFile() = runTest {
+        val audio = song("Orizont - 20 de zile.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val t = Track(audio, "20 de zile", "Orizont", 1, 0, tagged = true)
+        val info = repo(store, MetaResult.Found(other())).details(t, TitleGuess("Orizont", "20 de zile"))!!
+        assertEquals("20 de zile" to "Orizont", info.title to info.artist)
+        assertEquals(Origin.OWNER, info.origin)
+        assertTrue(info.otherTitle)
+        assertEquals("Alt album", info.album)
+        assertNull(CreditRules.wantedTags(info))
+        assertFalse(Covers.of(audio).exists())
+    }
+
+    @Test
+    fun aRightAnswerReplacesWhatAnotherTitleBrought() = runTest {
+        val audio = song("Orizont - 20 de zile.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val t = Track(audio, "20 de zile", "Orizont", 1, 0, tagged = true)
+        repo(store, MetaResult.Found(other())).ensure(t, TitleGuess("Orizont", "20 de zile"))
+        val right = ApiMeta("20 de zile", "Orizont", null, 2001, null, "itunes")
+        val info = repo(store, MetaResult.Found(right)).details(t, TitleGuess("Orizont", "20 de zile"))!!
+        assertFalse(info.otherTitle)
+        assertEquals(listOf(null, 2001), listOf(info.album, info.year))
+        assertEquals(emptyList<String>(), info.lyricist)
+        assertEquals(listOf(null, 2001, null, null), CreditRules.wantedTags(info)!!.let { listOf(it.album, it.year, it.lyricist, it.composer) })
+    }
+
+    @Test
+    fun newNamesFromTheOwnerDropWhatAnotherTitleBrought() {
+        val borrowed = SongInfo(album = "Alt album", year = 2019, lyricist = listOf("Alt Textier"), lyricistSource = "page", otherTitle = true, origin = Origin.AI, title = "Ceva", artist = "Cineva", creditsAsked = 2)
+        val owned = borrowed.ownedBy("Orizont", "20 de zile")
+        assertEquals(SongInfo(title = "20 de zile", artist = "Orizont", origin = Origin.OWNER, checked = true), owned)
     }
 }

@@ -71,6 +71,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -240,7 +241,7 @@ private fun Waiting(count: Int, onReopen: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.versions_waiting, count), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Text(pluralStringResource(R.plurals.versions_waiting, count, count), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Button(onClick = onReopen, modifier = Modifier.heightIn(min = TOUCH)) {
             Icon(Icons.AutoMirrored.Filled.List, null)
             Spacer(Modifier.width(8.dp))

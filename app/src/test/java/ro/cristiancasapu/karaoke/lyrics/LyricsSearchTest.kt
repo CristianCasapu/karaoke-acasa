@@ -238,4 +238,29 @@ class LyricsSearchTest {
             assertFalse(File(s.parentFile, s.nameWithoutExtension + ".txt").exists())
         }
     }
+
+    /**
+     * Owner, 2026-12-08: a lone version found only by its title (or by the AI) may be another song with the same
+     * name. It is never saved by itself: it waits in the window, with or without someone there.
+     */
+    @Test
+    fun aLoneVersionFoundOnlyByItsTitleWaitsToBeChosen(): Unit = runBlocking {
+        for (match in listOf("title_only", "ai")) for (attended in listOf(true, false)) {
+            val s = song()
+            val r = find(Fake(found(version("1", "Unu\nDoi", match))), s, attended)
+            assertEquals("$match $attended", listOf("1"), (r as? SearchResult.Choose)?.versions?.map { it.id })
+            assertFalse(Sidecar.txt(s).exists())
+            s.delete()
+        }
+    }
+
+    @Test
+    fun aLoneVersionFoundByArtistAndTitleIsStillSaved(): Unit = runBlocking {
+        // no match at all is an older server: as before
+        for (match in listOf("artist_title", "canonical", null, "ceva nou")) for (attended in listOf(true, false)) {
+            val s = song()
+            assertTrue("$match $attended", find(Fake(found(version("1", "Unu\nDoi", match))), s, attended) is SearchResult.Saved)
+            Sidecar.txt(s).delete(); s.delete()
+        }
+    }
 }

@@ -18,6 +18,7 @@ import ro.cristiancasapu.karaoke.meta.Covers
 import ro.cristiancasapu.karaoke.meta.MetaStore
 import ro.cristiancasapu.karaoke.meta.Origin
 import ro.cristiancasapu.karaoke.meta.SongInfo
+import ro.cristiancasapu.karaoke.meta.withoutBorrowed
 import java.io.File
 
 /** Why a line is as it is: codes in the saved report, shown with the app's texts. */
@@ -203,7 +204,9 @@ class CleanupRunner(
             m != null -> Origin.PROVIDER
             else -> Origin.AI
         }
-        store.put(file.path, SongInfo(id.title, id.artist, m?.album ?: infoBefore?.album, m?.year ?: infoBefore?.year, true, origin))
+        // What an answer about another title had brought is not carried over as the song's own (owner, 2026-12-08).
+        val own = infoBefore?.withoutBorrowed()
+        store.put(file.path, SongInfo(id.title, id.artist, m?.album ?: own?.album, m?.year ?: own?.year, true, origin, titleChecked = true))
         scan(listOf(it.from.path, file.path).distinct())
         val failed = wrote as? WriteResult.Failed
         val line = ReportLine(it.from.name, file.name, if (it.unsure) LineStatus.UNSURE else LineStatus.RENAMED,

@@ -140,4 +140,18 @@ class CleanupPlannerTest {
         known["Orizont" to "Norii tai"] = ApiMeta("Norii tăi", "Orizont", "Album", 1996, null, "itunes")
         assertTrue(plan("Orizont - Norii tai.mp3").single().choices.isEmpty())
     }
+
+    /** Owner, 2026-12-08: an answer about another title confirms nothing and brings nothing for the file. */
+    @Test
+    fun anAnswerAboutAnotherTitleIsNotUsed() = runTest {
+        known["Orizont" to "Zile de vara"] = ApiMeta("Nopți de vară", "Altcineva", "Alt album", 2019, "http://x/c.jpg", "itunes")
+        tagMap["track01.mp3"] = Tags("Orizont", "Zile de vara", null, null, null)
+        val tagged = plan("track01.mp3").single()
+        assertEquals(Identity("Orizont", "Zile de vara", Source.TAGS), tagged.identity)
+        assertNull(tagged.meta)
+        answer = { ApiBatchItem(it, "ok", "Orizont", "Zile de vara") }
+        val named = plan("Orizont - Zile de vara.mp3").single()
+        assertEquals(Identity("Orizont", "Zile de vara", Source.RULES), named.identity)
+        assertNull(named.meta)
+    }
 }

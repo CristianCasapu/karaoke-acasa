@@ -102,6 +102,7 @@
     <string name="lyrics_other_versions">Alte variante</string>
     <string name="versions_found">Variante găsite: %d</string>
     <string name="versions_hint">Alege varianta cântată în negativul tău. Atinge una ca s-o vezi întreagă.</string>
+    <string name="versions_hint_one">Am găsit o singură variantă. Atinge-o ca s-o vezi întreagă și salveaz-o dacă e a negativului tău.</string>
     <string name="version_unknown_artist">Artist necunoscut</string>
     <string name="version_synced">cu timpi</string>
     <string name="version_same_artist">același artist</string>
@@ -109,7 +110,11 @@
     <string name="versions_title">Alege versurile</string>
     <string name="version_lyricist">Versuri: %1$s</string>
     <string name="versions_back">Înapoi la listă</string>
-    <string name="versions_waiting">Am găsit %1$d variante de versuri.</string>
+    <plurals name="versions_waiting">
+        <item quantity="one">Am găsit o variantă de versuri.</item>
+        <item quantity="few">Am găsit %1$d variante de versuri.</item>
+        <item quantity="other">Am găsit %1$d de variante de versuri.</item>
+    </plurals>
     <string name="versions_reopen">Alege versurile (%1$d)</string>
     <string name="stanza_chorus">Refren</string>
     <string name="back">Înapoi</string>
@@ -418,8 +423,16 @@
     <string name="find_all_done">Am găsit versuri: %1$d din %2$s.</string>
     <string name="find_all_stopped">Serverul nu răspunde. Versuri găsite: %1$d din %2$s.</string>
     <string name="find_all_done_choose">Am găsit versuri: %1$d din %2$s. De ales: %3$d (deschide piesa și alege).</string>
-    <string name="lyrics_again_choose">Am găsit %1$d variante pentru „%2$s”: deschide piesa și alege.</string>
-    <string name="lyrics_again_kept">Am găsit %1$d variante. Versurile de acum rămân; deschide piesa și alege din „Alte variante”.</string>
+    <plurals name="lyrics_again_choose">
+        <item quantity="one">Am găsit o variantă pentru „%2$s”: deschide piesa și alege.</item>
+        <item quantity="few">Am găsit %1$d variante pentru „%2$s”: deschide piesa și alege.</item>
+        <item quantity="other">Am găsit %1$d de variante pentru „%2$s”: deschide piesa și alege.</item>
+    </plurals>
+    <plurals name="lyrics_again_kept">
+        <item quantity="one">Am găsit o variantă. Versurile de acum rămân; deschide piesa și alege din „Alte variante”.</item>
+        <item quantity="few">Am găsit %1$d variante. Versurile de acum rămân; deschide piesa și alege din „Alte variante”.</item>
+        <item quantity="other">Am găsit %1$d de variante. Versurile de acum rămân; deschide piesa și alege din „Alte variante”.</item>
+    </plurals>
     <string name="lyrics_again_none">Pentru „%1$s” deschide piesa: acolo le căutăm altfel.</string>
     <!-- Tonul piesei (#41, 2026-12-07): cifre, fără „semiton” pe ecran -->
     <string name="transpose_label">Ton: %s</string>

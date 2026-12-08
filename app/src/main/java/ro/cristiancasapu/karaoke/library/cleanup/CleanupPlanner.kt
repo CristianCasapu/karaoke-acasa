@@ -18,6 +18,7 @@ import ro.cristiancasapu.karaoke.lyrics.BatchResult
 import ro.cristiancasapu.karaoke.meta.ApiMeta
 import ro.cristiancasapu.karaoke.meta.MetaFetcher
 import ro.cristiancasapu.karaoke.meta.MetaResult
+import ro.cristiancasapu.karaoke.meta.Titles
 import ro.cristiancasapu.karaoke.meta.SongInfo
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
@@ -69,7 +70,8 @@ class CleanupPlanner(
 
         suspend fun find(kind: Kind, t: Track, artist: String?, title: String): ApiMeta? = lookups.withPermit {
             val duration = if (kind == Kind.NEGATIVE) null else t.durationMs.takeIf { it > 0 }?.div(1000.0)
-            (runCatching { meta.fetch(artist, title, duration) }.getOrNull() as? MetaResult.Found)?.meta
+            // An answer about another title confirms nothing and brings nothing for the file (owner, 2026-12-08).
+            (runCatching { meta.fetch(artist, title, duration) }.getOrNull() as? MetaResult.Found)?.meta?.takeIf { Titles.same(it.title, title) }
         }
 
         fun confirmed(m: ApiMeta, artist: String) = Identity(m.artist?.takeIf { it.isNotBlank() } ?: artist, m.title, Source.PROVIDER)

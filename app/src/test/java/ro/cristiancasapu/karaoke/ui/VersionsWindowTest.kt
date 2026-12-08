@@ -199,4 +199,15 @@ class VersionsWindowTest {
         rule.onNodeWithText("Renunță").performClick()
         assertTrue(closed)
     }
+
+    /** Owner, 2026-12-08: a lone version found only by its title is chosen too; the window says it is the only one. */
+    @Test
+    fun aLoneVersionSaysItIsTheOnlyOne() {
+        window(listOf(second))
+        rule.onNodeWithText("Alege versurile").assertIsDisplayed()
+        rule.onNodeWithText("Am găsit o singură variantă. Atinge-o ca s-o vezi întreagă și salveaz-o dacă e a negativului tău.").assertIsDisplayed()
+        rule.onNodeWithText("Zefirul (altă variantă) – Artist necunoscut").performClick()
+        rule.onNodeWithText("Salvează aceste versuri").performClick()
+        assertEquals("2", chosen)
+    }
 }

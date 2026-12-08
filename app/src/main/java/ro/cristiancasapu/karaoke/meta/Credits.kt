@@ -57,8 +57,20 @@ object CreditRules {
      * The credits a saved version brings. A version found only by its title may be another song with the same name:
      * its credits are kept only when the server matched the artist and the title, or the owner [chosen] it.
      */
-    fun ofVersion(v: ro.cristiancasapu.karaoke.lyrics.ApiVersion, chosen: Boolean): Credits =
-        if (chosen || v.sureMatch) ofLyrics(v.lyrics) else Credits()
+    fun ofVersion(v: ro.cristiancasapu.karaoke.lyrics.ApiVersion, chosen: Boolean, asked: String? = null): Credits {
+        // Saved by itself: also only when the version is about the title [asked] (owner, 2026-12-08).
+        val sure = v.sureMatch && (v.title.isNullOrBlank() || asked.isNullOrBlank() || Titles.same(v.title, asked))
+        return if (chosen || sure) ofLyrics(v.lyrics) else Credits()
+    }
+
+    /**
+     * [info] with the credits of a version saved for the song. They are the song's own: what an answer about
+     * another title had brought makes room for them.
+     */
+    fun withVersion(info: SongInfo, c: Credits): SongInfo {
+        val brings = c.lyricist.isNotEmpty() || c.composer.isNotEmpty() || c.album != null || c.year != null || c.originalArtist != null
+        return if (brings) merge(info.withoutBorrowed(), c) else info
+    }
 
     fun ofMeta(m: ApiMeta): Credits = Credits(
         lyricist = names(m.lyricist), composer = names(m.composer), source = string(m.credits_source),
@@ -103,6 +115,7 @@ object CreditRules {
      * year the song has. Never the artist, the title or the cover. Null when there is nothing to write.
      */
     fun wantedTags(info: SongInfo): Tags? {
+        if (info.otherTitle) return null
         val lyricist = info.lyricist.takeIf { it.isNotEmpty() && sure(info.lyricistSource) }?.joinToString(", ")
         val composer = info.composer.takeIf { it.isNotEmpty() && sure(info.composerSource) }?.joinToString(", ")
         if (lyricist == null && composer == null && info.album == null && info.year == null) return null
@@ -116,15 +129,16 @@ object CreditRules {
         val composer = tags?.composer ?: stored(info?.composer)
         return ShownCredits(
             lyricist, composer, info?.originalArtist,
-            lyricistGuessed = tags?.lyricist == null && lyricist != null && !sure(info?.lyricistSource),
-            composerGuessed = tags?.composer == null && composer != null && !sure(info?.composerSource),
+            // What an answer about another title brought is not known to be this song's: shown as a guess.
+            lyricistGuessed = tags?.lyricist == null && lyricist != null && (!sure(info?.lyricistSource) || info?.otherTitle == true),
+            composerGuessed = tags?.composer == null && composer != null && (!sure(info?.composerSource) || info?.otherTitle == true),
         )
     }
 
     /** The `lyricist` of a lyrics request: what the file's tag says, else the stored names when they are sure. */
     fun lyricistParam(tagLyricist: String?, info: SongInfo?): String? {
         tagLyricist?.trim()?.takeIf { it.isNotEmpty() }?.let { return it.take(MAX_PARAM) }
-        if (info == null || info.lyricist.isEmpty() || !sure(info.lyricistSource)) return null
+        if (info == null || info.otherTitle || info.lyricist.isEmpty() || !sure(info.lyricistSource)) return null
         return info.lyricist.joinToString(", ").take(MAX_PARAM)
     }
 }

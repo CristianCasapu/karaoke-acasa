@@ -238,4 +238,48 @@ class CreditsTest {
         val first = mb.copy(artist = null, title = null).ownedBy("Formația Veche", "Cântecul vechi")
         assertEquals(mb.lyricist, first.lyricist)
     }
+
+    // ---- owner, 2026-12-08: only what is about the same title reaches the file
+
+    private val borrowed = SongInfo(album = "Alt album", year = 2019, lyricist = listOf("Alt Textier"), lyricistSource = "page", composer = listOf("Alt Compozitor"), composerSource = "page", originalArtist = "Alții", otherTitle = true, creditsAsked = 2)
+
+    @Test
+    fun whatAnotherTitleBroughtIsShownAsAGuess() {
+        val s = CreditRules.shown(null, borrowed)
+        assertEquals("Alt Textier" to "Alt Compozitor", s.lyricist to s.composer)
+        assertTrue(s.lyricistGuessed && s.composerGuessed)
+    }
+
+    @Test
+    fun withoutBorrowedKeepsOnlyWhatIsTheSongs() {
+        assertEquals(SongInfo(title = "Al meu", creditsAsked = 2), borrowed.copy(title = "Al meu").withoutBorrowed())
+        assertEquals(mb, mb.withoutBorrowed())
+    }
+
+    @Test
+    fun aSavedVersionsCreditsReplaceWhatAnotherTitleBrought() {
+        val next = CreditRules.withVersion(borrowed, Credits(lyricist = listOf("Ion Pop"), album = "Albumul verii", source = "genius"))
+        assertFalse(next.otherTitle)
+        assertEquals("Albumul verii", next.album)
+        assertNull(next.year)
+        assertEquals(listOf("Ion Pop") to emptyList<String>(), next.lyricist to next.composer)
+        assertEquals("Ion Pop", CreditRules.wantedTags(next)!!.lyricist)
+        // a version that brings nothing changes nothing
+        assertEquals(borrowed, CreditRules.withVersion(borrowed, Credits(source = "none")))
+        assertEquals(mb.copy(album = "Albumul verii"), CreditRules.withVersion(mb, Credits(album = "Albumul verii", source = "page")))
+    }
+
+    @Test
+    fun aVersionSavedByItselfBringsCreditsOnlyForTheTitleAsked() {
+        fun version(title: String?) = ro.cristiancasapu.karaoke.lyrics.ApiVersion(
+            id = "1", title = title,
+            lyrics = ApiLyrics(source = "genius", synced = false, text = "Un vers", lyricist = json("""["Ion Pop"]"""), credits_source = json("\"genius\"")),
+            match = json("\"artist_title\""),
+        )
+        assertEquals(listOf("Ion Pop"), CreditRules.ofVersion(version("20 de zile (Live)"), chosen = false, asked = "20 de zile").lyricist)
+        assertEquals(Credits(), CreditRules.ofVersion(version("100 de zile"), chosen = false, asked = "20 de zile"))
+        // the owner's own choice needs no such check; a version without a title is judged by its match alone
+        assertEquals(listOf("Ion Pop"), CreditRules.ofVersion(version("100 de zile"), chosen = true, asked = "20 de zile").lyricist)
+        assertEquals(listOf("Ion Pop"), CreditRules.ofVersion(version(null), chosen = false, asked = "20 de zile").lyricist)
+    }
 }
