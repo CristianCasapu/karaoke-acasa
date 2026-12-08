@@ -140,4 +140,76 @@ class LyricsApiTest {
         server.enqueue(MockResponse().setResponseCode(401))
         assertEquals(BatchResult.Failed(ApiResult.Unauthorized), api.parseBatch(listOf("x")))
     }
+
+    // ---- #54: ringtone-api 0.9.0 ----
+
+    private fun version(id: Int, extraVersion: String = "", extraLyrics: String = "") =
+        """{"id":"$id","artist":"Orizont","title":"Acasă","same_artist":true,"preview":"Ești"$extraVersion,""" +
+            """"lyrics":{"source":"genius","synced":false,"lines":[],"text":"Ești\nTu","url":null$extraLyrics}}"""
+
+    @Test
+    fun versionsSendLyricistAndLanguage() = runTest {
+        server.enqueue(MockResponse().setResponseCode(404))
+        api.versions("Orizont", "Acasă", 214.5, "Orizont - Acasa (karaoke)", "Ion Pop, Ana Pop")
+        val req = server.takeRequest()
+        assertTrue(req.path, req.path!!.contains("lyricist=Ion%20Pop%2C%20Ana%20Pop"))
+        assertEquals("ro", req.getHeader("Accept-Language"))
+    }
+
+    @Test
+    fun aBlankLyricistIsNotSentAndALongOneIsCut() = runTest {
+        server.enqueue(MockResponse().setResponseCode(404))
+        api.versions(null, "Acasă", null, null, "  ")
+        assertTrue(!server.takeRequest().path!!.contains("lyricist"))
+        server.enqueue(MockResponse().setResponseCode(404))
+        api.versions(null, "Acasă", null, null, "n".repeat(300))
+        assertEquals("n".repeat(200), server.takeRequest().requestUrl!!.queryParameter("lyricist"))
+    }
+
+    @Test
+    fun newFieldsAreRead() = runTest {
+        val lyrics = ""","stanzas":[{"kind":"verse","label":"Strofa 1","lines":["Ești","Tu"],"line_ids":[]}],""" +
+            """"structure_source":"none","lyricist":["Ion Pop"],"composer":["Ana Pop"],"credits_source":"page",""" +
+            """"album":"Drum","year":1999,"language":"ro""""
+        server.enqueue(MockResponse().setBody("[" + version(1, ""","match":"artist_title"""", lyrics) + "]"))
+        val found = api.versions("Orizont", "Acasă", null) as VersionsResult.Found
+        assertTrue(found.versions[0].sureMatch)
+        assertTrue(found.versions[0].lyrics.stanzas != null)
+        assertTrue(found.versions[0].lyrics.lyricist != null)
+        assertEquals("Ești\nTu", found.versions[0].lyrics.text)
+    }
+
+    @Test
+    fun aBadlyShapedNewFieldKeepsTheLyrics() = runTest {
+        val lyrics = ""","stanzas":"x","year":"1999","lyricist":"Ion Pop","composer":{"a":1},"credits_source":5,"album":["x"]"""
+        server.enqueue(MockResponse().setBody("[" + version(1, ""","match":7""", lyrics) + "]"))
+        val found = api.versions("Orizont", "Acasă", null) as VersionsResult.Found
+        assertEquals("Ești\nTu", found.versions[0].lyrics.text)
+        assertTrue(!found.versions[0].sureMatch)
+    }
+
+    @Test
+    fun anOldServerAnswerStillReads() = runTest {
+        server.enqueue(MockResponse().setBody("[" + version(1) + "]"))
+        val found = api.versions("Orizont", "Acasă", null) as VersionsResult.Found
+        assertEquals(1, found.versions.size)
+        assertTrue(!found.versions[0].sureMatch)
+        assertEquals(null, found.versions[0].lyrics.stanzas)
+    }
+
+    @Test
+    fun onlyTheArtistTitleMatchIsSure() = runTest {
+        server.enqueue(MockResponse().setBody("[" + listOf("title_only", "canonical", "ai", "artist_title").mapIndexed { i, m ->
+            version(i, ""","match":"$m"""")
+        }.joinToString(",") + "]"))
+        val found = api.versions("Orizont", "Acasă", null) as VersionsResult.Found
+        assertEquals(listOf(false, false, false, true), found.versions.map { it.sureMatch })
+    }
+
+    @Test
+    fun atMostTwelveVersions() = runTest {
+        server.enqueue(MockResponse().setBody("[" + (1..15).joinToString(",") { version(it) } + "]"))
+        val found = api.versions(null, "Acasă", null) as VersionsResult.Found
+        assertEquals((1..12).map { it.toString() }, found.versions.map { it.id })
+    }
 }

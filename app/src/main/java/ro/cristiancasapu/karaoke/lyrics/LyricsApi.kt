@@ -5,6 +5,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -12,7 +14,12 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 
-/** `GET /api/v1/lyrics` of ringtone-api (contract: ringtone-api/docs/API.md). Field names match the JSON. */
+/**
+ * The lyrics object of ringtone-api (contract: ringtone-api/docs/API.md). Field names match the JSON.
+ *
+ * The fields added by 0.9.0 are kept raw: a new field with an unexpected shape must never lose the lyrics, so
+ * [Stanzas] and the credit rules read them leniently (#54).
+ */
 @Suppress("PropertyName")
 @Serializable
 data class ApiLyrics(
@@ -22,6 +29,12 @@ data class ApiLyrics(
     val text: String? = null,
     val url: String? = null,
     val diacritics_restored: Boolean = false,
+    val stanzas: JsonElement? = null,
+    val lyricist: JsonElement? = null,
+    val composer: JsonElement? = null,
+    val credits_source: JsonElement? = null,
+    val album: JsonElement? = null,
+    val year: JsonElement? = null,
 )
 
 @Serializable
@@ -45,7 +58,12 @@ data class ApiVersion(
     val same_artist: Boolean = false,
     val preview: String = "",
     val lyrics: ApiLyrics,
-)
+    /** 0.9.0: how the version was found; raw, see [ApiLyrics]. */
+    val match: JsonElement? = null,
+) {
+    /** Found with the artist and the title asked for: the only match saved with nobody there to choose (D-0009). */
+    val sureMatch: Boolean get() = (match as? JsonPrimitive)?.takeIf { it.isString }?.content == "artist_title"
+}
 
 sealed interface VersionsResult {
     data class Found(val versions: List<ApiVersion>) : VersionsResult
@@ -83,7 +101,7 @@ sealed interface BatchResult {
 
 interface LyricsVersions {
     /** [rawTitle]: the file name without extension (ringtone-api 0.7.2 reads it at the AI step; older ones ignore it). */
-    suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String? = null): VersionsResult
+    suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String? = null, lyricist: String? = null): VersionsResult
     /** Null when no AI is available or it could not read the name. */
     suspend fun parse(fileName: String): ApiGuess?
 }
@@ -130,7 +148,7 @@ internal suspend fun okhttp3.Call.answer(): Answer = kotlinx.coroutines.suspendC
 }
 
 class LyricsApi(private val baseUrl: String, private val token: String, private val client: OkHttpClient) : LyricsFetcher, LyricsVersions {
-    private companion object { const val RAW_MAX = 300 }
+    private companion object { const val RAW_MAX = 300; const val LYRICIST_MAX = 200; const val MAX_VERSIONS = 12 }
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun fetch(artist: String?, title: String, durationSec: Double?): ApiResult = fetch(artist, title, durationSec, null)
@@ -165,18 +183,20 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
         val url = "$baseUrl/api/v1/$path".toHttpUrlOrNull()?.newBuilder()?.apply {
             for ((k, v) in params) if (!v.isNullOrBlank()) addQueryParameter(k, v)
         }?.build() ?: return null
-        return Request.Builder().url(url).header("Authorization", "Bearer $token").build()
+        // The server writes its labels in this language; the app shows only Romanian.
+        return Request.Builder().url(url).header("Authorization", "Bearer $token").header("Accept-Language", "ro").build()
     }
 
-    override suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String?): VersionsResult = withContext(Dispatchers.IO) {
+    override suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String?, lyricist: String?): VersionsResult = withContext(Dispatchers.IO) {
         val req = get("lyrics/versions", mapOf(
             "title" to title, "artist" to artist, "duration" to durationSec?.takeIf { it > 0 }?.toString(), "raw_title" to rawTitle?.take(RAW_MAX),
+            "lyricist" to lyricist?.trim()?.take(LYRICIST_MAX),
         ))
             ?: return@withContext VersionsResult.Failed(ApiResult.Error("adresă invalidă"))
         try {
             client.newCall(req).answer().let { r ->
                 when (r.code) {
-                    200 -> json.decodeFromString<List<ApiVersion>>(r.body)
+                    200 -> json.decodeFromString<List<ApiVersion>>(r.body).take(MAX_VERSIONS)
                         .let { if (it.isEmpty()) VersionsResult.NotFound else VersionsResult.Found(it) }
                     404 -> VersionsResult.NotFound
                     401 -> VersionsResult.Failed(ApiResult.Unauthorized)

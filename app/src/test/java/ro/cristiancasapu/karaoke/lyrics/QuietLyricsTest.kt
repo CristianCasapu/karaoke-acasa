@@ -25,7 +25,7 @@ class QuietLyricsTest {
     ) : LyricsFetcher, LyricsVersions {
         val asked = mutableListOf<String>()
         override suspend fun fetch(artist: String?, title: String, durationSec: Double?) = lyrics
-        override suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String?): VersionsResult {
+        override suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String?, lyricist: String?): VersionsResult {
             asked += title
             return byTitle[title] ?: VersionsResult.NotFound
         }
