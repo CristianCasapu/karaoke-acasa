@@ -110,7 +110,7 @@ fun EditorScreen(
         // With the keyboard up while a verse is edited, find/replace and the hint step aside so the verses have room.
         val compact = keyboardOpen && lineFocused
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          if (!compact) {
+          if (!compact && !fresh) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(find, { find = it }, label = { Text(stringResource(R.string.find)) }, singleLine = true, modifier = Modifier.aboveKeyboard().weight(1f).onFocusChanged { if (it.isFocused) lineFocused = false })
                 OutlinedTextField(repl, { repl = it }, label = { Text(stringResource(R.string.replace_with)) }, singleLine = true, modifier = Modifier.aboveKeyboard().weight(1f).onFocusChanged { if (it.isFocused) lineFocused = false })

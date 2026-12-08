@@ -37,12 +37,22 @@ object ShareSong {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
+    /** Only these are handed to another program, whatever path is asked for. */
+    private val SONGS = setOf("mp3", "mp4", "m4a")
+
     /**
-     * The address another program can read [file] at: the one MediaStore has for it (any storage, nothing new opened
-     * to others); for a file it does not know yet, a passing copy in the app's cache. Reads the disk: not on the main
-     * thread. Null when neither works.
+     * The address another program can read [file] at, under the file's own name (emulator, 2026-12-08: with
+     * MediaStore's address Android's share window showed a number for the song). The app's own provider gives the
+     * file as it is; where it cannot (a storage it does not cover), MediaStore's address, then a passing copy in the
+     * app's cache. Reads the disk: not on the main thread. Null when it is not a song or nothing works.
      */
-    fun audioUri(ctx: Context, file: File): Uri? = fromMediaStore(ctx, file) ?: fromCopy(ctx, file)
+    fun audioUri(ctx: Context, file: File): Uri? {
+        if (!file.isFile || file.extension.lowercase(Locale.ROOT) !in SONGS) return null
+        return direct(ctx, file) ?: fromMediaStore(ctx, file) ?: fromCopy(ctx, file)
+    }
+
+    private fun direct(ctx: Context, file: File): Uri? =
+        runCatching { FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file) }.getOrNull()
 
     private fun fromMediaStore(ctx: Context, file: File): Uri? = runCatching {
         val files = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -59,7 +69,7 @@ object ShareSong {
     }.getOrNull()
 
     private fun fromCopy(ctx: Context, file: File): Uri? = runCatching {
-        if (!file.isFile || file.length() > MAX_COPY) return@runCatching null
+        if (file.length() > MAX_COPY) return@runCatching null
         val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val copy = File(dir, file.name)

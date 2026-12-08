@@ -2,4 +2,8 @@
 <paths>
     <cache-path name="share" path="share/" />
     <cache-path name="updates" path="updates/" />
+    <!-- "Trimite negativul / melodia": the song as it is, under its own name. The provider is not exported: a
+         program reads only the one file the owner sent it, and only reads. "card" is for a memory card. -->
+    <external-path name="device" path="." />
+    <root-path name="card" path="storage/" />
 </paths>

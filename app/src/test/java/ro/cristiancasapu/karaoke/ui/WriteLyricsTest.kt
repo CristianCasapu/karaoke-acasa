@@ -93,6 +93,9 @@ class WriteLyricsTest {
         rule.onNodeWithText("Scrie versurile").assertIsDisplayed()
         rule.onNodeWithText("Editează versurile").assertDoesNotExist()
         rule.onNodeWithText("Salvează").assertIsNotEnabled()
+        // Nothing to find or replace in a text that is not written yet: the screen keeps to the writing.
+        rule.onNodeWithText("Înlocuiește peste tot").assertDoesNotExist()
+        rule.onNodeWithText("Scrie sau lipește versurile aici. Lasă un rând gol între strofe.").assertIsDisplayed()
         // Spaces and empty rows are not lyrics: nothing to save yet.
         rule.onNodeWithTag("editor-text").performTextInput("  \n ")
         rule.onNodeWithText("Salvează").assertIsNotEnabled()
@@ -107,5 +110,6 @@ class WriteLyricsTest {
         rule.setContent { KaraokeTheme { EditorScreen(Lyrics(false, emptyList(), "un vers"), 32, {}, {}) } }
         rule.onNodeWithText("Editează versurile").assertIsDisplayed()
         rule.onNodeWithText("Scrie versurile").assertDoesNotExist()
+        rule.onNodeWithText("Înlocuiește peste tot").assertIsDisplayed()
     }
 }
