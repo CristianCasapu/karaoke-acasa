@@ -11,7 +11,6 @@ import ro.cristiancasapu.karaoke.library.Kinds
 import ro.cristiancasapu.karaoke.library.SongIdentity
 import ro.cristiancasapu.karaoke.library.Source
 import ro.cristiancasapu.karaoke.library.Track
-import ro.cristiancasapu.karaoke.library.fold
 import ro.cristiancasapu.karaoke.library.tags.Tags
 import ro.cristiancasapu.karaoke.lyrics.ApiBatchItem
 import ro.cristiancasapu.karaoke.lyrics.BatchResult
@@ -130,8 +129,9 @@ class CleanupPlanner(
         if (rules != null) {
             if (a.status != "ok" || aiArtist == null || aiTitle == null) return item(rules, true)
             val ai = Identity(aiArtist, aiTitle, Source.AI)
-            val same = fold(aiArtist) == fold(rules.artist) && fold(aiTitle) == fold(rules.title)
-            val swapped = fold(aiArtist) == fold(rules.title) && fold(aiTitle) == fold(rules.artist)
+            // The same words are the same name, wherever a comma or a hyphen is put (owner's library, 2026-12-08).
+            val same = Titles.same(aiArtist, rules.artist) && Titles.same(aiTitle, rules.title)
+            val swapped = Titles.same(aiArtist, rules.title) && Titles.same(aiTitle, rules.artist)
             return when {
                 same -> item(rules, false)
                 swapped -> find(w.kind, w.t, aiArtist, aiTitle)?.let { item(confirmed(it, aiArtist, aiTitle), false, m = it) }

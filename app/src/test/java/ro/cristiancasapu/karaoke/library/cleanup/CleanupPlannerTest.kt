@@ -173,4 +173,35 @@ class CleanupPlannerTest {
         assertEquals(Identity("Nelu Bitan", "Norii tăi", Source.PROVIDER), items[0].identity)
         assertEquals(Identity("ORIZONT", "Zefirul", Source.PROVIDER), items[1].identity)
     }
+
+    /**
+     * Seen in the organising run (2026-12-08): eight names were left for the owner to listen to only because the AI
+     * put a comma or a hyphen elsewhere. The same words are the same name; the song keeps its own writing.
+     */
+    @Test
+    fun aSignPlacedElsewhereDoesNotMakeANameUnsure() = runTest {
+        answer = {
+            when {
+                it.startsWith("Zdob") -> ApiBatchItem(it, "ok", "Zdob", "Omule, ce-n asta zi")
+                it.startsWith("Lumenar") -> ApiBatchItem(it, "ok", "Lumenar & T.A.H.", "Dă-mi ochii tăi")
+                else -> ApiBatchItem(it, "ok", "Orizont", "Norii tai de vara")
+            }
+        }
+        val items = plan("Zdob - Omule , ce-n asta zi.mp3", "Lumenar & T.A.H - Da mi ochii tai.mp3", "Orizont - Norii tai.mp3")
+        assertEquals(Identity("Zdob", "Omule , ce-n asta zi", Source.RULES), items[0].identity)
+        assertFalse(items[0].unsure)
+        assertEquals(Identity("Lumenar & T.A.H", "Da mi ochii tai", Source.RULES), items[1].identity)
+        assertFalse(items[1].unsure)
+        // other words are another reading: the owner listens and chooses
+        assertTrue(items[2].unsure)
+    }
+
+    @Test
+    fun aSwappedNameWithOtherSignsIsStillTheSwappedName() = runTest {
+        answer = { ApiBatchItem(it, "ok", "Zdob Marin", "Omule, ce-n asta zi") }
+        known["Zdob Marin" to "Omule, ce-n asta zi"] = ApiMeta("Omule, ce-n asta zi", "Zdob Marin", null, null, null, "itunes")
+        val item = plan("Omule , ce-n asta zi - Zdob Marin.mp3").single()
+        assertEquals(Identity("Zdob Marin", "Omule, ce-n asta zi", Source.PROVIDER), item.identity)
+        assertFalse(item.unsure)
+    }
 }
