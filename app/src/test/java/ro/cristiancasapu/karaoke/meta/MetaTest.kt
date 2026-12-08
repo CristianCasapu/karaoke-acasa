@@ -473,4 +473,28 @@ class MetaTest {
         assertEquals("20 de zile", info.title)
         assertEquals("20 de zile", t.with(info).title)
     }
+
+    @Test
+    fun theSongsOwnArtistIsNotReplacedByTheServers() = runTest {
+        val audio = song("Nelu Bitan - Norii tai.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        val m = ApiMeta("Norii tăi", "Nelu Bitin", "Undeva", 1996, null, "itunes")
+        val info = repo(store, MetaResult.Found(m)).ensure(Track(audio, "Norii tai", "Nelu Bitan", 1, 0), TitleGuess("Nelu Bitan", "Norii tai"))!!
+        assertEquals("Norii tăi" to "Nelu Bitan", info.title to info.artist)
+        val alone = song("Norii tai.mp3")
+        val named = repo(store, MetaResult.Found(m)).ensure(Track(alone, "Norii tai", null, 1, 0), TitleGuess(null, "Norii tai"))!!
+        assertEquals("Nelu Bitin", named.artist)
+    }
+
+    @Test
+    fun anOlderEntryIsRewrittenAsTheSongWritesIt() = runTest {
+        val audio = song("Orizont - 20 de zile.mp3")
+        val store = MetaStore(File(tmp.root, "meta.json"))
+        store.put(audio.path, SongInfo(title = "20 De Zile", artist = "ORIZONT", album = "Zile", year = 2001, origin = Origin.PROVIDER))
+        val repo = MetaRepository(store, { _, _, _ -> MetaResult.NotFound }, { _, _ -> false })
+        val info = repo.ensure(Track(audio, "20 De Zile", "ORIZONT", 1, 0), TitleGuess("ORIZONT", "20 De Zile"), own = { TitleGuess("Orizont", "20 de zile") })!!
+        assertEquals("20 de zile" to "Orizont", info.title to info.artist)
+        assertEquals("Zile", info.album)
+        assertEquals(info, store.get(audio.path))
+    }
 }

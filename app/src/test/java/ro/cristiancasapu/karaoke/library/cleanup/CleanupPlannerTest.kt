@@ -163,4 +163,14 @@ class CleanupPlannerTest {
         assertEquals(Identity("Orizont", "20 de zile", Source.PROVIDER), item.identity)
         assertEquals("Zile", item.meta!!.album)
     }
+
+    /** Seen in the organising run (2026-12-08): the provider's artist replaced the song's ("Bitan" became "Bitin"). */
+    @Test
+    fun aConfirmedNameKeepsTheSongsArtist() = runTest {
+        known["Nelu Bitan" to "Norii tai"] = ApiMeta("Norii tăi", "Nelu Bitin", "Album", 1996, null, "itunes")
+        known["ORIZONT" to "Zefirul"] = ApiMeta("Zefirul", "Orizont", null, null, null, "itunes")
+        val items = plan("Nelu Bitan - Norii tai.mp3", "ORIZONT - Zefirul.mp3")
+        assertEquals(Identity("Nelu Bitan", "Norii tăi", Source.PROVIDER), items[0].identity)
+        assertEquals(Identity("ORIZONT", "Zefirul", Source.PROVIDER), items[1].identity)
+    }
 }

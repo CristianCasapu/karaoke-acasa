@@ -74,8 +74,9 @@ class CleanupPlanner(
             (runCatching { meta.fetch(artist, title, duration) }.getOrNull() as? MetaResult.Found)?.meta?.takeIf { Titles.same(it.title, title) }
         }
 
-        // The provider confirms the name and gives its diacritics; the song keeps its own writing (owner, 2026-12-08).
-        fun confirmed(m: ApiMeta, artist: String, title: String) = Identity(m.artist?.takeIf { it.isNotBlank() } ?: artist, Titles.spelling(title, m.title), Source.PROVIDER)
+        // The provider confirms the names and gives their diacritics; the song keeps its own writing and its own
+        // artist (owner, 2026-12-08).
+        fun confirmed(m: ApiMeta, artist: String, title: String) = Identity(Titles.artist(artist, m.artist) ?: artist, Titles.spelling(title, m.title), Source.PROVIDER)
 
         tracks.mapIndexed { i, t ->
             async {

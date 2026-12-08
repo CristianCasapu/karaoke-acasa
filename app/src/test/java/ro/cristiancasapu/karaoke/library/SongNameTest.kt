@@ -102,6 +102,34 @@ class SongNameTest {
         ok("Orizont - Decembrie 1989 (Backing Track)", "Orizont", "Decembrie 1989")
         ok("Orizont - 1989", "Orizont", "1989")
         ok("Orizont - Norii tai 2019", "Orizont", "Norii tai 2019")
+        ok("Orizont - Decembrie 1989 in oras", "Orizont", "Decembrie 1989 in oras")
+    }
+
+    /**
+     * Owner, 2026-12-08 (interactive): in a file name a year standing alone after a title of three words or more,
+     * or after the artist, is filler and goes; short titles keep theirs (above).
+     */
+    @Test
+    fun aYearAfterALongTitleOrAfterTheArtistGoes() {
+        ok("Orizont - Cum trece timpul meu 2023 (Acompaniament)", "Orizont", "Cum trece timpul meu")
+        ok("Orizont Band 2023 - Norii tai (colaj)", "Orizont Band", "Norii tai")
+        ok("Orizont   Vad dada ca trece 2025 (Backing Track)", "Orizont", "Vad dada ca trece")
+        ok("Orizont - Buna ziua, maica buna, original 2015", "Orizont", "Buna ziua, maica buna, original")
+        ok("Cum trece timpul meu 2023", null, "Cum trece timpul meu")
+    }
+
+    /** Seen in the organising run on the test library (2026-12-08). */
+    @Test
+    fun aMediaExtensionInsideTheNameIsNotTheTitle() {
+        ok("Orizont - Norii tai.mp4 (Backing Track) (MDX v2 Voc FT)", "Orizont", "Norii tai")
+        ok("Orizont - Norii tai.MP3", "Orizont", "Norii tai")
+    }
+
+    @Test
+    fun anApostropheThatEndsAWordStays() {
+        ok("Orizont - Dragostea si doru' (Backing Track)", "Orizont", "Dragostea si doru'")
+        ok("Orizont - Sta bogatu' cu saracu' - New Hitt 2023", "Orizont", "Sta bogatu' cu saracu'")
+        ok("Orizont - 'Norii tai'", "Orizont", "Norii tai")
     }
 
     /** A year goes only where it stands next to words that are not the title: "NOU 2018", "Live 2025". */

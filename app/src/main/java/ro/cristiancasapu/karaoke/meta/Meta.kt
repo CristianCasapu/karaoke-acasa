@@ -206,8 +206,13 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
             // has, it may be another song's. It is asked again as a new song, with the file's own names.
             val mine = if (cached.effectiveOrigin == Origin.PROVIDER && !cached.titleChecked && cached.title != null) own() else null
             val fromName = TitleGuess.from(null, null, track.file.name)
-            val has = listOfNotNull(mine?.title, mine?.artist, fromName.title, fromName.artist)
-            if (mine == null || has.any { Titles.same(cached.title, it) }) return credits(track, cached, guess)
+            if (mine == null) return credits(track, cached, guess)
+            // The same title: the entry is rewritten as the song writes it (an older version kept the server's capitals).
+            listOf(mine, fromName).firstOrNull { Titles.same(cached.title, it.title) }?.let { own ->
+                return credits(track, cached.copy(title = Titles.spelling(own.title, cached.title!!), artist = Titles.artist(own.artist, cached.artist)), guess)
+            }
+            // "Titlu - Artist": the entry's title is what the file gives as the artist.
+            if (listOfNotNull(mine.artist, fromName.artist).any { Titles.same(cached.title, it) }) return credits(track, cached, guess)
             first = mine
         }
         val duration = track.durationMs.takeIf { it > 0 }?.div(1000.0)
@@ -220,7 +225,7 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         var other: ApiMeta? = null
         for (g in tries) {
             when (val r = fetcher.fetch(g.artist, g.title, duration)) {
-                is MetaResult.Found -> if (Titles.same(r.meta.title, g.title)) return keep(track, found(track, r.meta, g.title)) else other = other ?: r.meta
+                is MetaResult.Found -> if (Titles.same(r.meta.title, g.title)) return keep(track, found(track, r.meta, g)) else other = other ?: r.meta
                 MetaResult.NotFound -> Unit
                 else -> failed = true
             }
@@ -228,7 +233,7 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         val ai = aiGuess()?.takeIf { it.title.isNotBlank() && it !in tries }
         if (ai != null) {
             when (val r = fetcher.fetch(ai.artist, ai.title, duration)) {
-                is MetaResult.Found -> if (Titles.same(r.meta.title, ai.title)) return keep(track, found(track, r.meta, ai.title)) else other = other ?: r.meta
+                is MetaResult.Found -> if (Titles.same(r.meta.title, ai.title)) return keep(track, found(track, r.meta, ai)) else other = other ?: r.meta
                 MetaResult.NotFound -> Unit
                 else -> failed = true
             }
@@ -281,11 +286,14 @@ class MetaRepository(private val store: MetaStore, private val fetcher: MetaFetc
         return keep(track, CreditRules.merge(owned, c).copy(creditsAsked = CreditRules.askedAfter(owned.creditsAsked, c.source), titleChecked = true))
     }
 
-    /** [asked]: the title the server was asked for; the song keeps that writing, with the server's diacritics. */
-    private suspend fun found(track: Track, m: ApiMeta, asked: String): SongInfo {
+    /**
+     * [asked]: the names the server was asked for. The song keeps that writing, with the server's diacritics; its
+     * own artist is not replaced by another one, and a song that names none takes the server's.
+     */
+    private suspend fun found(track: Track, m: ApiMeta, asked: TitleGuess): SongInfo {
         m.cover_url?.let { covers.download(it, Covers.of(track.file)) }
         val c = CreditRules.ofMeta(m)
-        val info = SongInfo(title = Titles.spelling(asked, m.title), artist = m.artist, album = m.album, year = m.year, origin = Origin.PROVIDER)
+        val info = SongInfo(title = Titles.spelling(asked.title, m.title), artist = Titles.artist(asked.artist, m.artist), album = m.album, year = m.year, origin = Origin.PROVIDER)
         return CreditRules.merge(info, c).copy(creditsAsked = CreditRules.askedAfter(0, c.source), titleChecked = true)
     }
 

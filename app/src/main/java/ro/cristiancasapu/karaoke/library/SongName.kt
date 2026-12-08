@@ -45,6 +45,12 @@ object SongName {
     // one before it too ("Anul 2000 NOU 2019").
     private const val TOOK = '\u0001'
     private const val YEAR = """(?:19|20)\d{2}"""
+    // In a file name, a year standing alone at the end of the artist, or of a title of three words or more, is
+    // filler ("Titlu lung 2023"); short titles keep theirs ("Anul 2000", "1989"). Owner, 2026-12-08, interactive.
+    private val YEAR_END = Regex("""\s+$YEAR$""")
+    private const val LONG_TITLE = 3
+    // "Titlu.mp4 (Backing Track)": the extension of the video the negative was made from.
+    private val MEDIA_EXT = Regex("""\.(?:mp3|mp4|m4a|wav|wmv|avi|mkv|mov|flv|webm)(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
     private val YEAR_AFTER = Regex("""(?<![\p{L}\p{N}])($WORDS)[\s!.,-]*\s$YEAR(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
     private val YEAR_BEFORE = Regex("""(?<![\p{L}\p{N}])$YEAR\s[\s!.,-]*(?=(?:$WORDS)(?![\p{L}\p{N}\u0001]))""", RegexOption.IGNORE_CASE)
     private val NOT_TEXT = Regex("""\s*[^\p{L}\p{N}\s'’.,!?&+\-–—|]+\s*""")
@@ -57,8 +63,9 @@ object SongName {
     // "Florin Zarnea-Un an trece": two or three capitalised words, a hyphen without spaces, a capital letter.
     private val GLUED = Regex("""^((?:\p{Lu}[\p{L}.']*\s+){1,2}\p{Lu}[\p{L}.']*)-(\p{Lu}.*)$""")
 
-    fun parse(fileBase: String): Parsed {
-        var s = PREFIX.replace(fileBase.trim(), "")
+    /** [fileName] false for a title read from the tags: there a year at the end is part of the title. */
+    fun parse(fileBase: String, fileName: Boolean = true): Parsed {
+        var s = MEDIA_EXT.replace(PREFIX.replace(fileBase.trim(), ""), " ")
         // "@SanduFilimon - Pentru bani…": the channel is the artist.
         var handleArtist: String? = null
         LEAD_HANDLE.find(s)?.let { m ->
@@ -96,8 +103,8 @@ object SongName {
             val t2 = tidy(artist)
             if (a2.isNotEmpty() && t2.isNotEmpty()) return Parsed(a2, t2, true)
         }
-        val title = tidy(FEAT.replace(rest.trim(), ""))
-        val a = artist?.let { tidy(it) }?.takeIf { it.isNotEmpty() }
+        val title = tidy(FEAT.replace(rest.trim(), "")).let { if (fileName) titleWithoutYear(it) else it }
+        val a = artist?.let { tidy(it) }?.let { if (fileName) artistWithoutYear(it) else it }?.takeIf { it.isNotEmpty() }
         if (title.isEmpty()) return Parsed(null, a ?: whole, false)
         return Parsed(a, title, a != null)
     }
@@ -138,6 +145,11 @@ object SongName {
         return tidy(FEAT.replace(s, ""))
     }
 
+    private fun titleWithoutYear(t: String): String =
+        if (YEAR_END.containsMatchIn(t) && t.split(' ').size > LONG_TITLE) tidy(YEAR_END.replace(t, "")) else t
+
+    private fun artistWithoutYear(a: String): String = tidy(YEAR_END.replace(a, "")).ifEmpty { a }
+
     private fun tidy(s: String): String {
         var t = YEAR_AFTER.replace(s) { it.groupValues[1] + TOOK }
         t = YEAR_BEFORE.replace(t, " ").replace(TOOK.toString(), "")
@@ -146,6 +158,22 @@ object SongName {
             if (n == t) break
             t = n
         }
-        return SPACES.replace(t, " ").trim().trim('-', '.', ',', '!', '?', ' ', '\'', '&').replace(Regex("""\s+-\s*$"""), "").trim()
+        return ends(ends(SPACES.replace(t, " ")).replace(Regex("""\s+-\s*$"""), ""))
+    }
+
+    /**
+     * Without the signs around a name. An apostrophe that ends or begins a word is part of it ("doru'", "'geaba");
+     * a pair around the whole name is not.
+     */
+    private fun ends(s: String): String {
+        var t = s.trim()
+        while (true) {
+            var n = t.trim('-', '.', ',', '!', '?', ' ', '&')
+            if (n.length >= 2 && n.startsWith('\'') && n.endsWith('\'')) n = n.substring(1, n.length - 1)
+            if (n.endsWith('\'') && !(n.length >= 2 && n[n.length - 2].isLetter())) n = n.dropLast(1)
+            if (n.startsWith('\'') && !(n.length >= 2 && n[1].isLetter())) n = n.drop(1)
+            if (n == t) return t
+            t = n
+        }
     }
 }

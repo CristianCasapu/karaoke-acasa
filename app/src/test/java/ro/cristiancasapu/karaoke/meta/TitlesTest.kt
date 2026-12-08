@@ -54,9 +54,28 @@ class TitlesTest {
     }
 
     @Test
-    fun wordsJoinedAnotherWayTakeTheServersSpellingWithoutBrackets() {
-        assertEquals("Ți-am dat un inel", Titles.spelling("Ti am dat un inel", "Ți-am dat un inel (Live)"))
+    fun wordsJoinedAnotherWayKeepTheSongsWriting() {
+        // the song's own spaces and signs stay, whatever the server's are
+        assertEquals("Ți am dat un inel", Titles.spelling("Ti am dat un inel", "Ți-am dat un inel (Live)"))
+        assertEquals("Hai cu nană,hai la joc", Titles.spelling("Hai cu nana,hai la joc", "Hai Cu Nană ,Hai La Joc"))
+        // a diacritic the song has and the server lacks is not lost
+        assertEquals("Maria Lătărețu", Titles.spelling("Maria Lătărețu", "Maria Lataretu"))
         // not the same title at all: nothing is taken
         assertEquals("20 de zile", Titles.spelling("20 de zile", "100 de zile"))
+    }
+
+    /** Seen in the organising run (2026-12-08): the server's artist replaced the song's, sometimes with a wrong name. */
+    @Test
+    fun theArtistTheSongNamesIsKept() {
+        assertEquals("ORIZONT", Titles.artist("ORIZONT", "Orizont"))
+        assertEquals("Maria Lătărețu", Titles.artist("Maria Lătărețu", "Maria Lataretu"))
+        assertEquals("Marin Măgură", Titles.artist("Marin Magura", "Marin Măgură"))
+        // another name is another name: the song's own stays
+        assertEquals("Nelu Bitan", Titles.artist("Nelu Bitan", "Nelu Bitin"))
+        assertEquals("Orizont si Lumenar", Titles.artist("Orizont si Lumenar", "Orizont & Lumenar"))
+        // a song that names no artist takes the server's
+        assertEquals("Orizont", Titles.artist(null, "Orizont"))
+        assertEquals("Orizont", Titles.artist("Orizont", null))
+        assertEquals(null, Titles.artist(" ", null))
     }
 }

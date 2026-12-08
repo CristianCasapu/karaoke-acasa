@@ -16,31 +16,18 @@ object Titles {
     /** A title that is nothing but a bracket is compared as it is. */
     private fun key(s: String) = words(s.replace(BRACKETS, " ")).ifEmpty { words(s) }
 
-    private val GAPS = Regex("\\s+")
-
     /**
-     * How the song's title is written from now on (owner, 2026-12-08): as the song itself writes it ([own]), with
-     * the diacritics of [found], the server's spelling of the same title. Not the server's capitals ("20 De Ani") and
-     * not its brackets ("(Live)"). When the words are joined another way ("Ti am" / "Ți-am") the server's spelling
-     * is taken, without the brackets.
+     * How the song's title is written from now on (owner, 2026-12-08): as the song itself writes it ([own]), letter
+     * by letter, with the diacritics of [found], the server's spelling of the same title. Not the server's capitals
+     * ("20 De Ani"), not its signs and not its brackets ("(Live)"). A diacritic the song has is never lost.
      */
     fun spelling(own: String, found: String): String {
         if (!same(own, found)) return own
-        val mine = own.trim().split(GAPS)
-        val theirs = BRACKETS.replace(found, " ").trim().split(GAPS).filter { it.isNotEmpty() }
-        fun bare(w: String) = fold(w).replace(SIGNS, "")
-        if (theirs.isEmpty()) return own
-        if (mine.size != theirs.size || mine.indices.any { bare(mine[it]) != bare(theirs[it]) }) return theirs.joinToString(" ")
-        return mine.indices.joinToString(" ") { word(mine[it], theirs[it]) }
-    }
-
-    /** [mine] with the diacritics of [theirs]: each plain letter takes the server's letter, in its own case. */
-    private fun word(mine: String, theirs: String): String {
-        val letters = theirs.filter { it.isLetterOrDigit() }
-        if (letters.length != mine.count { it.isLetterOrDigit() }) return mine
+        val letters = BRACKETS.replace(found, " ").filter { it.isLetterOrDigit() }
+        if (letters.length != own.count { it.isLetterOrDigit() }) return own
         var j = 0
         return buildString {
-            for (c in mine) {
+            for (c in own) {
                 if (!c.isLetterOrDigit()) { append(c); continue }
                 val t = letters[j++]
                 val plain = fold(c.toString()) == c.lowercase()
@@ -52,6 +39,17 @@ object Titles {
                     },
                 )
             }
+        }
+    }
+
+    /** The song's artist: its own, with the server's diacritics when it is the same name; the server's when it has none. */
+    fun artist(own: String?, found: String?): String? {
+        val mine = own?.trim()?.takeIf { it.isNotEmpty() }
+        val theirs = found?.trim()?.takeIf { it.isNotEmpty() }
+        return when {
+            mine == null -> theirs
+            theirs == null -> mine
+            else -> spelling(mine, theirs)
         }
     }
 
