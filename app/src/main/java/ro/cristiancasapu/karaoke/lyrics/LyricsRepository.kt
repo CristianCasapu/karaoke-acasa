@@ -52,6 +52,9 @@ class LyricsRepository {
         }
     }
 
+    /** Whether a lyrics file with something in it stands next to the song, readable or not. */
+    fun hasFile(audio: File): Boolean = listOf(Sidecar.lrc(audio), Sidecar.txt(audio)).any { runCatching { it.isFile && it.length() > 0 }.getOrDefault(true) }
+
     fun readLocal(audio: File): Loaded? = try {
         readLocalOrThrow(audio)
     } catch (e: IOException) {
@@ -96,7 +99,11 @@ class LyricsRepository {
         }
         val text = a.text?.trim('\n')?.takeIf { it.isNotBlank() } ?: return null
         val stanzas = Stanzas.fromApi(a.stanzas, synced = false, verses = Stanzas.verses(text))
-        return Lyrics(false, emptyList(), text, diacriticsRestored = a.diacritics_restored, stanzas = stanzas)
+        if (stanzas.isNotEmpty()) return Lyrics(false, emptyList(), text, diacriticsRestored = a.diacritics_restored, stanzas = stanzas)
+        // No structure from the server (an older one, or a page it could not split): label rows inside the text are
+        // read as they will be read back from the file, so the version looks the same now and after it is reopened.
+        val (shown, fromText) = Stanzas.decodeTxt(text)
+        return Lyrics(false, emptyList(), shown, diacriticsRestored = a.diacritics_restored, stanzas = fromText)
     }
 
     private fun write(audio: File, lyrics: Lyrics, replaceOther: Boolean) {

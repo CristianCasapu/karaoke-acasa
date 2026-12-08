@@ -1,5 +1,6 @@
 package ro.cristiancasapu.karaoke.lyrics
 
+import org.junit.Assert.assertNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
@@ -175,6 +176,66 @@ class LyricsSearchTest {
             assertTrue(r.loaded.problem is ApiResult.Error)
         } finally {
             dir.setWritable(true)
+        }
+    }
+
+    // ---- final review: two searches for one song, and files the app cannot read ----
+
+    /** Writes the song's lyrics while the request is on its way, as another search for the same song would. */
+    private inner class Racing(val audio: File, val result: VersionsResult) : LyricsVersions {
+        override suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String?, lyricist: String?): VersionsResult {
+            File(audio.parentFile, audio.nameWithoutExtension + ".txt").writeText("Unu\nDoi")
+            return result
+        }
+    }
+
+    private suspend fun search(api: LyricsVersions, audio: File) =
+        LyricsSearch.search(api, LyricsRepository(), audio, guess, 214.0, null, SearchBudget(), attended = true)
+
+    /**
+     * Review finding 1: the song had no lyrics when the search began, another search saved them meanwhile. The end
+     * of this one carries the lyrics now on disk, so the panel shows them and not "Hai să le căutăm altfel".
+     */
+    @Test
+    fun aSearchThatLostTheRaceEndsWithTheLyricsOnDisk() = runBlocking {
+        val s = song()
+        val end = search(Racing(s, found(version("1", "Unu\nDoi"))), s)
+        assertEquals(SearchResult.NothingNew, end.result)
+        assertEquals("Unu\nDoi", end.local?.text)
+    }
+
+    @Test
+    fun everyEndCarriesTheLyricsOnDisk() = runBlocking {
+        val a = song()
+        assertEquals("Unu\nDoi", search(Racing(a, VersionsResult.NotFound), a).local?.text)
+        assertEquals("Unu\nDoi", search(Racing(a, VersionsResult.Failed(ApiResult.Offline)), a).local?.text)
+        val other = search(Racing(a, found(version("1", "Unu\nDoi"), version("2", "Altele"))), a)
+        assertTrue(other.result is SearchResult.Choose)
+        assertEquals("Unu\nDoi", other.local?.text)
+    }
+
+    @Test
+    fun aSavedSearchEndsWithWhatItSaved() = runBlocking {
+        val s = song()
+        val end = search(Fake(found(version("1", "Trei\nPatru"))), s)
+        assertTrue(end.result is SearchResult.Saved)
+        assertEquals("Trei\nPatru", end.local?.text)
+        assertNull(search(Fake(VersionsResult.NotFound), File(tmp.root, "Alta - Fara versuri.mp3").apply { writeText("a") }).local)
+    }
+
+    /**
+     * Review finding 11: a lyrics file is there but the app reads nothing from it. It is the owner's file: nothing
+     * replaces it by itself; what was found waits to be chosen.
+     */
+    @Test
+    fun aLyricsFileTheAppCannotReadIsNotReplacedByItself() = runBlocking {
+        val s = song()
+        val mine = File(s.parentFile, s.nameWithoutExtension + ".lrc").apply { writeText(" \n \n") }
+        for (attended in listOf(true, false)) {
+            val r = find(Fake(found(version("1", "Unu\nDoi", "artist_title"))), s, attended)
+            assertTrue("$attended $r", r is SearchResult.Choose)
+            assertEquals(" \n \n", mine.readText())
+            assertFalse(File(s.parentFile, s.nameWithoutExtension + ".txt").exists())
         }
     }
 }

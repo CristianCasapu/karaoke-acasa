@@ -68,7 +68,6 @@ class CreditsWriterTest {
         assertTrue(writes.isEmpty())
         assertTrue(indexed.isEmpty())
         assertTrue(q.isEmpty())
-        assertEquals(b.path, b.path)
     }
 
     @Test
@@ -144,5 +143,41 @@ class CreditsWriterTest {
         assertTrue(q.isEmpty())
         assertEquals(3, writes.size)
         assertTrue(indexed.isEmpty())
+    }
+
+    /**
+     * Review finding 2: the queue is asked before the app has the song's information at hand (the app just started,
+     * or a cleanup moved the file a moment ago). The entry waits; it is not thrown away unwritten.
+     */
+    @Test
+    fun aSongNotKnownYetWaitsInsteadOfLeavingTheQueue() = runBlocking {
+        val f = song("Melodia Unu.mp3").also { queue(it) }
+        var known = false
+        val w = CreditsWriter(
+            pending = { q.values.toList() }, credits = { wanted }, known = { known },
+            done = { q.remove(it) },
+            retry = { p, stamp -> q[p] = q.getValue(p).let { e -> if (stamp == null) e.copy(attempts = e.attempts + 1) else e.copy(size = stamp.first, modified = stamp.second) } },
+            read = { empty }, write = { file, t, o -> writes += Triple(file.path, t, o); WriteResult.Ok(empty) },
+        )
+        assertEquals(FlushResult(0, 0, 1), w.flush { null })
+        assertTrue(writes.isEmpty())
+        assertEquals(1, q.getValue(f.path).attempts)
+        known = true
+        assertEquals(FlushResult(1, 0, 0), w.flush { null })
+        assertEquals(1, writes.size)
+    }
+
+    @Test
+    fun aSongNeverKnownLeavesAfterThreePasses() = runBlocking {
+        song("Melodia Unu.mp3").also { queue(it) }
+        val w = CreditsWriter(
+            pending = { q.values.toList() }, credits = { null }, known = { false }, done = { q.remove(it) },
+            retry = { p, _ -> q[p] = q.getValue(p).let { e -> e.copy(attempts = e.attempts + 1) } },
+            read = { empty }, write = { _, _, _ -> WriteResult.Ok(empty) },
+        )
+        assertEquals(FlushResult(0, 0, 1), w.flush { null })
+        assertEquals(FlushResult(0, 0, 1), w.flush { null })
+        assertEquals(FlushResult(0, 1, 0), w.flush { null })
+        assertTrue(q.isEmpty())
     }
 }

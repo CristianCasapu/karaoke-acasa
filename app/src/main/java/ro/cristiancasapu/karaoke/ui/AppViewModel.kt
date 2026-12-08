@@ -226,7 +226,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** #54, D-0008: the credits go into the files the way the stars do, after them, in the same pass. */
     private val creditsWriter = ro.cristiancasapu.karaoke.library.tags.CreditsWriter(
         pending = { settings.current().creditsPending },
-        credits = { p -> _meta.value[p]?.let { CreditRules.wantedTags(it) } },
+        // From the store, not from the list on screen: the store follows a moved file at once and is there before
+        // the list is filled at start (review, finding 2).
+        credits = { p -> withContext(Dispatchers.IO) { metaStore.get(p) }?.let { CreditRules.wantedTags(it) } },
+        known = { p -> withContext(Dispatchers.IO) { metaStore.get(p) } != null },
         done = { settings.creditsDone(it) },
         retry = { p, stamp -> settings.creditsRetry(p, stamp) },
         index = { files -> withTimeoutOrNull(15_000) { MusicIndex.index(getApplication(), files) } },
@@ -1008,13 +1011,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun keepCredits(path: String, v: ApiVersion, chosen: Boolean) {
         // Called for every version saved, by a search or by the owner's choice: the list shows the song's mark.
         _lyricsSaved.update { it + 1 }
-        val (had, next) = withContext(Dispatchers.IO) {
-            val had = metaStore.get(path)
-            val base = had ?: SongInfo(origin = ro.cristiancasapu.karaoke.meta.Origin.NONE)
-            val next = CreditRules.merge(base, CreditRules.ofVersion(v, chosen))
-            if (next != base) metaStore.put(path, next)
-            had to next.takeIf { it != base }
-        }
+        // The lyrics are saved by now: trouble with the app's own storage (a full disk) must not take the app down.
+        val (had, next) = ro.cristiancasapu.karaoke.settings.SafeSave.run({ e -> AppLog.w("credits", "nepăstrat", mapOf("type" to e.javaClass.simpleName)) }) {
+            withContext(Dispatchers.IO) {
+                val had = metaStore.get(path)
+                val base = had ?: SongInfo(origin = ro.cristiancasapu.karaoke.meta.Origin.NONE)
+                val next = CreditRules.merge(base, CreditRules.ofVersion(v, chosen))
+                if (next != base) metaStore.put(path, next)
+                had to next.takeIf { it != base }
+            }
+        } ?: return
         if (next == null) return
         _meta.update { it + (path to next) }
         queueCredits(path, had, next)
@@ -1058,8 +1064,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
                 // Names typed by hand still go with the file name, for the server's own reading of it.
                 val asked = manual?.withRaw(audio.nameWithoutExtension) ?: guess(audio)
-                val r = LyricsSearch.find(fetcher, repo, audio, asked, duration, lyricistFor(path), budget, attended = true)
+                val end = LyricsSearch.search(fetcher, repo, audio, asked, duration, lyricistFor(path), budget, attended = true)
+                val r = end.result
                 logSearch(r, attended = true)
+                // What the song has on disk now: another search for it may have saved lyrics since this one began.
+                val now = end.local?.let { LyricsUi.Shown(it, isEdited(path, it)) }
+                // A search nobody asked for never puts the window or a message over lyrics the song got meanwhile.
+                if (!force && now != null && r !is SearchResult.Saved) { show(now); return@track Outcome(Unit, null) }
                 when (r) {
                     is SearchResult.Saved -> {
                         val l = r.loaded.lyrics!!
@@ -1072,20 +1083,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         r.loaded.problem?.let { Outcome(Unit, message(it), ok = false) } ?: Outcome(Unit, str(R.string.toast_lyrics_found, name))
                     }
                     is SearchResult.Choose -> {
-                        show(LyricsUi.Versions(r.versions, had, open = true))
+                        show(LyricsUi.Versions(r.versions, now, open = true))
                         Outcome(Unit, str(R.string.versions_found, r.versions.size))
                     }
                     SearchResult.NothingNew -> {
-                        show(had ?: LyricsUi.Suggest(asked))
+                        show(now ?: LyricsUi.Suggest(asked))
                         Outcome(Unit, str(R.string.versions_none_new))
                     }
                     SearchResult.NotFound -> {
                         // Never a dead end: without lyrics, the screen that leads on (other names, search again).
-                        show(had ?: LyricsUi.Suggest(asked))
-                        if (had != null) Outcome(Unit, str(R.string.versions_none_new)) else Outcome(Unit, str(R.string.lyrics_try_other), ok = false)
+                        show(now ?: LyricsUi.Suggest(asked))
+                        if (now != null) Outcome(Unit, str(R.string.versions_none_new)) else Outcome(Unit, str(R.string.lyrics_try_other), ok = false)
                     }
                     is SearchResult.Failed -> {
-                        show(had ?: LyricsUi.Message(message(r.problem)))
+                        show(now ?: LyricsUi.Message(message(r.problem)))
                         Outcome(Unit, message(r.problem), ok = false)
                     }
                 }

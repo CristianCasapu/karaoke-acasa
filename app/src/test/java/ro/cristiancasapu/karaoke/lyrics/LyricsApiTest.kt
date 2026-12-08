@@ -215,4 +215,17 @@ class LyricsApiTest {
         val found = api.versions(null, "Acasă", null) as VersionsResult.Found
         assertEquals((1..12).map { it.toString() }, found.versions.map { it.id })
     }
+
+    /** Review finding 12: the window keys its cards by id; the same id twice must not reach it (it would crash). */
+    @Test
+    fun versionsWithTheSameIdAreGivenOnce() = runTest {
+        server.enqueue(MockResponse().setBody(
+            """[{"id":"7","title":"Acasă","lyrics":{"source":"lrclib","synced":false,"text":"Unu"}},""" +
+                """{"id":"7","title":"Acasă","lyrics":{"source":"genius","synced":false,"text":"Doi"}},""" +
+                """{"id":"8","title":"Acasă","lyrics":{"source":"genius","synced":false,"text":"Trei"}}]""",
+        ))
+        val r = api.versions("Orizont", "Acasă", 200.0, null) as VersionsResult.Found
+        assertEquals(listOf("7", "8"), r.versions.map { it.id })
+        assertEquals("Unu", r.versions.first().lyrics.text)
+    }
 }

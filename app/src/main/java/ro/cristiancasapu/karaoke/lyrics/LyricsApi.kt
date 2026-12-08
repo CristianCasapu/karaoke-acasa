@@ -161,7 +161,8 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
         try {
             client.newCall(req).answer().let { r ->
                 when (r.code) {
-                    200 -> json.decodeFromString<List<ApiVersion>>(r.body).take(MAX_VERSIONS)
+                    // The same id twice would crash the list that shows them (its rows are keyed by id).
+                    200 -> json.decodeFromString<List<ApiVersion>>(r.body).distinctBy { it.id }.take(MAX_VERSIONS)
                         .let { if (it.isEmpty()) VersionsResult.NotFound else VersionsResult.Found(it) }
                     404 -> VersionsResult.NotFound
                     401 -> VersionsResult.Failed(ApiResult.Unauthorized)

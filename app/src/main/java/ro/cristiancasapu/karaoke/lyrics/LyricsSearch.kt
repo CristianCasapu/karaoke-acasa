@@ -1,5 +1,7 @@
 package ro.cristiancasapu.karaoke.lyrics
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** What one lyrics search ends with (#54). */
@@ -23,7 +25,21 @@ sealed interface SearchResult {
  *   (D-0009), else they wait for the owner.
  * All inside [budget] (owner 2026-12-07: under a minute); a search cut by it counts as "not found".
  */
+/** How a search ended, with the lyrics the song has on disk at that moment. */
+data class SearchEnd(val result: SearchResult, val local: Lyrics?)
+
 object LyricsSearch {
+    suspend fun search(
+        api: LyricsVersions, repo: LyricsRepository, audio: File, guess: TitleGuess, durationSec: Double?,
+        lyricist: String?, budget: SearchBudget, attended: Boolean,
+    ): SearchEnd {
+        val r = find(api, repo, audio, guess, durationSec, lyricist, budget, attended)
+        // Read again at the very end: another search for the same song (the player's, a search on several songs)
+        // may have saved lyrics since this one began. What the panel falls back to is what is on disk now.
+        val local = if (r is SearchResult.Saved) r.loaded.lyrics else withContext(Dispatchers.IO) { repo.readLocal(audio)?.lyrics }
+        return SearchEnd(r, local)
+    }
+
     suspend fun find(
         api: LyricsVersions, repo: LyricsRepository, audio: File, guess: TitleGuess, durationSec: Double?,
         lyricist: String?, budget: SearchBudget, attended: Boolean,
@@ -37,13 +53,16 @@ object LyricsSearch {
         // A version without verses is not a version: "one version" must mean one that can be shown and saved.
         val usable = found.mapNotNull { v -> repo.toLyrics(v.lyrics)?.let { v to it } }
         if (usable.isEmpty()) return SearchResult.NotFound
-        val local = repo.readLocal(audio)?.lyrics
+        val local = withContext(Dispatchers.IO) { repo.readLocal(audio)?.lyrics }
         if (local != null) {
             val mine = verses(local)
             // The same words again are nothing new, unless they now come with times and the song's own have none.
             val other = usable.filter { (_, l) -> verses(l) != mine || (l.synced && !local.synced) }
             return if (other.isEmpty()) SearchResult.NothingNew else SearchResult.Choose(other.map { it.first })
         }
+        // A lyrics file is there but nothing could be read from it: it is the owner's, so nothing replaces it by
+        // itself; what was found waits to be chosen.
+        if (withContext(Dispatchers.IO) { repo.hasFile(audio) }) return SearchResult.Choose(usable.map { it.first })
         val first = usable.first().first
         val alone = usable.size == 1
         if (alone || (!attended && first.sureMatch)) {

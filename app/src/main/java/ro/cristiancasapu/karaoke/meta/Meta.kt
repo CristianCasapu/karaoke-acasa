@@ -272,5 +272,11 @@ fun Track.with(info: SongInfo?): Track = when {
 }
 
 /** "Caută manual": the owner said who sings and what; kept first in the order of sources. */
-fun SongInfo?.ownedBy(artist: String?, title: String): SongInfo =
-    (this ?: SongInfo()).copy(artist = artist, title = title, origin = Origin.OWNER, checked = true)
+fun SongInfo?.ownedBy(artist: String?, title: String): SongInfo {
+    val old = this ?: SongInfo()
+    fun same(was: String?, said: String?) = was == null || said == null || was.trim().equals(said.trim(), ignoreCase = true)
+    // Another song now: who wrote the old one is not kept, and the server is asked again for the new names (#54).
+    val base = if (same(old.artist, artist) && same(old.title, title)) old
+    else old.copy(lyricist = SongInfo().lyricist, lyricistSource = null, composer = SongInfo().composer, composerSource = null, originalArtist = null, creditsAsked = 0)
+    return base.copy(artist = artist, title = title, origin = Origin.OWNER, checked = true)
+}

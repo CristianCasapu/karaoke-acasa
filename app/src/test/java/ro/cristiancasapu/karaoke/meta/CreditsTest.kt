@@ -213,4 +213,29 @@ class CreditsTest {
             assertEquals("match $m", "Albumul verii", CreditRules.ofVersion(version(m), chosen = true).album)
         }
     }
+
+    /**
+     * Review finding 3: the owner says the song is another one ("Caută manual", "Caută informațiile"). What the app
+     * believed about who wrote it belonged to the old names: it goes, and the server is asked again.
+     */
+    @Test
+    fun aNewIdentityFromTheOwnerDropsTheOldCredits() {
+        val before = mb.copy(artist = "Formația Veche", title = "Cântecul vechi", originalArtist = "Primul", album = "Albumul verii", creditsAsked = 2)
+        val owned = before.ownedBy("Formația Veche", "Alt cântec")
+        assertEquals(listOf(emptyList<String>(), null, emptyList<String>(), null, null), listOf(owned.lyricist, owned.lyricistSource, owned.composer, owned.composerSource, owned.originalArtist))
+        assertEquals(0, owned.creditsAsked)
+        assertEquals(Origin.OWNER, owned.origin)
+    }
+
+    @Test
+    fun theSameNamesFromTheOwnerKeepTheCredits() {
+        val before = mb.copy(artist = "Formația Veche", title = "Cântecul vechi", creditsAsked = 2)
+        val owned = before.ownedBy(" formația veche ", "Cântecul Vechi")
+        assertEquals(before.lyricist, owned.lyricist)
+        assertEquals(before.composer, owned.composer)
+        assertEquals(2, owned.creditsAsked)
+        // Names said for the first time (the app had only read the file name) are not a change of song.
+        val first = mb.copy(artist = null, title = null).ownedBy("Formația Veche", "Cântecul vechi")
+        assertEquals(mb.lyricist, first.lyricist)
+    }
 }

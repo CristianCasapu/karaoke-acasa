@@ -24,6 +24,8 @@ class CreditsWriter(
     val index: suspend (List<File>) -> Unit = {},
     val allowed: suspend (String) -> Boolean = { true },
     val written: suspend (String) -> Unit = {},
+    /** Whether the app has the song's information at hand; false right after a start or a move. */
+    val known: suspend (String) -> Boolean = { true },
 ) {
     /** [loaded] is asked for each song: one that starts playing during the pass is not written under the player. */
     suspend fun flush(loaded: () -> String?): FlushResult {
@@ -40,6 +42,8 @@ class CreditsWriter(
                 // Missing: maybe mid-rename (the queue is remapped right after); it waits, then is given up.
                 stamp == null -> if (e.attempts + 1 >= MAX_ATTEMPTS) { done(e.path); dropped++ } else { retry(e.path, null); postponed++ }
                 stamp != e.size to e.modified -> { retry(e.path, stamp); postponed++ }
+                // The app does not have the song's information at hand yet: the entry waits, a few passes at most.
+                !known(e.path) -> if (e.attempts + 1 >= MAX_ATTEMPTS) { done(e.path); dropped++ } else { retry(e.path, null); postponed++ }
                 else -> {
                     val want = credits(e.path)
                     if (want == null) { done(e.path); continue }

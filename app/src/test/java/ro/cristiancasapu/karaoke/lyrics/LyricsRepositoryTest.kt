@@ -184,4 +184,18 @@ class LyricsRepositoryTest {
         assertEquals(listOf("Unu", "Doi"), l.lines.map { it.text })
         assertEquals(emptyList<Stanza>(), l.stanzas)
     }
+
+    /**
+     * Review finding 7: an older server sends the labels inside the text and no structure. The version is read the
+     * way the file will be read back: the label rows are the structure, not verses, at once and not only after the
+     * song is opened again.
+     */
+    @Test
+    fun labelsInsideAServerTextBecomeTheStructure() {
+        val l = LyricsRepository().toLyrics(ApiLyrics("versuri_org", false, text = "Unu\nDoi\n\n[Refren]\nTrei\nPatru"))!!
+        assertEquals("Unu\nDoi\n\nTrei\nPatru", l.text)
+        assertEquals(listOf(false, true), l.stanzas.map { it.kind == StanzaKind.CHORUS })
+        // A bracketed row that is no label stays a verse, as in the owner's own files.
+        assertEquals("Unu\n[x2]\nDoi", LyricsRepository().toLyrics(ApiLyrics("versuri_org", false, text = "Unu\n[x2]\nDoi"))!!.text)
+    }
 }
