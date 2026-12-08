@@ -476,14 +476,14 @@ class MetaTest {
 
     @Test
     fun theSongsOwnArtistIsNotReplacedByTheServers() = runTest {
-        val audio = song("Nelu Bitan - Norii tai.mp3")
+        val audio = song("Dinu Calan - Norii tai.mp3")
         val store = MetaStore(File(tmp.root, "meta.json"))
-        val m = ApiMeta("Norii tăi", "Nelu Bitin", "Undeva", 1996, null, "itunes")
-        val info = repo(store, MetaResult.Found(m)).ensure(Track(audio, "Norii tai", "Nelu Bitan", 1, 0), TitleGuess("Nelu Bitan", "Norii tai"))!!
-        assertEquals("Norii tăi" to "Nelu Bitan", info.title to info.artist)
+        val m = ApiMeta("Norii tăi", "Dinu Calin", "Undeva", 1996, null, "itunes")
+        val info = repo(store, MetaResult.Found(m)).ensure(Track(audio, "Norii tai", "Dinu Calan", 1, 0), TitleGuess("Dinu Calan", "Norii tai"))!!
+        assertEquals("Norii tăi" to "Dinu Calan", info.title to info.artist)
         val alone = song("Norii tai.mp3")
         val named = repo(store, MetaResult.Found(m)).ensure(Track(alone, "Norii tai", null, 1, 0), TitleGuess(null, "Norii tai"))!!
-        assertEquals("Nelu Bitin", named.artist)
+        assertEquals("Dinu Calin", named.artist)
     }
 
     @Test

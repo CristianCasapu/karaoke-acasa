@@ -18,7 +18,7 @@ class SongNameTest {
         ok("Emil Bratu - La izvor e o poveste [ Oficial Video ] 2019 (Backing Track)", "Emil Bratu", "La izvor e o poveste")
         ok("Emilia Dobrescu - Eu te astept stii bine - clip NOU 2018 !!! (Backing Track)", "Emilia Dobrescu", "Eu te astept stii bine")
         ok("Steliana Sava - Ma intreaba fratele meu  Official video (Backing Track)", "Steliana Sava", "Ma intreaba fratele meu")
-        ok("[OFICIAL] Cristian Pomohaci - Bătrână pădure deasă (Backing Track)", "Cristian Pomohaci", "Bătrână pădure deasă")
+        ok("[OFICIAL] Costel Padureanu - Bătrână pădure deasă (Backing Track)", "Costel Padureanu", "Bătrână pădure deasă")
         ok("Aurel Toma - Cocosul canta tare - .wmv [Qx7Lm2Rt9Vw] (Backing Track)", "Aurel Toma", "Cocosul canta tare")
         ok("AudioTranscriberAI_Rodica Matei - Daca n-ar ploua mereu (Acompaniament)", "Rodica Matei", "Daca n-ar ploua mereu")
         ok("Gabriel Dinu - Unde ți-a fost gândul azi 🤔 (Acompaniament)", "Gabriel Dinu", "Unde ți-a fost gândul azi")
@@ -113,8 +113,8 @@ class SongNameTest {
     fun aYearAfterALongTitleOrAfterTheArtistGoes() {
         ok("Orizont - Cum trece timpul meu 2023 (Acompaniament)", "Orizont", "Cum trece timpul meu")
         ok("Orizont Band 2023 - Norii tai (colaj)", "Orizont Band", "Norii tai")
-        ok("Orizont   Vad dada ca trece 2025 (Backing Track)", "Orizont", "Vad dada ca trece")
-        ok("Orizont - Buna ziua, maica buna, original 2015", "Orizont", "Buna ziua, maica buna, original")
+        ok("Orizont   Stau acasa si astept 2025 (Backing Track)", "Orizont", "Stau acasa si astept")
+        ok("Orizont - Buna seara, tata bun, original 2015", "Orizont", "Buna seara, tata bun, original")
         ok("Cum trece timpul meu 2023", null, "Cum trece timpul meu")
     }
 
@@ -127,8 +127,8 @@ class SongNameTest {
 
     @Test
     fun anApostropheThatEndsAWordStays() {
-        ok("Orizont - Dragostea si doru' (Backing Track)", "Orizont", "Dragostea si doru'")
-        ok("Orizont - Sta bogatu' cu saracu' - New Hitt 2023", "Orizont", "Sta bogatu' cu saracu'")
+        ok("Orizont - Tineretea si doru' (Backing Track)", "Orizont", "Tineretea si doru'")
+        ok("Orizont - Sta voinicu' cu fricosu' - New Hitt 2023", "Orizont", "Sta voinicu' cu fricosu'")
         ok("Orizont - 'Norii tai'", "Orizont", "Norii tai")
     }
 

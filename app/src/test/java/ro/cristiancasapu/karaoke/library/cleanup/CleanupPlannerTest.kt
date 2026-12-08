@@ -164,13 +164,13 @@ class CleanupPlannerTest {
         assertEquals("Zile", item.meta!!.album)
     }
 
-    /** Seen in the organising run (2026-12-08): the provider's artist replaced the song's ("Bitan" became "Bitin"). */
+    /** Seen in the organising run (2026-12-08): the provider's artist replaced the song's (one letter changed). */
     @Test
     fun aConfirmedNameKeepsTheSongsArtist() = runTest {
-        known["Nelu Bitan" to "Norii tai"] = ApiMeta("Norii tăi", "Nelu Bitin", "Album", 1996, null, "itunes")
+        known["Dinu Calan" to "Norii tai"] = ApiMeta("Norii tăi", "Dinu Calin", "Album", 1996, null, "itunes")
         known["ORIZONT" to "Zefirul"] = ApiMeta("Zefirul", "Orizont", null, null, null, "itunes")
-        val items = plan("Nelu Bitan - Norii tai.mp3", "ORIZONT - Zefirul.mp3")
-        assertEquals(Identity("Nelu Bitan", "Norii tăi", Source.PROVIDER), items[0].identity)
+        val items = plan("Dinu Calan - Norii tai.mp3", "ORIZONT - Zefirul.mp3")
+        assertEquals(Identity("Dinu Calan", "Norii tăi", Source.PROVIDER), items[0].identity)
         assertEquals(Identity("ORIZONT", "Zefirul", Source.PROVIDER), items[1].identity)
     }
 
@@ -182,15 +182,15 @@ class CleanupPlannerTest {
     fun aSignPlacedElsewhereDoesNotMakeANameUnsure() = runTest {
         answer = {
             when {
-                it.startsWith("Zdob") -> ApiBatchItem(it, "ok", "Zdob", "Omule, ce-n asta zi")
-                it.startsWith("Lumenar") -> ApiBatchItem(it, "ok", "Lumenar & T.A.H.", "Dă-mi ochii tăi")
+                it.startsWith("Zdob") -> ApiBatchItem(it, "ok", "Zdob", "Soare, ce-n asta zi")
+                it.startsWith("Lumenar") -> ApiBatchItem(it, "ok", "Lumenar & B.T.R.", "Dă-mi mâna ta")
                 else -> ApiBatchItem(it, "ok", "Orizont", "Norii tai de vara")
             }
         }
-        val items = plan("Zdob - Omule , ce-n asta zi.mp3", "Lumenar & T.A.H - Da mi ochii tai.mp3", "Orizont - Norii tai.mp3")
-        assertEquals(Identity("Zdob", "Omule , ce-n asta zi", Source.RULES), items[0].identity)
+        val items = plan("Zdob - Soare , ce-n asta zi.mp3", "Lumenar & B.T.R - Da mi mana ta.mp3", "Orizont - Norii tai.mp3")
+        assertEquals(Identity("Zdob", "Soare , ce-n asta zi", Source.RULES), items[0].identity)
         assertFalse(items[0].unsure)
-        assertEquals(Identity("Lumenar & T.A.H", "Da mi ochii tai", Source.RULES), items[1].identity)
+        assertEquals(Identity("Lumenar & B.T.R", "Da mi mana ta", Source.RULES), items[1].identity)
         assertFalse(items[1].unsure)
         // other words are another reading: the owner listens and chooses
         assertTrue(items[2].unsure)
@@ -198,10 +198,10 @@ class CleanupPlannerTest {
 
     @Test
     fun aSwappedNameWithOtherSignsIsStillTheSwappedName() = runTest {
-        answer = { ApiBatchItem(it, "ok", "Zdob Marin", "Omule, ce-n asta zi") }
-        known["Zdob Marin" to "Omule, ce-n asta zi"] = ApiMeta("Omule, ce-n asta zi", "Zdob Marin", null, null, null, "itunes")
-        val item = plan("Omule , ce-n asta zi - Zdob Marin.mp3").single()
-        assertEquals(Identity("Zdob Marin", "Omule, ce-n asta zi", Source.PROVIDER), item.identity)
+        answer = { ApiBatchItem(it, "ok", "Zdob Marin", "Soare, ce-n asta zi") }
+        known["Zdob Marin" to "Soare, ce-n asta zi"] = ApiMeta("Soare, ce-n asta zi", "Zdob Marin", null, null, null, "itunes")
+        val item = plan("Soare , ce-n asta zi - Zdob Marin.mp3").single()
+        assertEquals(Identity("Zdob Marin", "Soare, ce-n asta zi", Source.PROVIDER), item.identity)
         assertFalse(item.unsure)
     }
 }
