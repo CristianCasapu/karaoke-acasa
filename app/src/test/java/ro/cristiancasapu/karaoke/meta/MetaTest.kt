@@ -100,7 +100,7 @@ class MetaTest {
 
     @Test
     fun theCoverMovesAndIsRenamedWithItsSong() {
-        val audio = song("Ochii.mp3")
+        val audio = song("Stejarul.mp3")
         Covers.of(audio).writeText("JPEG")
         val dest = tmp.newFolder("Pop")
         val moved = (FileOps.move(listOf(audio), dest) as MoveResult.Done).moved.single()
