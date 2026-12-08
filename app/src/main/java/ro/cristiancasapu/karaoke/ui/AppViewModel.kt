@@ -74,12 +74,13 @@ import ro.cristiancasapu.karaoke.lyrics.ApiResult
 import ro.cristiancasapu.karaoke.lyrics.ConnCheck
 import ro.cristiancasapu.karaoke.lyrics.Edits
 import ro.cristiancasapu.karaoke.lyrics.LyricsApi
-import ro.cristiancasapu.karaoke.lyrics.VersionsResult
 import ro.cristiancasapu.karaoke.lyrics.ApiVersion
-import ro.cristiancasapu.karaoke.lyrics.LyricsFetcher
+import ro.cristiancasapu.karaoke.lyrics.LyricsSearch
+import ro.cristiancasapu.karaoke.lyrics.SearchBudget
+import ro.cristiancasapu.karaoke.lyrics.SearchResult
+import ro.cristiancasapu.karaoke.meta.CreditRules
 import ro.cristiancasapu.karaoke.lyrics.LyricsRepository
 import ro.cristiancasapu.karaoke.lyrics.Lyrics
-import ro.cristiancasapu.karaoke.lyrics.LyricsSource
 import ro.cristiancasapu.karaoke.lyrics.TitleGuess
 import ro.cristiancasapu.karaoke.player.PlayerConnection
 import ro.cristiancasapu.karaoke.settings.Prefs
@@ -245,7 +246,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The song's metadata, asked of the server once (concurrent callers share the same request). */
     suspend fun metaFor(path: String): SongInfo? {
         if (ExternalAudio.isLink(path)) return null
-        _meta.value[path]?.let { return it }
+        // #54: a song the app knew before credits existed goes to the server once more, for them.
+        _meta.value[path]?.takeUnless { CreditRules.needsAsking(it) }?.let { return it }
         val job = metaJobs.getOrPut(path) { viewModelScope.async { fetchMeta(path) } }
         return try { job.await() } finally { metaJobs.remove(path) }
     }
@@ -253,8 +255,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun fetchMeta(path: String): SongInfo? {
         if (settings.current().apiUrl.isBlank() || trackFor(path) == null) return null
         return ActivityCenter.track(TaskKind.META, str(R.string.activity_meta, File(path).nameWithoutExtension)) { _ ->
+            val had = _meta.value[path]?.album
             val info = fetchMetaNow(path)
-            Outcome(info, info?.album?.let { str(R.string.toast_meta_found, it) })
+            // The album is announced when it is new, not at every later question for the credits.
+            Outcome(info, info?.album?.takeIf { had == null }?.let { str(R.string.toast_meta_found, it) })
         }
     }
 
@@ -597,6 +601,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (moved.isNotEmpty()) {
             val paths = moved.entries.associate { it.key.path to it.value.path }
             settings.remapEdited(paths)
+            settings.remapChoose(paths)
             settings.remapKinds(paths)
             settings.remapTranspose(paths)
             settings.remapRatings(paths)
@@ -636,6 +641,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         _meta.value = _meta.value.entries.associate { (k, v) -> (paths[k] ?: k) to v }
         settings.remapEdited(paths)
+        settings.remapChoose(paths)
         settings.remapKinds(paths)
         settings.remapTranspose(paths)
         settings.remapRatings(paths)
@@ -760,13 +766,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         replaceTracks { all -> all.filterNot { it.file in gone } }
         player.forget(gone.map { it.path }.toSet())
         forgetListings()
+        viewModelScope.launch { settings.forgetChoose(gone.map { it.path }) }
     }
 
     // ---- informații și versuri în masă (#45) ----
 
     fun findAll(tracks: List<Track>) = viewModelScope.launch {
         val fetcher = api() ?: run { _notice.value = str(R.string.lyrics_no_server); return@launch }
-        val repo = LyricsRepository(fetcher)
+        val repo = LyricsRepository()
         ActivityCenter.track(TaskKind.LYRICS, str(R.string.activity_find_all, plural(R.plurals.songs, tracks.size))) { progress ->
             // On the main thread, like the player's own search: the network and the disk go to IO inside (review I3).
             val r = run {
@@ -774,22 +781,48 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     tracks.map { it.file },
                     hasLyrics = { f -> withContext(Dispatchers.IO) { repo.readLocal(f)?.lyrics != null } },
                     // Quietly: one "album found" toast per song would bury the result.
-                    meta = { f -> if (_meta.value[f.path] == null) withTimeoutOrNull(ro.cristiancasapu.karaoke.lyrics.SearchBudget.META_MS) { fetchMetaNow(f.path) } },
+                    meta = { f -> if (_meta.value[f.path]?.takeUnless { CreditRules.needsAsking(it) } == null) withTimeoutOrNull(SearchBudget.META_MS) { fetchMetaNow(f.path) } },
                     find = { f ->
-                        val duration = trackFor(f.path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
-                        // The whole chain (#47): artist + title, versions by title, the AI's reading; under a minute.
-                        val l = ro.cristiancasapu.karaoke.lyrics.QuietLyrics.find(repo, fetcher, f, guess(f), duration, ro.cristiancasapu.karaoke.lyrics.SearchBudget(), refresh = false)
-                        if (l.lyrics == null && (l.problem == ApiResult.Offline || l.problem == ApiResult.Unauthorized)) throw ro.cristiancasapu.karaoke.lyrics.BulkLyrics.NoServer()
-                        l.lyrics != null
+                        when (val found = searchAlone(fetcher, repo, f, SearchBudget())) {
+                            is SearchResult.Saved -> ro.cristiancasapu.karaoke.lyrics.BulkLyrics.Found.SAVED
+                            is SearchResult.Choose -> ro.cristiancasapu.karaoke.lyrics.BulkLyrics.Found.CHOOSE
+                            is SearchResult.Failed ->
+                                if (found.problem == ApiResult.Offline || found.problem == ApiResult.Unauthorized) throw ro.cristiancasapu.karaoke.lyrics.BulkLyrics.NoServer()
+                                else ro.cristiancasapu.karaoke.lyrics.BulkLyrics.Found.NONE
+                            else -> ro.cristiancasapu.karaoke.lyrics.BulkLyrics.Found.NONE
+                        }
                     },
                     progress = { d, t -> progress.set(d, t) },
                     failed = { e -> AppLog.w("lyrics", "masa", mapOf("type" to e.javaClass.simpleName)) },
                 )
             }
             val have = r.found + r.skipped
-            Outcome(Unit, str(if (r.stopped) R.string.find_all_stopped else R.string.find_all_done, have, plural(R.plurals.songs, r.total)), ok = !r.stopped)
+            val songs = plural(R.plurals.songs, r.total)
+            val text = when {
+                r.stopped -> str(R.string.find_all_stopped, have, songs)
+                r.choose > 0 -> str(R.string.find_all_done_choose, have, songs, r.choose)
+                else -> str(R.string.find_all_done, have, songs)
+            }
+            Outcome(Unit, text, ok = !r.stopped)
         }
         forgetListings()
+    }
+
+    /**
+     * The search with nobody there to choose (#54, D-0009): a sure version is saved, with its credits; several unsure
+     * ones mark the song "alege versurile", unless it already has lyrics (those stay, and are never marked).
+     */
+    private suspend fun searchAlone(api: LyricsApi, repo: LyricsRepository, audio: File, budget: SearchBudget): SearchResult {
+        val path = audio.path
+        val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
+        val r = LyricsSearch.find(api, repo, audio, guess(audio), duration, lyricistFor(path), budget, attended = false)
+        logSearch(r, attended = false)
+        when (r) {
+            is SearchResult.Saved -> { keepCredits(path, r.version); settings.markChoose(path, false) }
+            is SearchResult.Choose -> if (withContext(Dispatchers.IO) { repo.readLocal(audio)?.lyrics } == null) settings.markChoose(path, true)
+            else -> Unit
+        }
+        return r
     }
 
     /** "Caută versurile din nou" from a song's ⋮: the open player's panel when it is that song, else quietly. */
@@ -800,12 +833,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val fetcher = api() ?: run { _notice.value = str(R.string.lyrics_no_server); return@launch }
             val name = track.file.nameWithoutExtension
             ActivityCenter.track(TaskKind.LYRICS, str(R.string.activity_lyrics, name)) { _ ->
-                val duration = track.durationMs.takeIf { it > 0 }?.div(1000.0)
-                val budget = ro.cristiancasapu.karaoke.lyrics.SearchBudget()
-                // The details first, so the lyrics are searched with the names they found (#47), then the whole chain.
-                budget.step(ro.cristiancasapu.karaoke.lyrics.SearchBudget.META_MS) { metaFor(path) }
-                val l = ro.cristiancasapu.karaoke.lyrics.QuietLyrics.find(LyricsRepository(fetcher), fetcher, track.file, guess(track.file), duration, budget, refresh = true)
-                Outcome(Unit, str(if (l.found) R.string.toast_lyrics_found else R.string.lyrics_again_none, name), ok = l.found)
+                val budget = SearchBudget()
+                val repo = LyricsRepository()
+                // The details first, so the lyrics are searched with the names they found (#47).
+                budget.step(SearchBudget.META_MS) { metaFor(path) }
+                val hadLyrics = withContext(Dispatchers.IO) { repo.readLocal(track.file)?.lyrics } != null
+                when (val r = searchAlone(fetcher, repo, track.file, budget)) {
+                    is SearchResult.Saved -> Outcome(Unit, str(R.string.toast_lyrics_found, name))
+                    is SearchResult.Choose -> Outcome(
+                        Unit,
+                        if (hadLyrics) str(R.string.lyrics_again_kept, r.versions.size) else str(R.string.lyrics_again_choose, r.versions.size, name),
+                    )
+                    SearchResult.NothingNew -> Outcome(Unit, str(R.string.versions_none_new))
+                    SearchResult.NotFound ->
+                        if (hadLyrics) Outcome(Unit, str(R.string.versions_none_new))
+                        else Outcome(Unit, str(R.string.lyrics_again_none, name), ok = false)
+                    is SearchResult.Failed -> Outcome(Unit, message(r.problem), ok = false)
+                }
             }
             forgetListings()
         }
@@ -874,7 +918,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** What "Caută manual" starts from: the tags, or the file name. */
     fun lyricsGuess(path: String?): TitleGuess = path?.let { guess(File(it)) } ?: TitleGuess(null, "")
 
-    fun loadLyrics(path: String?, force: Boolean = false, manual: TitleGuess? = null) {
+    /** Who wrote the lyrics, for the request: what the app knows for sure (the file's own tag comes first). */
+    private fun lyricistFor(path: String): String? = CreditRules.lyricistParam(null, _meta.value[path])
+
+    /** The log gets numbers and kinds only: never a title, an artist or a verse. */
+    private fun logSearch(r: SearchResult, attended: Boolean) {
+        val (kind, count) = when (r) {
+            is SearchResult.Saved -> "salvat" to 1
+            is SearchResult.Choose -> "de ales" to r.versions.size
+            SearchResult.NothingNew -> "nimic nou" to 0
+            SearchResult.NotFound -> "negăsit" to 0
+            is SearchResult.Failed -> "eșec" to 0
+        }
+        AppLog.i("lyrics", "variante", mapOf("result" to kind, "count" to count, "attended" to attended))
+    }
+
+    /** The credits of a saved version go to the song (#54): album and year fill, names by [CreditRules.merge]. */
+    private suspend fun keepCredits(path: String, v: ApiVersion) {
+        val info = withContext(Dispatchers.IO) {
+            val had = metaStore.get(path)
+            val next = CreditRules.merge(had ?: SongInfo(origin = ro.cristiancasapu.karaoke.meta.Origin.NONE), CreditRules.ofLyrics(v.lyrics))
+            if (next == (had ?: SongInfo(origin = ro.cristiancasapu.karaoke.meta.Origin.NONE))) null else next.also { metaStore.put(path, it) }
+        } ?: return
+        _meta.update { it + (path to info) }
+    }
+
+    fun loadLyrics(path: String?, force: Boolean = false, manual: TitleGuess? = null) = searchLyrics(path, force, manual, TaskKind.LYRICS)
+
+    /**
+     * The lyrics of the song in the player (#54). Lyrics on disk are shown as they are; a search ([force]: "Caută
+     * versurile din nou", "Alte variante", "Caută manual" with the names in [manual]) goes on past them but never
+     * replaces them: what it finds is offered in the window. A song without lyrics gets the only version found.
+     */
+    private fun searchLyrics(path: String?, force: Boolean, manual: TitleGuess?, kind: TaskKind) {
         if (path == null || (path == lyricsFor && !force)) return
         if (ExternalAudio.isLink(path)) {
             // Opened from a file manager without a real file: there is nowhere to read or save lyrics.
@@ -882,131 +958,98 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _lyrics.value = LyricsUi.Message(str(R.string.open_no_lyrics))
             return
         }
-        val previous = _lyrics.value
         lyricsFor = path
         _lyrics.value = LyricsUi.Loading
         viewModelScope.launch {
-          ActivityCenter.track(TaskKind.LYRICS, str(R.string.activity_lyrics, File(path).nameWithoutExtension)) { _ ->
-           var wasLocal = false
-           run body@{
-            val audio = File(path)
-            val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
-            val fetcher = api()
-            val repo = LyricsRepository(fetcher ?: LyricsFetcher { _, _, _ -> ApiResult.Error("") })
-            val local = if (force) null else withContext(Dispatchers.IO) { repo.readLocal(audio) }
-            wasLocal = local != null
-            // Owner 2026-12-07: every step of the search together ends in under a minute.
-            val budget = ro.cristiancasapu.karaoke.lyrics.SearchBudget()
-            // Lyrics are looked up with the artist and title the metadata found, the file name being the fallback;
-            // the details get a few seconds only, so they never eat the minute.
-            if (local == null && fetcher != null && manual == null) budget.step(ro.cristiancasapu.karaoke.lyrics.SearchBudget.META_MS) { metaFor(path) }
-            val loaded = when {
-                local != null -> local
-                // A manual title still sends the file name, for the server's AI step (final review #17).
-                force && fetcher != null -> repo.refreshWithin(budget, audio, manual?.withRaw(audio.nameWithoutExtension) ?: guess(audio), duration)
-                else -> fetcher?.let { repo.loadWithin(budget, audio, guess(audio), duration) }
+            val name = File(path).nameWithoutExtension
+            ActivityCenter.track(kind, str(if (kind == TaskKind.VERSIONS) R.string.activity_versions else R.string.activity_lyrics, name)) { _ ->
+                val audio = File(path)
+                val repo = LyricsRepository()
+                val local = withContext(Dispatchers.IO) { repo.readLocal(audio)?.lyrics }
+                val had = local?.let { LyricsUi.Shown(it, isEdited(path, it)) }
+                fun show(state: LyricsUi) { if (path == lyricsFor) _lyrics.value = state }
+                if (had != null && !force) { show(had); return@track Outcome(Unit, null) }
+                val fetcher = api() ?: run {
+                    show(had ?: LyricsUi.NoServer)
+                    return@track Outcome(Unit, if (force) str(R.string.lyrics_no_server) else null, ok = false)
+                }
+                // Owner 2026-12-07: every step of the search together ends in under a minute.
+                val budget = SearchBudget()
+                // Lyrics are looked up with the artist and title the metadata found, the file name being the fallback;
+                // the details get a few seconds only, so they never eat the minute.
+                if (manual == null) budget.step(SearchBudget.META_MS) { metaFor(path) }
+                val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
+                // Names typed by hand still go with the file name, for the server's own reading of it.
+                val asked = manual?.withRaw(audio.nameWithoutExtension) ?: guess(audio)
+                val r = LyricsSearch.find(fetcher, repo, audio, asked, duration, lyricistFor(path), budget, attended = true)
+                logSearch(r, attended = true)
+                when (r) {
+                    is SearchResult.Saved -> {
+                        val l = r.loaded.lyrics!!
+                        keepCredits(path, r.version)
+                        settings.markChoose(path, false)
+                        if (!l.synced) settings.markEdited(path, false)
+                        show(LyricsUi.Shown(l, isEdited(path, l)))
+                        forgetListings()
+                        // Shown even when the file could not be written; then the message says so.
+                        r.loaded.problem?.let { Outcome(Unit, message(it), ok = false) } ?: Outcome(Unit, str(R.string.toast_lyrics_found, name))
+                    }
+                    is SearchResult.Choose -> {
+                        show(LyricsUi.Versions(r.versions, had, open = true))
+                        Outcome(Unit, str(R.string.versions_found, r.versions.size))
+                    }
+                    SearchResult.NothingNew -> {
+                        show(had ?: LyricsUi.Suggest(asked))
+                        Outcome(Unit, str(R.string.versions_none_new))
+                    }
+                    SearchResult.NotFound -> {
+                        // Never a dead end: without lyrics, the screen that leads on (other names, search again).
+                        show(had ?: LyricsUi.Suggest(asked))
+                        if (had != null) Outcome(Unit, str(R.string.versions_none_new)) else Outcome(Unit, str(R.string.lyrics_try_other), ok = false)
+                    }
+                    is SearchResult.Failed -> {
+                        show(had ?: LyricsUi.Message(message(r.problem)))
+                        Outcome(Unit, message(r.problem), ok = false)
+                    }
+                }
             }
-            if (path != lyricsFor) return@body
-            if (loaded?.source == LyricsSource.API && !loaded.lyrics!!.synced) settings.markEdited(path, false)
-            val notFound = loaded != null && loaded.lyrics == null && (loaded.problem == null || loaded.problem == ApiResult.NotFound)
-            if (notFound && fetcher != null) {
-                // Not found as "artist + title": every version by title, then the AI's reading of the file name.
-                val next = findVersions(fetcher, audio, manual ?: guess(audio), duration, back = null, askAi = manual == null, budget = budget)
-                if (path == lyricsFor) _lyrics.value = next
-                return@body
-            }
-            _lyrics.value = when {
-                loaded == null -> if (force && previous is LyricsUi.Shown) previous else LyricsUi.NoServer
-                loaded.lyrics != null -> LyricsUi.Shown(loaded.lyrics, isEdited(path, loaded.lyrics))
-                else -> LyricsUi.Message(message(loaded.problem))
-            }
-            if (loaded?.lyrics != null && loaded.problem != null) _notice.value = message(loaded.problem)
-            if (force && loaded == null) _notice.value = str(R.string.lyrics_no_server)
-           }
-           lyricsOutcome(path, quiet = wasLocal)
-          }
         }
     }
 
-    /** The toast after a lyrics search: what the panel now shows (nothing for lyrics read from disk). */
-    private fun lyricsOutcome(path: String, quiet: Boolean): Outcome<Unit> {
-        if (quiet || path != lyricsFor) return Outcome(Unit, null)
-        return when (val l = _lyrics.value) {
-            is LyricsUi.Shown -> Outcome(Unit, str(R.string.toast_lyrics_found, File(path).nameWithoutExtension))
-            is LyricsUi.Versions -> Outcome(Unit, str(R.string.versions_found, l.versions.size))
-            is LyricsUi.Suggest -> Outcome(Unit, str(R.string.lyrics_try_other), ok = false)
-            is LyricsUi.Message -> Outcome(Unit, l.text, ok = false)
-            else -> Outcome(Unit, null)
-        }
-    }
-
-    private suspend fun findVersions(
-        api: LyricsApi, audio: File, start: TitleGuess, duration: Double?, back: LyricsUi?, askAi: Boolean,
-        budget: ro.cristiancasapu.karaoke.lyrics.SearchBudget = ro.cristiancasapu.karaoke.lyrics.SearchBudget(),
-    ): LyricsUi {
-        // Each step only while the minute lasts; a step cut by it counts as "not found".
-        when (val r = budget.step { api.versions(start.artist, start.title, duration, start.raw ?: audio.nameWithoutExtension) } ?: VersionsResult.NotFound) {
-            is VersionsResult.Found -> return LyricsUi.Versions(r.versions, back)
-            is VersionsResult.Failed -> return LyricsUi.Message(message(r.problem))
-            VersionsResult.NotFound -> Unit
-        }
-        if (!askAi) return LyricsUi.Suggest(start)
-        val ai = budget.step { api.parse(audio.nameWithoutExtension) }?.let { TitleGuess(it.artist, it.title) }
-        if (ai == null || ai == start) return LyricsUi.Suggest(start)
-        return when (val r = budget.step { api.versions(ai.artist, ai.title, duration, audio.nameWithoutExtension) }) {
-            is VersionsResult.Found -> LyricsUi.Versions(r.versions, back)
-            else -> LyricsUi.Suggest(ai)
-        }
-    }
-
-    /** "Alte variante" and "Caută manual": the versions list for [start] (the song's own guess when null). */
+    /** "Alte variante" and "Caută manual": the versions for [start] (the song's own names when null). */
     fun searchVersions(path: String?, start: TitleGuess? = null) {
         if (path == null || ExternalAudio.isLink(path)) return
         if (start != null && start.title.isNotBlank()) rememberOwnerIdentity(path, start)
-        val back = _lyrics.value.let { if (it is LyricsUi.Versions) it.back else it }
-        lyricsFor = path
-        _lyrics.value = LyricsUi.Loading
-        viewModelScope.launch {
-          ActivityCenter.track(TaskKind.VERSIONS, str(R.string.activity_versions, File(path).nameWithoutExtension)) { _ ->
-           run body@{
-            val audio = File(path)
-            val api = api()
-            val next = if (api == null) LyricsUi.NoServer else {
-                val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
-                findVersions(api, audio, start ?: guess(audio), duration, back, askAi = start == null)
-            }
-            if (path != lyricsFor) return@body
-            // Nothing new by hand: keep the lyrics the song had and say so.
-            if (next is LyricsUi.Suggest && back is LyricsUi.Shown) {
-                _lyrics.value = back
-                _notice.value = str(R.string.versions_none_new)
-            } else {
-                _lyrics.value = next
-            }
-           }
-           lyricsOutcome(path, quiet = false)
-          }
-        }
+        searchLyrics(path, force = true, manual = start?.takeIf { it.title.isNotBlank() }, kind = TaskKind.VERSIONS)
     }
 
-    /** The owner picked a version: saved next to the song, replacing what it had. */
+    /** The owner picked a version: saved next to the song, replacing what it had; its credits go to the song. */
     fun chooseVersion(path: String?, v: ApiVersion) {
         if (path == null || path != lyricsFor) return
         viewModelScope.launch {
-            val loaded = LyricsRepository { _, _, _ -> ApiResult.NotFound }.choose(File(path), v.lyrics)
-            if (path != lyricsFor) return@launch
+            val loaded = LyricsRepository().choose(File(path), v.lyrics)
             val l = loaded.lyrics ?: run { _notice.value = message(loaded.problem); return@launch }
+            keepCredits(path, v)
+            settings.markChoose(path, false)
             if (!l.synced) settings.markEdited(path, false)
+            forgetListings()
+            if (path != lyricsFor) return@launch
             _lyrics.value = LyricsUi.Shown(l, isEdited(path, l))
             ActivityCenter.finish(Done(TaskKind.LYRICS, str(R.string.toast_version_saved), true, null))
             if (loaded.problem != null) _notice.value = message(loaded.problem)
         }
     }
 
-    /** "Renunță" on the versions list. */
+    /** "Renunță" in the window: the lyrics the song had come back; without any, the versions wait, closed. */
     fun closeVersions() {
         val v = _lyrics.value as? LyricsUi.Versions ?: return
-        _lyrics.value = v.back ?: LyricsUi.Suggest(lyricsFor?.let { guess(File(it)) } ?: TitleGuess(null, ""))
+        _lyrics.value = v.back ?: v.copy(open = false)
+    }
+
+    /** "Alege versurile (N)": the window again, with the versions already found. */
+    fun reopenVersions() {
+        val v = _lyrics.value as? LyricsUi.Versions ?: return
+        _lyrics.value = v.copy(open = true)
     }
 
     private suspend fun isEdited(path: String, l: Lyrics) =
@@ -1017,12 +1060,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ApiResult.Offline -> str(R.string.lyrics_offline)
         ApiResult.Unauthorized -> str(R.string.lyrics_unauthorized)
         is ApiResult.Error -> str(R.string.lyrics_error, p.message)
-        is ApiResult.Found -> str(R.string.lyrics_not_found)
     }
 
     /** Saves and returns null, or returns the message to show (the editor stays open). */
     suspend fun saveEdited(path: String, edited: Lyrics): String? {
-        val ok = LyricsRepository { _, _, _ -> ApiResult.NotFound }.save(File(path), edited)
+        val ok = LyricsRepository().save(File(path), edited)
         if (!ok) return str(R.string.save_failed)
         if (!edited.synced) settings.markEdited(path, true)
         if (path == lyricsFor) _lyrics.value = LyricsUi.Shown(edited, true)

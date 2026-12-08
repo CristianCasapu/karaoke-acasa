@@ -38,6 +38,8 @@ data class Prefs(
     /** All music folders, in the order the owner added them; the first one holds "Negative". */
     val musicRoots: List<String> = emptyList(),
     val editedTxt: Set<String> = emptySet(),
+    /** #54: songs whose lyrics wait for the owner's choice (see [ChooseMarks]). */
+    val chooseLyrics: Set<String> = emptySet(),
     /** Songs the owner marked by hand as negativ or melodie (path -> kind). */
     val kindMarks: Map<String, Kind> = emptyMap(),
     val playMode: PlayMode = PlayMode.NEXT,
@@ -84,6 +86,7 @@ class Settings(
         val root = stringPreferencesKey("music_root")
         val roots = stringPreferencesKey("music_roots")
         val edited = stringSetPreferencesKey("edited_txt")
+        val chooseLyrics = stringSetPreferencesKey("choose_lyrics")
         val kinds = stringSetPreferencesKey("kind_marks")
         val transpose = stringSetPreferencesKey("transpose")
         val transposeGeneral = androidx.datastore.preferences.core.intPreferencesKey("transpose_general")
@@ -109,6 +112,7 @@ class Settings(
         musicRoot = p[K.root],
         musicRoots = p[K.roots]?.split("\n")?.filter { it.isNotBlank() } ?: listOfNotNull(p[K.root]),
         editedTxt = p[K.edited].orEmpty(),
+        chooseLyrics = p[K.chooseLyrics].orEmpty(),
         kindMarks = KindMarks.decode(p[K.kinds].orEmpty()),
         transpose = Transpose.decode(p[K.transpose].orEmpty()),
         transposeGeneral = Transpose.clamp(p[K.transposeGeneral] ?: 0),
@@ -148,6 +152,17 @@ class Settings(
     }
     suspend fun remapEdited(moves: Map<String, String>) = context.store.edit {
         it[K.edited] = EditedMarks.remap(it[K.edited].orEmpty(), moves)
+    }
+    suspend fun markChoose(path: String, on: Boolean) = context.store.edit {
+        val cur = it[K.chooseLyrics].orEmpty()
+        val next = ChooseMarks.set(cur, path, on)
+        if (next != cur) it[K.chooseLyrics] = next
+    }
+    suspend fun remapChoose(moves: Map<String, String>) = context.store.edit {
+        it[K.chooseLyrics] = ChooseMarks.remap(it[K.chooseLyrics].orEmpty(), moves)
+    }
+    suspend fun forgetChoose(paths: Collection<String>) = context.store.edit {
+        it[K.chooseLyrics] = ChooseMarks.without(it[K.chooseLyrics].orEmpty(), paths)
     }
     suspend fun setKinds(paths: List<String>, kind: Kind) = context.store.edit {
         it[K.kinds] = KindMarks.encode(KindMarks.decode(it[K.kinds].orEmpty()) + paths.associateWith { kind })

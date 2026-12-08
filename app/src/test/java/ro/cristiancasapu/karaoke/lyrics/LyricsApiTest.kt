@@ -18,18 +18,19 @@ class LyricsApiTest {
 
     @After fun stop() = server.shutdown()
 
+    private val one = """[{"id":"1","artist":"Orizont","title":"Acasă","same_artist":true,"preview":"Ești","extra":1,""" +
+        """"lyrics":{"source":"versuri_ro","synced":false,"lines":[],"text":"Ești\nTu","url":"u","diacritics_restored":true,"extra":1}}]"""
+
     @Test
-    fun foundSendsTokenAndQuery() = runTest {
-        server.enqueue(MockResponse().setBody(
-            """{"source":"versuri_ro","synced":false,"lines":[],"text":"Ești\nTu","url":"u","diacritics_restored":true,"extra":1}"""
-        ))
-        val r = api.fetch("Orizont", "Acasă", 214.5)
+    fun versionsSendTokenAndQuery() = runTest {
+        server.enqueue(MockResponse().setBody(one))
+        val r = api.versions("Orizont", "Acasă", 214.5)
         val req = server.takeRequest()
         assertEquals("Bearer tok", req.getHeader("Authorization"))
-        assertEquals("/api/v1/lyrics?title=Acas%C4%83&artist=Orizont&duration=214.5", req.path)
-        r as ApiResult.Found
-        assertEquals("Ești\nTu", r.lyrics.text)
-        assertTrue(r.lyrics.diacritics_restored)
+        assertEquals("/api/v1/lyrics/versions?title=Acas%C4%83&artist=Orizont&duration=214.5", req.path)
+        r as VersionsResult.Found
+        assertEquals("Ești\nTu", r.versions.single().lyrics.text)
+        assertTrue(r.versions.single().lyrics.diacritics_restored)
     }
 
     /**
@@ -41,7 +42,7 @@ class LyricsApiTest {
         val slow = LyricsApi(server.url("/").toString().trimEnd('/'), "tok", OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).build())
         server.enqueue(MockResponse().setResponseCode(404).setHeadersDelay(4, TimeUnit.SECONDS))
         val start = System.nanoTime()
-        val r = kotlinx.coroutines.withTimeoutOrNull(300) { slow.fetch("Artistul", "Melodia", null) }
+        val r = kotlinx.coroutines.withTimeoutOrNull(300) { slow.versions("Artistul", "Melodia", null) }
         val ms = (System.nanoTime() - start) / 1_000_000
         assertEquals(null, r)
         assertTrue("waited $ms ms", ms < 3_000)
@@ -52,7 +53,7 @@ class LyricsApiTest {
     fun rawTitleIsSentAndCapped() = runTest {
         server.enqueue(MockResponse().setResponseCode(404))
         server.enqueue(MockResponse().setResponseCode(404))
-        api.fetch("Artistul", "Melodia", null, "Artistul - Melodia (negativ)")
+        api.versions("Artistul", "Melodia", null, "Artistul - Melodia (negativ)")
         assertTrue(server.takeRequest().path!!.endsWith("&raw_title=Artistul%20-%20Melodia%20%28negativ%29"))
         api.versions(null, "Melodia", null, "x".repeat(400))
         val q = server.takeRequest().requestUrl!!
@@ -64,23 +65,25 @@ class LyricsApiTest {
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":{"code":"LYRICS_NOT_FOUND"}}"""))
         server.enqueue(MockResponse().setResponseCode(401))
         server.enqueue(MockResponse().setResponseCode(500))
-        assertEquals(ApiResult.NotFound, api.fetch(null, "x", null))
-        assertEquals(ApiResult.Unauthorized, api.fetch(null, "x", null))
-        assertTrue(api.fetch(null, "x", null) is ApiResult.Error)
+        server.enqueue(MockResponse().setBody("[]"))
+        assertEquals(VersionsResult.NotFound, api.versions(null, "x", null))
+        assertEquals(VersionsResult.Failed(ApiResult.Unauthorized), api.versions(null, "x", null))
+        assertTrue((api.versions(null, "x", null) as VersionsResult.Failed).problem is ApiResult.Error)
+        assertEquals(VersionsResult.NotFound, api.versions(null, "x", null))
     }
 
     @Test
     fun timeoutAndBadJsonDoNotThrow() = runTest {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
-        assertEquals(ApiResult.Offline, api.fetch(null, "x", null))
+        assertEquals(VersionsResult.Failed(ApiResult.Offline), api.versions(null, "x", null))
         server.enqueue(MockResponse().setBody("<html>"))
-        assertTrue(api.fetch(null, "x", null) is ApiResult.Error)
+        assertTrue((api.versions(null, "x", null) as VersionsResult.Failed).problem is ApiResult.Error)
     }
 
     @Test
     fun unreachableServerIsOffline() = runTest {
         val dead = LyricsApi("http://127.0.0.1:1", "tok", client)
-        assertEquals(ApiResult.Offline, dead.fetch(null, "x", null))
+        assertEquals(VersionsResult.Failed(ApiResult.Offline), dead.versions(null, "x", null))
     }
 
     @Test

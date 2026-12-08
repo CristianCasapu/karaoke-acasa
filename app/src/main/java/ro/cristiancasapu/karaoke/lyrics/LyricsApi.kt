@@ -40,8 +40,8 @@ data class ApiLyrics(
 @Serializable
 data class ApiLine(val start: Double, val end: Double, val text: String)
 
+/** Why a lyrics request gave nothing. */
 sealed interface ApiResult {
-    data class Found(val lyrics: ApiLyrics) : ApiResult
     data object NotFound : ApiResult
     data object Unauthorized : ApiResult
     data object Offline : ApiResult
@@ -99,11 +99,9 @@ sealed interface BatchResult {
     data class Failed(val problem: ApiResult) : BatchResult
 }
 
-interface LyricsVersions {
-    /** [rawTitle]: the file name without extension (ringtone-api 0.7.2 reads it at the AI step; older ones ignore it). */
-    suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String? = null, lyricist: String? = null): VersionsResult
-    /** Null when no AI is available or it could not read the name. */
-    suspend fun parse(fileName: String): ApiGuess?
+fun interface LyricsVersions {
+    /** Every version of the song's lyrics; [rawTitle] is the file name, [lyricist] who wrote them, when known (#54). */
+    suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String?, lyricist: String?): VersionsResult
 }
 
 sealed interface ConnCheck {
@@ -115,14 +113,6 @@ sealed interface ConnCheck {
 @Serializable
 private data class Health(val version: String = "?")
 
-fun interface LyricsFetcher {
-    suspend fun fetch(artist: String?, title: String, durationSec: Double?): ApiResult
-
-    /** With the raw file name for the server's AI step; fetchers that do not use it answer as without. */
-    suspend fun fetch(artist: String?, title: String, durationSec: Double?, rawTitle: String?): ApiResult = fetch(artist, title, durationSec)
-}
-
-/** A finished answer: the status and the whole body, read on OkHttp's own thread. */
 internal class Answer(val code: Int, val body: String)
 
 /**
@@ -147,37 +137,9 @@ internal suspend fun okhttp3.Call.answer(): Answer = kotlinx.coroutines.suspendC
     })
 }
 
-class LyricsApi(private val baseUrl: String, private val token: String, private val client: OkHttpClient) : LyricsFetcher, LyricsVersions {
+class LyricsApi(private val baseUrl: String, private val token: String, private val client: OkHttpClient) : LyricsVersions {
     private companion object { const val RAW_MAX = 300; const val LYRICIST_MAX = 200; const val MAX_VERSIONS = 12 }
     private val json = Json { ignoreUnknownKeys = true }
-
-    override suspend fun fetch(artist: String?, title: String, durationSec: Double?): ApiResult = fetch(artist, title, durationSec, null)
-
-    override suspend fun fetch(artist: String?, title: String, durationSec: Double?, rawTitle: String?): ApiResult = withContext(Dispatchers.IO) {
-        val url = "$baseUrl/api/v1/lyrics".toHttpUrlOrNull()?.newBuilder()
-            ?.addQueryParameter("title", title)
-            ?.apply { if (!artist.isNullOrBlank()) addQueryParameter("artist", artist) }
-            ?.apply { if (durationSec != null && durationSec > 0) addQueryParameter("duration", durationSec.toString()) }
-            ?.apply { if (!rawTitle.isNullOrBlank()) addQueryParameter("raw_title", rawTitle.take(RAW_MAX)) }
-            ?.build() ?: return@withContext ApiResult.Error("adresă invalidă")
-        val req = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
-        try {
-            client.newCall(req).answer().let { r ->
-                when (r.code) {
-                    200 -> ApiResult.Found(json.decodeFromString<ApiLyrics>(r.body))
-                    404 -> ApiResult.NotFound
-                    401 -> ApiResult.Unauthorized
-                    else -> ApiResult.Error("HTTP ${r.code}")
-                }
-            }
-        } catch (e: IOException) {
-            ApiResult.Offline
-        } catch (e: SerializationException) {
-            ApiResult.Error("răspuns invalid")
-        } catch (e: IllegalArgumentException) {
-            ApiResult.Error("răspuns invalid")
-        }
-    }
 
     private fun get(path: String, params: Map<String, String?>): Request? {
         val url = "$baseUrl/api/v1/$path".toHttpUrlOrNull()?.newBuilder()?.apply {
@@ -186,6 +148,9 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
         // The server writes its labels in this language; the app shows only Romanian.
         return Request.Builder().url(url).header("Authorization", "Bearer $token").header("Accept-Language", "ro").build()
     }
+
+    suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String? = null): VersionsResult =
+        versions(artist, title, durationSec, rawTitle, null)
 
     override suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String?, lyricist: String?): VersionsResult = withContext(Dispatchers.IO) {
         val req = get("lyrics/versions", mapOf(
@@ -212,7 +177,8 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
         }
     }
 
-    override suspend fun parse(fileName: String): ApiGuess? = withContext(Dispatchers.IO) {
+    /** `GET /api/v1/parse`: the AI's reading of a file name, for the song's details and the cleanup. */
+    suspend fun parse(fileName: String): ApiGuess? = withContext(Dispatchers.IO) {
         val req = get("parse", mapOf("name" to fileName.take(300))) ?: return@withContext null
         try {
             client.newCall(req).answer().let { r ->

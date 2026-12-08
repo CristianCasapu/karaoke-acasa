@@ -1,0 +1,180 @@
+package ro.cristiancasapu.karaoke.lyrics
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/** #54: one request for the versions, then: saved, offered in the window, nothing new, or not found. */
+class LyricsSearchTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private class Fake(var result: VersionsResult, val slowMs: Long = 0) : LyricsVersions {
+        val asked = mutableListOf<List<String?>>()
+        override suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String?, lyricist: String?): VersionsResult {
+            asked += listOf(artist, title, durationSec?.toString(), rawTitle, lyricist)
+            if (slowMs > 0) delay(slowMs)
+            return result
+        }
+    }
+
+    private fun song() = File(tmp.root, "Orizont - Acasa dorului (negativ).mp3").apply { writeText("audio") }
+    private val guess = TitleGuess("Orizont", "Acasă dorului")
+
+    private fun version(id: String, text: String?, match: String? = null, synced: Boolean = false) = ApiVersion(
+        id, "Altcineva", "Acasă dorului",
+        lyrics = if (synced) ApiLyrics("lrclib", true, text.orEmpty().split("\n").mapIndexed { i, t -> ApiLine(i.toDouble(), i + 1.0, t) }, text)
+        else ApiLyrics("versuri_org", false, text = text),
+        match = match?.let { JsonPrimitive(it) },
+    )
+
+    private fun found(vararg v: ApiVersion) = VersionsResult.Found(v.toList())
+
+    private suspend fun find(api: Fake, audio: File, attended: Boolean, lyricist: String? = null, budget: SearchBudget = SearchBudget()) =
+        LyricsSearch.find(api, LyricsRepository(), audio, guess, 214.0, lyricist, budget, attended)
+
+    @Test
+    fun oneVersionIsSavedWhenTheSongHasNone(): Unit = runBlocking {
+        val s = song()
+        val r = find(Fake(found(version("1", "Unu\nDoi"))), s, attended = true) as SearchResult.Saved
+        assertEquals("1", r.version.id)
+        assertEquals("Unu\nDoi", r.loaded.lyrics!!.text)
+        assertEquals("Unu\nDoi", Sidecar.txt(s).readText())
+    }
+
+    @Test
+    fun severalVersionsAreOffered(): Unit = runBlocking {
+        val s = song()
+        // even a sure first version is not chosen for someone who is there to choose
+        val r = find(Fake(found(version("1", "Unu", "artist_title"), version("2", "Doi"))), s, attended = true) as SearchResult.Choose
+        assertEquals(listOf("1", "2"), r.versions.map { it.id })
+        assertFalse(Sidecar.txt(s).exists())
+    }
+
+    @Test
+    fun aloneOnlyASureFirstVersionIsSaved(): Unit = runBlocking {
+        val s = song()
+        val r = find(Fake(found(version("1", "Unu", "artist_title"), version("2", "Doi", "title_only"))), s, attended = false) as SearchResult.Saved
+        assertEquals("1", r.version.id)
+        assertEquals("Unu", Sidecar.txt(s).readText())
+    }
+
+    @Test
+    fun aloneAnUnsureListIsOffered(): Unit = runBlocking {
+        val s = song()
+        for (first in listOf("title_only", "canonical", "ai", null)) {
+            val r = find(Fake(found(version("1", "Unu", first), version("2", "Doi", "artist_title"))), s, attended = false)
+            assertTrue("$first", r is SearchResult.Choose)
+            assertFalse(Sidecar.txt(s).exists())
+        }
+    }
+
+    @Test
+    fun aloneOneVersionIsSaved(): Unit = runBlocking {
+        val s = song()
+        // an old server gives no match at all
+        assertTrue(find(Fake(found(version("1", "Unu"))), s, attended = false) is SearchResult.Saved)
+        assertEquals("Unu", Sidecar.txt(s).readText())
+    }
+
+    @Test
+    fun lyricsOnDiskAreNeverReplaced(): Unit = runBlocking {
+        for (attended in listOf(true, false)) {
+            val s = song()
+            Sidecar.txt(s).writeText("Ale mele")
+            val r = find(Fake(found(version("1", "Altele", "artist_title"))), s, attended) as SearchResult.Choose
+            assertEquals(listOf("1"), r.versions.map { it.id })
+            assertEquals("Ale mele", Sidecar.txt(s).readText())
+            assertFalse(Sidecar.lrc(s).exists())
+        }
+    }
+
+    @Test
+    fun theSameTextIsNothingNew(): Unit = runBlocking {
+        val s = song()
+        Sidecar.txt(s).writeText("Unu\n\n[Refren]\nDoi \n")
+        assertEquals(SearchResult.NothingNew, find(Fake(found(version("1", "Unu\nDoi"), version("2", " Unu\n\n\nDoi"))), s, attended = true))
+        val r = find(Fake(found(version("1", "Unu\nDoi"), version("2", "Unu\nTrei"))), s, attended = true) as SearchResult.Choose
+        assertEquals(listOf("2"), r.versions.map { it.id })
+    }
+
+    @Test
+    fun aSyncedVersionOfTheSameTextIsStillOffered(): Unit = runBlocking {
+        val s = song()
+        Sidecar.txt(s).writeText("Unu\nDoi")
+        val r = find(Fake(found(version("1", "Unu\nDoi", synced = true))), s, attended = true) as SearchResult.Choose
+        assertEquals(listOf("1"), r.versions.map { it.id })
+        // but not when the song already has the synced one
+        Sidecar.txt(s).delete()
+        Sidecar.lrc(s).writeText("[00:00.00]Unu\n[00:01.00]Doi\n")
+        assertEquals(SearchResult.NothingNew, find(Fake(found(version("1", "Unu\nDoi", synced = true), version("2", "Unu\nDoi"))), s, attended = true))
+    }
+
+    @Test
+    fun anEmptyVersionDoesNotCount(): Unit = runBlocking {
+        val s = song()
+        val r = find(Fake(found(version("1", null), version("2", "  \n "), version("3", "Unu"))), s, attended = true) as SearchResult.Saved
+        assertEquals("3", r.version.id)
+        val other = File(tmp.root, "Alta.mp3").apply { writeText("a") }
+        assertEquals(SearchResult.NotFound, find(Fake(found(version("1", null))), other, attended = true))
+    }
+
+    @Test
+    fun theRawNameAndLyricistAreSent(): Unit = runBlocking {
+        val api = Fake(VersionsResult.NotFound)
+        assertEquals(SearchResult.NotFound, find(api, song(), attended = true, lyricist = "Ion Pop"))
+        assertEquals(listOf(listOf("Orizont", "Acasă dorului", "214.0", "Orizont - Acasa dorului (negativ)", "Ion Pop")), api.asked)
+        // a guess that carries the file name (TitleGuess.from) sends that one
+        val named = Fake(VersionsResult.NotFound)
+        LyricsSearch.find(named, LyricsRepository(), song(), guess.withRaw("Numele vechi"), null, null, SearchBudget(), attended = true)
+        assertEquals("Numele vechi", named.asked.single()[3])
+        assertEquals(1, api.asked.size)
+    }
+
+    @Test
+    fun cutByTheMinuteIsNotFound(): Unit = runBlocking {
+        val s = song()
+        val r = find(Fake(found(version("1", "Unu")), slowMs = 5_000), s, attended = true, budget = SearchBudget(totalMs = 50))
+        assertEquals(SearchResult.NotFound, r)
+        assertFalse(Sidecar.txt(s).exists())
+    }
+
+    /** Final review 2026-12-07 (#2): a search cut by the minute, or one that fails, keeps the lyrics the song has. */
+    @Test
+    fun aCutOrFailedSearchKeepsTheLyricsOnDisk(): Unit = runBlocking {
+        val s = song()
+        Sidecar.lrc(s).writeText("[00:01.00]Vechi\n")
+        assertEquals(SearchResult.NotFound, find(Fake(found(version("1", "Nou")), slowMs = 5_000), s, attended = true, budget = SearchBudget(totalMs = 50)))
+        assertEquals(SearchResult.Failed(ApiResult.Offline), find(Fake(VersionsResult.Failed(ApiResult.Offline)), s, attended = true))
+        assertEquals(SearchResult.NotFound, find(Fake(VersionsResult.NotFound), s, attended = false))
+        assertEquals("[00:01.00]Vechi\n", Sidecar.lrc(s).readText())
+        assertFalse(Sidecar.txt(s).exists())
+    }
+
+    @Test
+    fun offlineIsFailed(): Unit = runBlocking {
+        for (p in listOf(ApiResult.Offline, ApiResult.Unauthorized, ApiResult.Error("HTTP 500"))) {
+            assertEquals(SearchResult.Failed(p), find(Fake(VersionsResult.Failed(p)), song(), attended = false))
+        }
+    }
+
+    @Test
+    fun aVersionThatCannotBeSavedIsStillShown(): Unit = runBlocking {
+        val dir = tmp.newFolder("ro")
+        val s = File(dir, "Piesa.mp3").apply { writeText("a") }
+        dir.setWritable(false)
+        try {
+            val r = find(Fake(found(version("1", "Unu"))), s, attended = true) as SearchResult.Saved
+            assertEquals("Unu", r.loaded.lyrics!!.text)
+            assertTrue(r.loaded.problem is ApiResult.Error)
+        } finally {
+            dir.setWritable(true)
+        }
+    }
+}

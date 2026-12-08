@@ -88,8 +88,11 @@ sealed interface LyricsUi {
     data object NoServer : LyricsUi
     data class Message(val text: String) : LyricsUi
     data class Shown(val lyrics: Lyrics, val edited: Boolean) : LyricsUi
-    /** Several versions were found (owner, 2026-12-06): previewed, one is saved. [back] is shown on "Renunță". */
-    data class Versions(val versions: List<ApiVersion>, val back: LyricsUi?) : LyricsUi
+    /**
+     * Versions to choose from (#54): the window is on screen while [open]; [back] are the lyrics the song already
+     * has, shown again on "Renunță". Without them the closed state keeps the versions, to open the window again.
+     */
+    data class Versions(val versions: List<ApiVersion>, val back: LyricsUi?, val open: Boolean = true) : LyricsUi
     /** Nothing found, not even by the AI: the best artist and title we have, to search by hand. */
     data class Suggest(val guess: TitleGuess) : LyricsUi
 }

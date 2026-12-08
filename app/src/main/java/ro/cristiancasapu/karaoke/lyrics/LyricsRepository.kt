@@ -26,21 +26,12 @@ data class Loaded(val source: LyricsSource, val lyrics: Lyrics?, val problem: Ap
 }
 
 /**
- * Order: .lrc next to the song, .txt next to the song, then the API (whose answer is saved next to the song).
- * The user's own files are replaced only on an explicit "Caută din nou" that found something.
+ * The lyrics files next to a song: read (.lrc first, then .txt) and written. What is searched and when a version
+ * may be saved is decided by [LyricsSearch]; the owner's own files are replaced only by a version chosen here.
  */
-class LyricsRepository(private val api: LyricsFetcher) {
+class LyricsRepository {
 
-    suspend fun load(audio: File, guess: TitleGuess, durationSec: Double?): Loaded = withContext(Dispatchers.IO) {
-        readLocal(audio) ?: fetchAndSave(audio, guess, durationSec, replaceOther = false)
-    }
-
-    suspend fun refresh(audio: File, guess: TitleGuess, durationSec: Double?): Loaded = withContext(Dispatchers.IO) {
-        val r = fetchAndSave(audio, guess, durationSec, replaceOther = true)
-        if (r.lyrics != null) r else readLocal(audio)?.copy(problem = r.problem) ?: r
-    }
-
-    /** The version the owner picked from the list: it replaces whatever lyrics the song had. */
+    /** The version picked (by the owner, or the only sure one): it replaces whatever lyrics the song had. */
     suspend fun choose(audio: File, chosen: ApiLyrics): Loaded = withContext(Dispatchers.IO) {
         val lyrics = toLyrics(chosen) ?: return@withContext Loaded(LyricsSource.NONE, null, ApiResult.NotFound)
         try {
@@ -60,19 +51,6 @@ class LyricsRepository(private val api: LyricsFetcher) {
             false
         }
     }
-
-    /** [load] inside the minute; cut by it, the search counts as "not found" so the next steps follow. */
-    suspend fun loadWithin(budget: SearchBudget, audio: File, guess: TitleGuess, durationSec: Double?): Loaded =
-        budget.step { load(audio, guess, durationSec) } ?: Loaded(LyricsSource.NONE, null, ApiResult.NotFound)
-
-    /**
-     * [refresh] inside the minute; cut by it, the lyrics already on disk stay, with the problem shown (final review
-     * #2: a slow "Caută din nou" replaced them with "not found").
-     */
-    suspend fun refreshWithin(budget: SearchBudget, audio: File, guess: TitleGuess, durationSec: Double?): Loaded =
-        budget.step { refresh(audio, guess, durationSec) }
-            ?: readLocal(audio)?.copy(problem = ApiResult.Offline)
-            ?: Loaded(LyricsSource.NONE, null, ApiResult.NotFound)
 
     fun readLocal(audio: File): Loaded? = try {
         readLocalOrThrow(audio)
@@ -109,22 +87,8 @@ class LyricsRepository(private val api: LyricsFetcher) {
         return Lyrics(false, emptyList(), text, stanzas = stanzas)
     }
 
-    private suspend fun fetchAndSave(audio: File, guess: TitleGuess, durationSec: Double?, replaceOther: Boolean): Loaded {
-        return when (val r = api.fetch(guess.artist, guess.title, durationSec, guess.raw)) {
-            is ApiResult.Found -> {
-                val lyrics = toLyrics(r.lyrics) ?: return Loaded(LyricsSource.NONE, null, ApiResult.NotFound)
-                try {
-                    write(audio, lyrics, replaceOther)
-                    Loaded(LyricsSource.API, lyrics)
-                } catch (e: IOException) {
-                    Loaded(LyricsSource.API, lyrics, ApiResult.Error("nu am putut salva versurile lângă melodie"))
-                }
-            }
-            else -> Loaded(LyricsSource.NONE, null, r)
-        }
-    }
-
-    private fun toLyrics(a: ApiLyrics): Lyrics? {
+    /** The server's lyrics as the app shows them; null when they have no verses. */
+    fun toLyrics(a: ApiLyrics): Lyrics? {
         if (a.synced && a.lines.isNotEmpty()) {
             val lines = a.lines.map { LrcLine((it.start * 1000).roundToLong(), it.text) }
             val stanzas = Stanzas.fromApi(a.stanzas, synced = true, verses = lines.map { it.text })
