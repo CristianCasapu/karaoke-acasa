@@ -63,7 +63,7 @@ fun EditorScreen(
 ) {
     val fields = remember {
         mutableStateListOf<TextFieldValue>().apply {
-            if (original.synced) addAll(original.lines.map { TextFieldValue(it.text) }) else add(TextFieldValue(original.text))
+            if (original.synced) addAll(original.lines.map { TextFieldValue(it.text) }) else add(TextFieldValue(Edits.editableText(original)))
         }
     }
     var focused by remember { mutableIntStateOf(0) }

@@ -15,6 +15,8 @@ data class Lyrics(
     val text: String,
     val tags: Map<String, String> = emptyMap(),
     val diacriticsRestored: Boolean = false,
+    /** #54: the stanzas, the chorus among them; empty when the structure is unknown (see [Stanzas]). */
+    val stanzas: List<Stanza> = emptyList(),
 )
 
 /** [problem] can come with lyrics: e.g. a failed "Caută din nou" keeps the local ones, or they could not be saved. */
@@ -85,19 +87,26 @@ class LyricsRepository(private val api: LyricsFetcher) {
             if (Lrc.looksLikeLrc(raw)) {
                 val doc = Lrc.parse(raw)
                 if (doc.lines.isNotEmpty()) {
-                    return Loaded(LyricsSource.LOCAL_LRC, Lyrics(true, doc.lines, doc.lines.joinToString("\n") { it.text }, doc.tags))
+                    val stanzas = Stanzas.decodeLrcTag(doc.tags[Stanzas.LRC_TAG], doc.lines.size)
+                    return Loaded(LyricsSource.LOCAL_LRC, Lyrics(true, doc.lines, doc.lines.joinToString("\n") { it.text }, doc.tags - Stanzas.LRC_TAG, stanzas = stanzas))
                 }
             } else if (raw.isNotBlank()) {
                 // plain lyrics saved with a .lrc name: shown as text, the file is left alone
-                return Loaded(LyricsSource.LOCAL_LRC, Lyrics(false, emptyList(), raw.trim('\n', '\r')))
+                return Loaded(LyricsSource.LOCAL_LRC, plain(raw.trim('\n', '\r')))
             }
         }
         val txt = Sidecar.txt(audio)
         if (txt.isFile) {
             val text = Diacritics.fixLegacy(txt.readText()).removePrefix("\uFEFF").trim('\n', '\r')
-            if (text.isNotBlank()) return Loaded(LyricsSource.LOCAL_TXT, Lyrics(false, emptyList(), text))
+            if (text.isNotBlank()) return Loaded(LyricsSource.LOCAL_TXT, plain(text))
         }
         return null
+    }
+
+    /** A plain text from disk: its label rows, when it has any, become the stanzas. */
+    private fun plain(onDisk: String): Lyrics {
+        val (text, stanzas) = Stanzas.decodeTxt(onDisk)
+        return Lyrics(false, emptyList(), text, stanzas = stanzas)
     }
 
     private suspend fun fetchAndSave(audio: File, guess: TitleGuess, durationSec: Double?, replaceOther: Boolean): Loaded {
@@ -118,10 +127,12 @@ class LyricsRepository(private val api: LyricsFetcher) {
     private fun toLyrics(a: ApiLyrics): Lyrics? {
         if (a.synced && a.lines.isNotEmpty()) {
             val lines = a.lines.map { LrcLine((it.start * 1000).roundToLong(), it.text) }
-            return Lyrics(true, lines, lines.joinToString("\n") { it.text }, diacriticsRestored = a.diacritics_restored)
+            val stanzas = Stanzas.fromApi(a.stanzas, synced = true, verses = lines.map { it.text })
+            return Lyrics(true, lines, lines.joinToString("\n") { it.text }, diacriticsRestored = a.diacritics_restored, stanzas = stanzas)
         }
         val text = a.text?.trim('\n')?.takeIf { it.isNotBlank() } ?: return null
-        return Lyrics(false, emptyList(), text, diacriticsRestored = a.diacritics_restored)
+        val stanzas = Stanzas.fromApi(a.stanzas, synced = false, verses = Stanzas.verses(text))
+        return Lyrics(false, emptyList(), text, diacriticsRestored = a.diacritics_restored, stanzas = stanzas)
     }
 
     private fun write(audio: File, lyrics: Lyrics, replaceOther: Boolean) {
@@ -132,7 +143,14 @@ class LyricsRepository(private val api: LyricsFetcher) {
             plainLrc -> lrc to Sidecar.txt(audio) // edits go back into the plain .lrc the user had
             else -> Sidecar.txt(audio) to lrc
         }
-        if (lyrics.synced) AtomicText.write(mine, Lrc.write(LrcDoc(lyrics.lines, lyrics.tags))) else AtomicText.write(mine, lyrics.text)
+        if (lyrics.synced) {
+            val structure = Stanzas.decodeLrcTag(Stanzas.encodeLrcTag(lyrics.stanzas), lyrics.lines.size)
+            // The structure first, so the tag is the first row of the file; one that does not fit the lines is dropped.
+            val tags = (if (structure.isEmpty()) emptyMap() else mapOf(Stanzas.LRC_TAG to Stanzas.encodeLrcTag(structure))) + (lyrics.tags - Stanzas.LRC_TAG)
+            AtomicText.write(mine, Lrc.write(LrcDoc(lyrics.lines, tags)))
+        } else {
+            AtomicText.write(mine, Stanzas.encodeTxt(lyrics.text, lyrics.stanzas))
+        }
         if (replaceOther) other.delete()
     }
 }

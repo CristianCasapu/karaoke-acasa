@@ -43,5 +43,12 @@ object Edits {
         return original.copy(lines = lines, text = lines.joinToString("\n") { it.text }, tags = original.tags + (TAG_KEY to TAG_VALUE))
     }
 
-    fun applyText(original: Lyrics, text: String): Lyrics = original.copy(text = text.trim('\n', '\r'))
+    /** What the editor shows for plain lyrics: the text as it is on disk, the stanza labels being rows of it (#54). */
+    fun editableText(original: Lyrics): String = Stanzas.encodeTxt(original.text, original.stanzas)
+
+    /** [text] is the edited [editableText]: its label rows, kept, corrected or removed, give the stanzas again. */
+    fun applyText(original: Lyrics, text: String): Lyrics {
+        val (shown, stanzas) = Stanzas.decodeTxt(text.trim('\n', '\r'))
+        return original.copy(text = shown, stanzas = stanzas)
+    }
 }

@@ -175,4 +175,64 @@ class LyricsRepositoryTest {
             dir.setWritable(true)
         }
     }
+
+    // ---- #54: stanzas ----
+
+    private fun stanzasJson(vararg s: String) = kotlinx.serialization.json.Json.parseToJsonElement("[" + s.joinToString(",") + "]")
+
+    @Test
+    fun aChosenPlainVersionWithStanzasIsSavedAndReadBack() = runTest {
+        val s = song()
+        val v = ApiLyrics("genius", false, emptyList(), "Unu\nDoi\n\nTrei", stanzas = stanzasJson(
+            """{"kind":"verse","lines":["Unu","Doi"],"line_ids":[]}""", """{"kind":"chorus","lines":["Trei"],"line_ids":[]}""",
+        ))
+        val repo = LyricsRepository { _, _, _ -> ApiResult.NotFound }
+        val saved = repo.choose(s, v).lyrics!!
+        assertEquals(listOf(Stanza(StanzaKind.VERSE, 0, 2), Stanza(StanzaKind.CHORUS, 2, 1)), saved.stanzas)
+        assertEquals("Unu\nDoi\n\n[Refren]\nTrei", Sidecar.txt(s).readText())
+        val back = repo.readLocal(s)!!.lyrics!!
+        assertEquals("Unu\nDoi\n\nTrei", back.text)
+        assertEquals(saved.stanzas, back.stanzas)
+    }
+
+    @Test
+    fun aChosenSyncedVersionWithStanzasIsSavedAndReadBack() = runTest {
+        val s = song()
+        val v = ApiLyrics("lrclib", true, listOf(ApiLine(1.0, 2.0, "Unu"), ApiLine(2.5, 4.0, "Doi")), "Unu\nDoi", stanzas = stanzasJson(
+            """{"kind":"verse","lines":["Unu"],"line_ids":[0]}""", """{"kind":"chorus","lines":["Doi"],"line_ids":[1]}""",
+        ))
+        val repo = LyricsRepository { _, _, _ -> ApiResult.NotFound }
+        repo.choose(s, v)
+        assertTrue(Sidecar.lrc(s).readText().startsWith("[strofe:v0,c1]\n"))
+        val back = repo.readLocal(s)!!.lyrics!!
+        assertEquals(listOf(Stanza(StanzaKind.VERSE, 0, 1), Stanza(StanzaKind.CHORUS, 1, 1)), back.stanzas)
+        assertEquals(listOf("Unu", "Doi"), back.lines.map { it.text })
+    }
+
+    @Test
+    fun aVersionWithABrokenStructureIsSavedWithoutIt() = runTest {
+        val s = song()
+        val v = ApiLyrics("genius", false, emptyList(), "Unu\nDoi", stanzas = stanzasJson("""{"kind":"chorus","lines":["Altceva"],"line_ids":[]}"""))
+        val saved = LyricsRepository { _, _, _ -> ApiResult.NotFound }.choose(s, v).lyrics!!
+        assertEquals(emptyList<Stanza>(), saved.stanzas)
+        assertEquals("Unu\nDoi", Sidecar.txt(s).readText())
+    }
+
+    @Test
+    fun aTxtWithoutLabelsIsLeftExactlyAsItWas() = runTest {
+        val s = song()
+        Sidecar.txt(s).writeText("Unu\n\n\n[x2]\nDoi")
+        val l = LyricsRepository { _, _, _ -> ApiResult.NotFound }.readLocal(s)!!.lyrics!!
+        assertEquals("Unu\n\n\n[x2]\nDoi", l.text)
+        assertEquals(emptyList<Stanza>(), l.stanzas)
+    }
+
+    @Test
+    fun anLrcWithAStaleTagStillShowsEveryLine() = runTest {
+        val s = song()
+        Sidecar.lrc(s).writeText("[strofe:v0,c7]\n[00:01.00]Unu\n[00:02.00]Doi\n")
+        val l = LyricsRepository { _, _, _ -> ApiResult.NotFound }.readLocal(s)!!.lyrics!!
+        assertEquals(listOf("Unu", "Doi"), l.lines.map { it.text })
+        assertEquals(emptyList<Stanza>(), l.stanzas)
+    }
 }

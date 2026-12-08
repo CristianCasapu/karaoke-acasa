@@ -44,4 +44,26 @@ class EditingTest {
         assertEquals("a\n\nb corect", edited.text)
         assertFalse(edited.synced)
     }
+
+    // ---- #54: the labels are plain rows in the editor ----
+
+    @Test
+    fun editingTheTextKeepsOrChangesTheLabels() {
+        val original = Lyrics(false, emptyList(), "a\n\nb", stanzas = listOf(Stanza(StanzaKind.VERSE, 0, 1), Stanza(StanzaKind.CHORUS, 1, 1)))
+        assertEquals("a\n\n[Refren]\nb", Edits.editableText(original))
+        val fixed = Edits.applyText(original, "a\n\n[Refren]\nbb")
+        assertEquals("a\n\nbb", fixed.text)
+        assertEquals(original.stanzas, fixed.stanzas)
+        val moved = Edits.applyText(original, "[Refren]\na\n\nb")
+        assertEquals(listOf(StanzaKind.CHORUS, StanzaKind.VERSE), moved.stanzas.map { it.kind })
+        val none = Edits.applyText(original, "a\n\nb\n")
+        assertEquals("a\n\nb", none.text)
+        assertEquals(emptyList<Stanza>(), none.stanzas)
+    }
+
+    @Test
+    fun editingSyncedLinesKeepsTheStructure() {
+        val original = Lyrics(true, listOf(LrcLine(0, "a"), LrcLine(10, "b")), "a\nb", stanzas = listOf(Stanza(StanzaKind.VERSE, 0, 1), Stanza(StanzaKind.CHORUS, 1, 1)))
+        assertEquals(original.stanzas, Edits.applyLines(original, listOf("a", "bb")).stanzas)
+    }
 }
