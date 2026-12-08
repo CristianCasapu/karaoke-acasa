@@ -116,6 +116,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val player = PlayerConnection(app).also { p ->
         viewModelScope.launch { settings.prefs.map { it.playMode }.distinctUntilChanged().collect { p.setMode(it) } }
+        viewModelScope.launch { settings.prefs.map { it.autoPlay }.distinctUntilChanged().collect { p.setAutoPlay(it) } }
     }
 
     /** Where "Înapoi" from Setări goes: the screen the gear was tapped on. */

@@ -47,6 +47,13 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
         controller?.let(::applyMode)
     }
 
+    private var autoPlay = false
+
+    /** "Redare automată": off, a song that is opened is loaded and waits for Play (owner, 2026-12-08). */
+    fun setAutoPlay(on: Boolean) { autoPlay = on }
+
+    private fun start(c: MediaController) { if (autoPlay) c.play() else c.pause() }
+
     private fun applyMode(c: MediaController) {
         val p = mode.plan()
         c.repeatMode = p.repeat
@@ -99,7 +106,7 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
         val (queued, first) = mode.queue(items, start)
         c.setMediaItems(queued, first, 0)
         c.prepare()
-        c.play()
+        start(c)
     }
 
     /** A song from a file manager's link, when its real file is not known (no lyrics). */
@@ -110,7 +117,7 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
                 .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).build()).build(),
         )
         c.prepare()
-        c.play()
+        start(c)
     }
 
     fun toggle() = controller?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_ENDED) seekTo(0); play() } }

@@ -43,6 +43,24 @@ class PlaybackService : MediaSessionService() {
                 .catch { }
                 .collect { (own, general) -> pitch.prefsChanged(own, general) }
         }
+        // "Redare automată" follows the queue the same way: off, every new song waits for Play (owner, 2026-12-08).
+        val autoPlay = AutoPlayFollower(object : AutoPlayFollower.Ops {
+            override fun pauseAtEnd(on: Boolean) { if (player.pauseAtEndOfMediaItems != on) player.pauseAtEndOfMediaItems = on }
+            override fun repeatOne() = player.repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE
+            override fun hasNext() = player.hasNextMediaItem()
+            override fun toNext() = player.seekToNextMediaItem()
+            override fun toStart() = player.seekTo(0)
+            override fun pause() = player.pause()
+        })
+        // Off until the stored choice is read: the default, and the careful side (nothing starts by itself).
+        autoPlay.prefChanged(false)
+        player.addListener(autoPlay)
+        scope.launch {
+            ro.cristiancasapu.karaoke.settings.Settings(applicationContext).prefs
+                .map { it.autoPlay }.distinctUntilChanged()
+                .catch { }
+                .collect { autoPlay.prefChanged(it) }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
