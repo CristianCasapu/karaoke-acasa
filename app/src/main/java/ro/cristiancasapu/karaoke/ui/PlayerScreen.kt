@@ -114,6 +114,10 @@ fun PlayerScreen(
     onRate: ((Int?) -> Unit)? = {},
     /** #41: the song's key row in the ⋮ (null: not shown). */
     transpose: TransposeUi? = null,
+    /** Owner, 2026-12-08: "Trimite versurile" (only with lyrics on screen) and "Trimite negativul / melodia". */
+    onShareLyrics: (() -> Unit)? = null,
+    onShareAudio: (() -> Unit)? = null,
+    negative: Boolean = false,
 ) {
     var position by remember { mutableLongStateOf(0L) }
     var starsDialog by remember { mutableStateOf(false) }
@@ -150,6 +154,8 @@ fun PlayerScreen(
                     onStars = onRate?.let { { starsDialog = true } },
                     transpose = transpose?.now ?: 0, transposeOwn = transpose?.own ?: false, transposeGeneral = transpose?.general ?: 0,
                     onTranspose = transpose?.onSet, onTransposeReset = transpose?.onReset ?: {},
+                    onShareLyrics = onShareLyrics.takeIf { lyrics is LyricsUi.Shown }, onShareAudio = onShareAudio,
+                    shareAudioLabel = if (negative) R.string.share_negative else R.string.share_song,
                 )
             }
             val panel: @Composable (Modifier) -> Unit = { m ->

@@ -204,6 +204,9 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onDirChange = { vm.libraryDir.value = it },
             startDir = vm.libraryDir.collectAsState().value,
             onDelete = vm::trash, onFindAll = { vm.findAll(it) }, onLyricsAgain = vm::lyricsAgain, onSearchInfo = { t, g -> vm.searchInfo(t.file.path, g) },
+            karaoke = prefs.karaoke, onKaraoke = { vm.setKaraoke(it) },
+            onShareLyrics = { vm.shareLyrics(it.file.path) },
+            onShareAudio = { t -> vm.shareAudio(t.file.path, ro.cristiancasapu.karaoke.library.Kinds.of(t, prefs.kindMarks) == ro.cristiancasapu.karaoke.library.Kind.NEGATIVE) },
             infoOf = { meta[it] },
             creditsOf = { vm.shownCredits(it) },
             refreshKey = refresh, lyricsKey = vm.lyricsSaved.collectAsState().value,
@@ -211,10 +214,17 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
         }
         Screen.Player -> {
             BackHandler { vm.screen.value = Screen.Library }
+            val local = now.path?.takeUnless { ro.cristiancasapu.karaoke.player.ExternalAudio.isLink(it) }
+            val negativeNow = lib.tracks.firstOrNull { it.file.path == local }
+                ?.let { ro.cristiancasapu.karaoke.library.Kinds.of(it, prefs.kindMarks) == ro.cristiancasapu.karaoke.library.Kind.NEGATIVE } ?: false
             PlayerScreen(
                 now, vm.player, lyrics, prefs.fontSp, prefs.karaoke,
                 onBack = { vm.screen.value = Screen.Library },
                 onFontChange = { vm.setFont(it) }, onKaraokeChange = { vm.setKaraoke(it) },
+                // A song from a link has no file of its own: nothing to send.
+                onShareLyrics = local?.let { p -> { vm.shareLyrics(p) } },
+                onShareAudio = local?.let { p -> { vm.shareAudio(p, negativeNow) } },
+                negative = negativeNow,
                 transpose = if (now.path == null) null else TransposeUi(
                     vm.transposeNow.collectAsState().value, vm.transposeOwn.collectAsState().value, prefs.transposeGeneral,
                     onSet = { n -> vm.transposeBy(n - vm.transposeNow.value) }, onReset = vm::transposeReset,

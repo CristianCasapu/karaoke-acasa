@@ -995,6 +995,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return TitleGuess.from(t?.artist, t?.title, audio.name)
     }
 
+    /** "Trimite versurile" (owner, 2026-12-08): the lyrics next to the song, as text, through Android's own window. */
+    fun shareLyrics(path: String) = viewModelScope.launch {
+        val ok = runCatching {
+            val file = File(path)
+            val lyrics = withContext(Dispatchers.IO) { LyricsRepository().readLocal(file)?.lyrics } ?: return@runCatching false
+            val g = guess(file)
+            val text = ro.cristiancasapu.karaoke.lyrics.LyricsShare.text(g.title, g.artist, lyrics, str(R.string.stanza_chorus))
+            ShareSong.launch(getApplication(), ShareSong.lyricsIntent(text), str(R.string.share_lyrics))
+        }.getOrDefault(false)
+        if (!ok) _notice.value = str(R.string.share_failed)
+    }
+
+    /** "Trimite negativul" / "Trimite melodia": the audio file as it is; the receiver may only read it. */
+    fun shareAudio(path: String, negative: Boolean) = viewModelScope.launch {
+        val ok = runCatching {
+            val file = File(path)
+            val uri = withContext(Dispatchers.IO) { ShareSong.audioUri(getApplication(), file) } ?: return@runCatching false
+            ShareSong.launch(getApplication(), ShareSong.audioIntent(uri, file.name), str(if (negative) R.string.share_negative else R.string.share_song))
+        }.getOrDefault(false)
+        if (!ok) _notice.value = str(R.string.share_failed)
+    }
+
     /** What "Caută manual" starts from: the tags, or the file name. */
     fun lyricsGuess(path: String?): TitleGuess = path?.let { guess(File(it)) } ?: TitleGuess(null, "")
 

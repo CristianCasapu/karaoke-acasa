@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TextDecrease
@@ -106,6 +107,10 @@ fun PlayerMenu(
     transposeGeneral: Int = 0,
     onTranspose: ((Int) -> Unit)? = null,
     onTransposeReset: () -> Unit = {},
+    /** Owner, 2026-12-08: send the lyrics (as text) and the audio file of the song; null when there is nothing to send. */
+    onShareLyrics: (() -> Unit)? = null,
+    onShareAudio: (() -> Unit)? = null,
+    shareAudioLabel: Int = R.string.share_song,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -183,6 +188,8 @@ fun PlayerMenu(
             item(R.string.lyrics_other_versions, Icons.AutoMirrored.Filled.List, lyricsActions.otherVersions)
             item(R.string.lyrics_search_manual, Icons.Filled.Search, lyricsActions.manual)
             item(R.string.lyrics_edit, Icons.Filled.Edit, lyricsActions.edit)
+            item(R.string.share_lyrics, Icons.Filled.Share, onShareLyrics)
+            item(shareAudioLabel, Icons.Filled.Share, onShareAudio)
             HorizontalDivider()
             item(R.string.stars_menu, Icons.Filled.Star, onStars)
             item(R.string.settings, Icons.Filled.Settings, onSettings)

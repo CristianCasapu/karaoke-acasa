@@ -1,7 +1,11 @@
 package ro.cristiancasapu.karaoke.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -42,6 +46,12 @@ class SongMenuTest {
     private fun song(n: Int, file: File = File(pop, "Melodia numărul $n.mp3")) = Track(file, "Melodia numărul $n", "Artistul $n", 200_000, 0)
     private var deleted: List<Track>? = null
     private var again: Track? = null
+    private var marks: Map<String, ro.cristiancasapu.karaoke.library.Kind> = emptyMap()
+    private var karaokeOn = false
+    private var karaoke: Boolean? = null
+    private var sharedLyrics: Track? = null
+    private var sharedAudio: Track? = null
+    private fun onDisk(n: Int) = song(n, File(tmp.root, "Melodia numărul $n.mp3").apply { writeText("audio") })
 
     private fun library(songs: List<Track>, playing: String? = null, step: UiStep = UiStep.SMALL, info: SongInfo? = null) = rule.setContent {
         CompositionLocalProvider(LocalUiSize provides UiSize.of(step)) {
@@ -54,6 +64,8 @@ class SongMenuTest {
                     onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
                     onSettings = {}, onAbout = {}, refreshKey = 0,
                     onDelete = { deleted = it }, onLyricsAgain = { again = it }, infoOf = { info },
+                    marks = marks, karaoke = karaokeOn, onKaraoke = { karaoke = it },
+                    onShareLyrics = { sharedLyrics = it }, onShareAudio = { sharedAudio = it },
                 )
             }
         }
@@ -211,5 +223,56 @@ class SongMenuTest {
         rule.onNodeWithText("versuri").assertIsDisplayed()
         rule.onNodeWithText("3:20").assertIsDisplayed()
     }
-}
 
+    /** Owner, 2026-12-08: karaoke is offered on a song that has timed lyrics; it is the one switch of the whole app. */
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun aSongWithTimedLyricsOffersKaraoke() {
+        val timed = onDisk(1)
+        ro.cristiancasapu.karaoke.lyrics.Sidecar.lrc(timed.file).writeText("[00:01.00]Un vers\n")
+        val plain = onDisk(2)
+        ro.cristiancasapu.karaoke.lyrics.Sidecar.txt(plain.file).writeText("Un vers\n")
+        library(listOf(timed, plain, song(3)))
+        openMenu(2)
+        rule.onNodeWithText("Activare mod karaoke").assertDoesNotExist()
+        rule.onNodeWithText("Detalii").performClick()
+        rule.onNodeWithText("Închide").performClick()
+        openMenu(1)
+        rule.onNodeWithTag("song-karaoke").assertIsOff().assertHeightIsAtLeast(56.dp).performClick()
+        assertEquals(true, karaoke)
+    }
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun lyricsAreSharedOnlyWhenThereAreSome() {
+        val with = onDisk(1)
+        ro.cristiancasapu.karaoke.lyrics.Sidecar.txt(with.file).writeText("Un vers\n")
+        library(listOf(with, onDisk(2)))
+        openMenu(2)
+        rule.onNodeWithText("Trimite versurile").assertDoesNotExist()
+        rule.onNodeWithText("Detalii").performClick()
+        rule.onNodeWithText("Închide").performClick()
+        openMenu(1)
+        rule.onNodeWithText("Trimite versurile").performClick()
+        assertEquals(with, sharedLyrics)
+    }
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun theAudioIsSharedWithItsName() {
+        val s = song(1)
+        library(listOf(s))
+        openMenu(1)
+        rule.onNodeWithText("Trimite negativul").assertDoesNotExist()
+        rule.onNodeWithText("Trimite melodia").performClick()
+        assertEquals(s, sharedAudio)
+    }
+
+    @Test @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun aNegativeIsSharedAsANegative() {
+        val s = song(1)
+        marks = mapOf(s.file.path to ro.cristiancasapu.karaoke.library.Kind.NEGATIVE)
+        library(listOf(s))
+        openMenu(1)
+        rule.onNodeWithText("Trimite melodia").assertDoesNotExist()
+        rule.onNodeWithText("Trimite negativul").performClick()
+        assertEquals(s, sharedAudio)
+    }
+}

@@ -5,6 +5,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import ro.cristiancasapu.karaoke.lyrics.LyricsRepository
+import ro.cristiancasapu.karaoke.lyrics.Sidecar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -30,16 +42,36 @@ import ro.cristiancasapu.karaoke.meta.SongInfo
 import java.util.Locale
 
 /** What the ⋮ of a song row offers (owner, 2026-12-07, #44). */
-enum class SongAction { MOVE, STARS, KIND, RENAME, DELETE, SELECT, LYRICS, DETAILS }
+enum class SongAction { MOVE, STARS, KIND, RENAME, DELETE, SELECT, LYRICS, DETAILS, SHARE_LYRICS, SHARE_AUDIO }
 
 /** The ⋮ on a song row: the song's own actions, without the long press. Deleting the song that plays is off. */
 @Composable
-fun SongMenuButton(t: Track, negative: Boolean, playing: Boolean, onAction: (SongAction) -> Unit) {
+fun SongMenuButton(
+    t: Track, negative: Boolean, playing: Boolean,
+    /** The app's one karaoke switch, offered here when the song has timed lyrics (owner, 2026-12-08). */
+    karaoke: Boolean = false, onKaraoke: ((Boolean) -> Unit)? = null,
+    onAction: (SongAction) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         TouchIconButton(Icons.Filled.MoreVert, stringResource(R.string.song_actions, t.label), { open = true })
         DropdownMenu(open, { open = false }) {
-            val items = listOf(
+            // Read when the menu opens (its content exists only then): what the song has next to it.
+            val timed = remember(t.file) { runCatching { Sidecar.lrc(t.file).isFile }.getOrDefault(false) }
+            val hasLyrics = remember(t.file) { LyricsRepository().hasFile(t.file) }
+            if (timed && onKaraoke != null) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = TOUCH).toggleable(karaoke, role = Role.Switch, onValueChange = onKaraoke)
+                        .testTag("song-karaoke").padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.karaoke_mode), fontSize = MaterialTheme.typography.titleMedium.fontSize, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(12.dp))
+                    Switch(checked = karaoke, onCheckedChange = null)
+                }
+                HorizontalDivider()
+            }
+            val items = listOfNotNull(
                 SongAction.MOVE to R.string.move_to,
                 SongAction.STARS to R.string.stars_menu,
                 SongAction.KIND to if (negative) R.string.mark_song else R.string.mark_negative,
@@ -47,6 +79,8 @@ fun SongMenuButton(t: Track, negative: Boolean, playing: Boolean, onAction: (Son
                 SongAction.DELETE to R.string.delete_menu,
                 SongAction.SELECT to R.string.select_one,
                 SongAction.LYRICS to R.string.lyrics_again,
+                (SongAction.SHARE_LYRICS to R.string.share_lyrics).takeIf { hasLyrics },
+                SongAction.SHARE_AUDIO to if (negative) R.string.share_negative else R.string.share_song,
                 SongAction.DETAILS to R.string.details,
             )
             for ((a, label) in items) {

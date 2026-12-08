@@ -161,6 +161,11 @@ fun LibraryScreen(
     onFindAll: (List<Track>) -> Unit = {},
     /** #44: the lyrics of one song, searched again without opening the player. */
     onLyricsAgain: (Track) -> Unit = {},
+    /** Owner, 2026-12-08: the karaoke switch and the two "Trimite…" rows of a song's menu. */
+    karaoke: Boolean = false,
+    onKaraoke: (Boolean) -> Unit = {},
+    onShareLyrics: (Track) -> Unit = {},
+    onShareAudio: (Track) -> Unit = {},
     /** #49: "Caută informațiile" from a song's Detalii. */
     onSearchInfo: (Track, ro.cristiancasapu.karaoke.lyrics.TitleGuess) -> Unit = { _, _ -> },
     /** #44 "Detalii": what the server found about the song (album, year), if anything. */
@@ -454,7 +459,7 @@ fun LibraryScreen(
                                             onLongClick = { selected = selected + t },
                                             menu = if (selecting) null else { {
                                                 val neg = Kinds.of(t, marks) == Kind.NEGATIVE
-                                                SongMenuButton(t, neg, playing = nowPlaying.path == t.file.path) { a ->
+                                                SongMenuButton(t, neg, playing = nowPlaying.path == t.file.path, karaoke = karaoke, onKaraoke = onKaraoke) { a ->
                                                     when (a) {
                                                         SongAction.MOVE -> { single = t; moving = true }
                                                         SongAction.STARS -> { single = t; rating = true }
@@ -464,6 +469,8 @@ fun LibraryScreen(
                                                         SongAction.SELECT -> selected = setOf(t)
                                                         SongAction.LYRICS -> onLyricsAgain(t)
                                                         SongAction.DETAILS -> details = t
+                                                        SongAction.SHARE_LYRICS -> onShareLyrics(t)
+                                                        SongAction.SHARE_AUDIO -> onShareAudio(t)
                                                     }
                                                 }
                                             } },
