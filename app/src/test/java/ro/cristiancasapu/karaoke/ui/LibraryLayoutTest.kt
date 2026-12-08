@@ -439,4 +439,40 @@ class LibraryLayoutTest {
         reopened(ro.cristiancasapu.karaoke.library.Roots.FAVORITES, emptied = ro.cristiancasapu.karaoke.library.Roots.FAVORITES, ratings = mapOf("/s/Music/Pop românesc/a.mp3" to 5))
         rule.onNodeWithContentDescription("Înapoi").assertIsDisplayed()
     }
+
+    // ---- #54, D-0009: "alege versurile" ----
+
+    private fun libraryOf(list: List<Entry.Song>, choose: Set<String>) = rule.setContent {
+        KaraokeTheme(dark = false) {
+            LibraryScreen(
+                root = pop, roots = listOf(music), sort = Sort.AZ, entriesOf = { _, _, _ -> list },
+                nowPlaying = NowPlaying(null, "", "", false, 0),
+                onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
+                onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
+                onSettings = {}, onAbout = {}, refreshKey = 0, chooseLyrics = choose,
+            )
+        }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land")
+    fun aSongToChooseShowsItsBadge() {
+        libraryOf(songs.take(3), setOf(songs[1].track.file.path))
+        assertEquals(1, rule.onAllNodesWithText("alege versurile").fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithText("versuri").fetchSemanticsNodes().size)
+    }
+
+    /** A mark left behind on a song that got lyrics some other way never hides them. */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land")
+    fun aSongWithLyricsShowsOnlyVersuri() {
+        val dir = java.nio.file.Files.createTempDirectory("biblioteca").toFile()
+        try {
+            val audio = File(dir, "Melodia cu versuri.mp3").apply { writeText("a") }
+            File(dir, "Melodia cu versuri.txt").writeText("Un vers")
+            libraryOf(listOf(Entry.Song(Track(audio, "Melodia cu versuri", "Artistul", 200_000, 0))), setOf(audio.path))
+            assertEquals(1, rule.onAllNodesWithText("versuri").fetchSemanticsNodes().size)
+            assertEquals(0, rule.onAllNodesWithText("alege versurile").fetchSemanticsNodes().size)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

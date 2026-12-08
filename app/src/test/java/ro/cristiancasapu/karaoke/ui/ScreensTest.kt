@@ -194,12 +194,14 @@ class ScreensTest {
                 )
             }
         }
-        rule.onNodeWithText("Variante găsite: 2").assertIsDisplayed()
-        rule.onNodeWithText("Artist necunoscut").assertIsDisplayed()
-        rule.onNodeWithText("LRCLIB · cu timpi · același artist").assertIsDisplayed()
-        rule.onNodeWithText("Artist necunoscut").performClick()
+        rule.onNodeWithText("Alege versurile").assertIsDisplayed()
+        rule.onNodeWithText("Zefirul – Artist necunoscut").assertIsDisplayed()
+        rule.onNodeWithText("cu timpi · același artist · LRCLIB").assertIsDisplayed()
+        rule.onNodeWithText("Zefirul – Artist necunoscut").performClick()
         rule.onNodeWithText("Salvează aceste versuri").performClick()
         assertEquals("2", chosen)
+        // The panel's state is the view model's to change: here the window stays, on the version just read.
+        rule.onNodeWithText("Înapoi la listă").performClick()
         rule.onNodeWithText("Renunță").performClick()
         assertTrue(closed)
     }
@@ -215,12 +217,32 @@ class ScreensTest {
                 )
             }
         }
-        rule.onNodeWithText("Lumenar").performClick()
+        rule.onNodeWithText("Zefirul – Lumenar").performClick()
         rule.onNodeWithText("Salvează aceste versuri").performClick()
         rule.onNodeWithText("Înlocuiești versurile?").assertIsDisplayed()
         assertEquals(false, chosen)
         rule.onNodeWithText("Înlocuiește").performClick()
         assertTrue(chosen)
+    }
+
+    /** #54: "Renunță" on a song without lyrics keeps what was found: a message and the way back to the window. */
+    @Test
+    fun closedVersionsShowTheReopenButton() {
+        var reopened = false
+        val list = listOf(version("1", "Lumenar", true, "Dacă zefirul s-ar opri"), version("2", null, false, "Altă variantă"))
+        rule.setContent {
+            KaraokeTheme {
+                LyricsPanel(
+                    LyricsUi.Versions(list, null, open = false), 32, false, -1, {}, {}, {}, {},
+                    versions = VersionActions(reopen = { reopened = true }),
+                )
+            }
+        }
+        rule.onNodeWithTag("versions_window").assertDoesNotExist()
+        rule.onNodeWithText("Am găsit 2 variante de versuri.").assertIsDisplayed()
+        rule.onNodeWithText("Caută manual").assertIsDisplayed()
+        rule.onNodeWithText("Alege versurile (2)").performClick()
+        assertTrue(reopened)
     }
 
     @Test

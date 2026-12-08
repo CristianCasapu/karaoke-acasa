@@ -49,6 +49,19 @@ class ThemeContrastTest {
             check("dark stars on $name", d.primary, bg, 7.0)
     }
 
+    /**
+     * #54, the window "Alege versurile": the cards are surfaceVariant on a plain surface. Their text (onSurface), the
+     * coloured row of marks and the chorus label (primary) keep 7:1. A guard on the palette: it holds as written.
+     */
+    @Test
+    fun theVersionsWindowKeeps7to1() {
+        for ((mode, p) in listOf("light" to Palette.Light, "dark" to Palette.Dark)) {
+            check("$mode card text", p.onSurface, p.surfaceVariant, 7.0)
+            check("$mode card marks", p.primary, p.surfaceVariant, 7.0)
+            check("$mode chorus label", p.primary, p.surface, 7.0)
+        }
+    }
+
     @Test
     fun formulaMatchesWcagReference() {
         assertTrue(contrast(0xFF000000, 0xFFFFFFFF) in 20.99..21.01)

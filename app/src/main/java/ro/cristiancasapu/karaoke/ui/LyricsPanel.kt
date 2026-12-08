@@ -115,9 +115,9 @@ fun LyricsPanel(
     versions: VersionActions = VersionActions(),
     dialogs: LyricsDialogs = rememberLyricsDialogs(),
 ) {
-    var preview by remember { mutableStateOf<ApiVersion?>(null) }
-    var pendingChoice by remember { mutableStateOf<ApiVersion?>(null) }
-    val replacesEdited = ((state as? LyricsUi.Versions)?.back as? LyricsUi.Shown)?.edited == true
+    val choosing = state as? LyricsUi.Versions
+    // Under the window stay the lyrics the song already has; without any, what was found waits here (#54).
+    val under = choosing?.back ?: state
     var pendingManual by remember { mutableStateOf<TitleGuess?>(null) }
     val actions = lyricsActions(state, dialogs, onSearchAgain, onEdit, manualGuess, versions)
     // Shown lyrics have the whole area: their actions, the text size and karaoke are in the player's ⋮ (spec 5.3).
@@ -126,23 +126,23 @@ fun LyricsPanel(
     val short = maxHeight < 440.dp
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (state) {
+            when (under) {
                 LyricsUi.Loading -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator()
                     Text(stringResource(R.string.lyrics_loading), style = MaterialTheme.typography.titleLarge)
                 }
                 LyricsUi.NoServer -> Info(stringResource(R.string.lyrics_no_server))
-                is LyricsUi.Message -> Info(state.text)
-                is LyricsUi.Shown -> Verses(state.lyrics, fontSp, karaoke && state.lyrics.synced, currentIndex, onFontChange)
-                is LyricsUi.Versions -> VersionsList(state.versions) { preview = it }
+                is LyricsUi.Message -> Info(under.text)
+                is LyricsUi.Shown -> Verses(under.lyrics, fontSp, karaoke && under.lyrics.synced, currentIndex, onFontChange)
+                is LyricsUi.Versions -> Waiting(under.versions.size, versions.reopen)
                 is LyricsUi.Suggest -> Suggestion(
-                    state.guess,
-                    onSearch = { versions.search(state.guess) },
-                    onFix = { dialogs.manual = state.guess },
+                    under.guess,
+                    onSearch = { versions.search(under.guess) },
+                    onFix = { dialogs.manual = under.guess },
                 )
             }
         }
-        if (state is LyricsUi.Shown && state.lyrics.diacriticsRestored) {
+        if (under is LyricsUi.Shown && under.lyrics.diacriticsRestored) {
             Text(
                 stringResource(R.string.diacritics_note),
                 style = MaterialTheme.typography.bodyMedium,
@@ -153,11 +153,6 @@ fun LyricsPanel(
         // Wrap to a second line on narrow screens instead of squeezing a button into a tall sliver; on a short
         // panel (phone held sideways) one line that scrolls sideways, so the text keeps its room.
         val buttons: @Composable () -> Unit = {
-            if (state is LyricsUi.Versions) {
-                OutlinedButton(onClick = versions.close, modifier = Modifier.heightIn(min = TOUCH)) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
             actions.searchAgain?.let { a ->
                 OutlinedButton(onClick = a, modifier = Modifier.heightIn(min = TOUCH)) {
                     Icon(Icons.Filled.Refresh, null)
@@ -173,7 +168,7 @@ fun LyricsPanel(
                 }
             }
         }
-        if (state !is LyricsUi.Shown && state !is LyricsUi.Loading && state !is LyricsUi.Suggest) {
+        if (under !is LyricsUi.Shown && under !is LyricsUi.Loading && under !is LyricsUi.Suggest) {
             if (short) {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp),
@@ -204,19 +199,12 @@ fun LyricsPanel(
             onManualSearch(found.artist, found.title) // nothing is replaced until a version is chosen
         }
     }
-    preview?.let { v ->
-        VersionDialog(v, onDismiss = { preview = null }) {
-            preview = null
-            if (replacesEdited) pendingChoice = v else versions.choose(v)
-        }
-    }
-    pendingChoice?.let { v ->
-        AlertDialog(
-            onDismissRequest = { pendingChoice = null },
-            title = { Text(stringResource(R.string.refresh_edited_title)) },
-            text = { Text(stringResource(R.string.refresh_edited_body)) },
-            confirmButton = { TextButton({ pendingChoice = null; versions.choose(v) }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.replace)) } },
-            dismissButton = { TextButton({ pendingChoice = null }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.keep)) } },
+    if (choosing != null && choosing.open) {
+        VersionsWindow(
+            choosing.versions,
+            replacesEdited = (choosing.back as? LyricsUi.Shown)?.edited == true,
+            onChoose = versions.choose,
+            onDismiss = versions.close,
         )
     }
     pendingManual?.let { g ->
@@ -230,83 +218,32 @@ fun LyricsPanel(
     }
 }
 
-/** What the versions list can do; the view model provides it. [search] with null uses the song's own guess. */
+/**
+ * What the versions can do; the view model provides it. [search] with null uses the song's own guess; [close] is
+ * "Renunță" in the window, [reopen] brings the window back with the versions already found.
+ */
 data class VersionActions(
     val search: (TitleGuess?) -> Unit = {},
     val choose: (ApiVersion) -> Unit = {},
     val close: () -> Unit = {},
+    val reopen: () -> Unit = {},
 )
 
-private fun sourceLabel(s: String) = when (s) {
-    "lrclib" -> "LRCLIB"
-    "versuri_org" -> "versuri.org"
-    "versmuzica" -> "versmuzica.com"
-    "versuri_ro" -> "versuri.ro"
-    "ytmusic" -> "YouTube Music"
-    else -> s
-}
-
+/** Versions were found and the window was closed without a choice: they wait here, one tap away. */
 @Composable
-private fun VersionsList(list: List<ApiVersion>, onOpen: (ApiVersion) -> Unit) {
-    LazyColumn(
-        Modifier.fillMaxSize().testTag("versions").padding(horizontal = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+private fun Waiting(count: Int, onReopen: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        item {
-            Column(Modifier.padding(8.dp)) {
-                Text(
-                    stringResource(R.string.versions_found, list.size),
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                )
-                Text(stringResource(R.string.versions_hint), style = MaterialTheme.typography.bodyLarge)
-            }
-        }
-        items(list, key = { it.id }) { v ->
-            Surface(
-                onClick = { onOpen(v) },
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        v.artist ?: stringResource(R.string.version_unknown_artist),
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    val tags = listOfNotNull(
-                        sourceLabel(v.lyrics.source),
-                        stringResource(R.string.version_synced).takeIf { v.lyrics.synced },
-                        stringResource(R.string.version_same_artist).takeIf { v.same_artist },
-                    )
-                    Text(tags.joinToString(" · "), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                    Text(v.preview, style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                }
-            }
+        Text(stringResource(R.string.versions_waiting, count), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Button(onClick = onReopen, modifier = Modifier.heightIn(min = TOUCH)) {
+            Icon(Icons.AutoMirrored.Filled.List, null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.versions_reopen, count))
         }
     }
-}
-
-@Composable
-private fun VersionDialog(v: ApiVersion, onDismiss: () -> Unit, onSave: () -> Unit) {
-    val text = if (v.lyrics.synced && v.lyrics.lines.isNotEmpty()) v.lyrics.lines.joinToString("\n") { it.text } else v.lyrics.text.orEmpty()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(listOfNotNull(v.artist, v.title).joinToString(" – ").ifEmpty { sourceLabel(v.lyrics.source) })
-        },
-        text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                Text(text, style = MaterialTheme.typography.titleMedium)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onSave, modifier = Modifier.heightIn(min = 56.dp).testTag("save-version")) {
-                Text(stringResource(R.string.version_save))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.back)) } },
-    )
 }
 
 @Composable

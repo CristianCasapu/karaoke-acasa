@@ -179,6 +179,7 @@ class PlayerLayoutTest {
         val states = listOf(
             LyricsUi.Loading, LyricsUi.NoServer, LyricsUi.Message("Nu am găsit versurile acestei melodii."),
             LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Artistul unu", "Melodia unu")),
+            LyricsUi.Versions(listOf(version), null, open = false),
             LyricsUi.Versions(listOf(version), null),
         )
         val current = androidx.compose.runtime.mutableStateOf<LyricsUi>(states.first())

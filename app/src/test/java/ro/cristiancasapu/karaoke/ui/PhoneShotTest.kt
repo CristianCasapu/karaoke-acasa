@@ -3,6 +3,8 @@ package ro.cristiancasapu.karaoke.ui
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -272,16 +274,41 @@ class PhoneShotTest {
 
     // ---- variante de versuri, propunerea și coperta, pe toate formele de ecran ----
 
+    private fun names(vararg n: String) = kotlinx.serialization.json.JsonArray(n.map { kotlinx.serialization.json.JsonPrimitive(it) })
+
     private fun versions() = listOf(
         ro.cristiancasapu.karaoke.lyrics.ApiVersion("1", "Lumenar", "Dacă zefirul s-ar opri", true,
             "Dacă zefirul s-ar opri\nși cerul s-ar deschide\nAș rămâne lângă tine\nPână dimineața",
-            ro.cristiancasapu.karaoke.lyrics.ApiLyrics(source = "lrclib", synced = true, text = "x")),
+            ro.cristiancasapu.karaoke.lyrics.ApiLyrics(
+                source = "genius", synced = false,
+                text = "Dacă zefirul s-ar opri\nși cerul s-ar deschide\n\nAș rămâne lângă tine\nPână dimineața, când se face iar lumină peste sat\n\nNe-am întoarce pe cărare\nfără grabă\n\nAș rămâne lângă tine\nPână dimineața, când se face iar lumină peste sat",
+                stanzas = kotlinx.serialization.json.Json.parseToJsonElement(
+                    """[{"kind":"verse","lines":["Dacă zefirul s-ar opri","și cerul s-ar deschide"]},""" +
+                        """{"kind":"chorus","lines":["Aș rămâne lângă tine","Până dimineața, când se face iar lumină peste sat"]},""" +
+                        """{"kind":"verse","lines":["Ne-am întoarce pe cărare","fără grabă"]},""" +
+                        """{"kind":"chorus","lines":["Aș rămâne lângă tine","Până dimineața, când se face iar lumină peste sat"]}]""",
+                ),
+                lyricist = names("Ion Pădureanu", "Ana Vale"), credits_source = kotlinx.serialization.json.JsonPrimitive("page"),
+            )),
         ro.cristiancasapu.karaoke.lyrics.ApiVersion("2", "Formația Trei Parale și Prietenii Lor de la Nuntă", "Dacă zefirul", false,
             "Un vers foarte lung care nu încape pe un singur rând al telefonului mic și trebuie tăiat frumos\nDoi\nTrei\nPatru\nCinci",
             ro.cristiancasapu.karaoke.lyrics.ApiLyrics(source = "versuri_org", synced = false, text = "y")),
         ro.cristiancasapu.karaoke.lyrics.ApiVersion("3", null, null, false, "Fără artist\nDoar versuri",
             ro.cristiancasapu.karaoke.lyrics.ApiLyrics(source = "versmuzica", synced = false, text = "z")),
     )
+
+    /** The window's content, drawn by itself: a dialog is another window, and the shot is of the activity's. */
+    private fun versionsShot(name: String, whole: Boolean = false, dark: Boolean = true) {
+        val list = versions()
+        rule.setContent {
+            KaraokeTheme(dark = dark) {
+                androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.surface) {
+                    VersionsContent(list, if (whole) list.first() else null, false, onOpen = {}, onChoose = {}, onDismiss = {})
+                }
+            }
+        }
+        shot(name)
+    }
 
     /** A song with a cover beside it (an orange-to-blue square), as MetaRepository leaves it. */
     private fun songWithCover(): File {
@@ -416,16 +443,27 @@ class PhoneShotTest {
     }
 
     @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
-    fun versionsOnASmallPhone() = player(LyricsUi.Versions(versions(), shown), "versions-small-phone.png")
+    fun versionsOnASmallPhone() = versionsShot("versions-small-phone.png")
 
     @Test @Config(qualifiers = "w390dp-h844dp-port-xxhdpi")
-    fun versionsOnAPhoneUpright() = player(LyricsUi.Versions(versions(), shown), "versions-phone-upright.png")
+    fun versionsOnAPhoneUpright() = versionsShot("versions-phone-upright.png", dark = false)
 
     @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")
-    fun versionsOnAPhoneSideways() = player(LyricsUi.Versions(versions(), shown), "versions-phone-land.png")
+    fun versionsOnAPhoneSideways() = versionsShot("versions-phone-land.png")
 
+    /** A tablet shows the window at most 720 dp wide and 90% tall: that is the size drawn here. */
+    @Test @Config(qualifiers = "w720dp-h720dp-xhdpi")
+    fun versionsOnATablet() = versionsShot("versions-tablet.png")
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
+    fun aWholeVersionOnASmallPhone() = versionsShot("version-whole-small-phone.png", whole = true)
+
+    @Test @Config(qualifiers = "w720dp-h720dp-xhdpi")
+    fun aWholeVersionOnATablet() = versionsShot("version-whole-tablet.png", whole = true, dark = false)
+
+    /** Under the window: found, not chosen yet, the window closed. */
     @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
-    fun versionsOnATablet() = player(LyricsUi.Versions(versions(), shown), "versions-tablet.png")
+    fun versionsWaitingOnATablet() = player(LyricsUi.Versions(versions(), null, open = false), "versions-waiting-tablet.png")
 
     @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
     fun suggestionOnASmallPhone() = player(LyricsUi.Suggest(ro.cristiancasapu.karaoke.lyrics.TitleGuess("Costel Vlăsceanu", "Hora de la Lunca Mare")), "suggest-small-phone.png")

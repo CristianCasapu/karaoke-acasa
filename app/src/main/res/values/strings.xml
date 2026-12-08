@@ -27,6 +27,7 @@
         <item quantity="other">Rezultate: %d de piese</item>
     </plurals>
     <string name="lyrics_badge">versuri</string>
+    <string name="lyrics_choose_badge">alege versurile</string>
     <string name="negative_badge">negativ</string>
     <string name="filter_all">Toate</string>
     <string name="filter_songs">Melodii</string>
@@ -105,6 +106,12 @@
     <string name="version_synced">cu timpi</string>
     <string name="version_same_artist">același artist</string>
     <string name="version_save">Salvează aceste versuri</string>
+    <string name="versions_title">Alege versurile</string>
+    <string name="version_lyricist">Versuri: %1$s</string>
+    <string name="versions_back">Înapoi la listă</string>
+    <string name="versions_waiting">Am găsit %1$d variante de versuri.</string>
+    <string name="versions_reopen">Alege versurile (%1$d)</string>
+    <string name="stanza_chorus">Refren</string>
     <string name="back">Înapoi</string>
     <string name="suggest_title">Hai să le căutăm altfel</string>
     <string name="suggest_maybe">Poate e:</string>

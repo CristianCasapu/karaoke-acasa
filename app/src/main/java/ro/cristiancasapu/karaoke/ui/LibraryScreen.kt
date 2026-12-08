@@ -148,6 +148,8 @@ fun LibraryScreen(
     running: List<ro.cristiancasapu.karaoke.ui.activity.Task> = emptyList(),
     onActivity: () -> Unit = {},
     ratings: Map<String, Int> = emptyMap(),
+    /** #54, D-0009: the songs whose lyrics wait for a choice ("alege versurile"), by path. */
+    chooseLyrics: Set<String> = emptySet(),
     onRate: (List<Track>, Int?) -> Unit = { _, _ -> },
     /** The folder shown last (back from the player, the settings): reopened if it is still one of the music folders. */
     startDir: File? = null,
@@ -440,6 +442,7 @@ fun LibraryScreen(
                                             negative = Kinds.of(t, marks) == Kind.NEGATIVE,
                                             showFolder = searching || dir == Roots.FAVORITES,
                                             favorite = (ratings[t.file.path] ?: 0) >= ro.cristiancasapu.karaoke.library.Stars.FAVORITE_MIN,
+                                            chooseLyrics = t.file.path in chooseLyrics,
                                             onClick = {
                                                 if (selecting) selected = if (isSel) selected - t else selected + t
                                                 else onPlay(songs, songs.indexOf(t))
@@ -576,7 +579,7 @@ private fun FolderRow(e: Entry.Folder, enabled: Boolean, onOpen: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boolean, negative: Boolean, showFolder: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, favorite: Boolean = false, menu: (@Composable () -> Unit)? = null) {
+private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boolean, negative: Boolean, showFolder: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, favorite: Boolean = false, chooseLyrics: Boolean = false, menu: (@Composable () -> Unit)? = null) {
     val palette = LocalPalette.current
     val ui = LocalUiSize.current
     val hasLyrics = remember(t.file) {
@@ -605,6 +608,15 @@ private fun SongRow(t: Track, selected: Boolean, playing: Boolean, sounding: Boo
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary).padding(horizontal = 12.dp, vertical = badgePad),
+            )
+            Spacer(Modifier.width(16.dp))
+        } else if (chooseLyrics) {
+            // #54: several versions were found and none was sure: the song waits for the owner's choice.
+            Text(
+                stringResource(R.string.lyrics_choose_badge),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = badgePad),
             )
             Spacer(Modifier.width(16.dp))
         }
