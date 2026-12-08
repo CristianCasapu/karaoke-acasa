@@ -4,6 +4,8 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+
+## [0.9.0] - 2026-12-08
 ### Adăugat
 - Fereastra „Alege versurile”: când serverul găsește mai multe variante, le vezi pe toate, cu titlul, artistul, sursa și primele versuri. Atingi una ca s-o vezi întreagă și o salvezi cu „Salvează aceste versuri”. Cu „Renunță” variantele rămân la îndemână, pe butonul „Alege versurile (N)”.
 - Strofe: versurile apar pe strofe, iar refrenul e marcat cu „Refren” și o bară colorată.
