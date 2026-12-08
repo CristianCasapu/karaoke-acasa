@@ -64,6 +64,8 @@ class RatingImportTest {
         val stuck: (File) -> Int? = {
             reads.incrementAndGet()
             while (release.count > 0) try { release.await() } catch (e: InterruptedException) { /* ignores interrupts, like a stuck device read */ }
+            // A released read needs a moment to end (CI, 2026-12-08: the next test started before the count went down).
+            try { Thread.sleep(150) } catch (e: InterruptedException) { /* the same */ }
             null
         }
         try {
@@ -76,6 +78,15 @@ class RatingImportTest {
         } finally {
             release.countDown()
         }
+        // Once the stuck reads end, the next pass works again. The test waits for that, so the count it leaves
+        // behind does not stop the tests that follow.
+        val until = System.currentTimeMillis() + 5_000
+        var again = RatingImport.pass(listOf("/m/6.mp3"), emptyMap(), read = { 4 })
+        while (again.stopped && System.currentTimeMillis() < until) {
+            delay(20)
+            again = RatingImport.pass(listOf("/m/6.mp3"), emptyMap(), read = { 4 })
+        }
+        assertEquals(mapOf("/m/6.mp3" to 4), again.found)
     }
 
     @Test
