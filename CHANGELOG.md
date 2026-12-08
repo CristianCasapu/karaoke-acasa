@@ -9,10 +9,11 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 - Strofe: versurile apar pe strofe, iar refrenul e marcat cu „Refren” și o bară colorată.
 - În bibliotecă, piesele pentru care sunt mai multe variante au semnul „alege versurile”.
 - Detalii: cine a scris versurile, cine a compus muzica și interpretul original. Un nume ghicit apare cu „(probabil)”.
-- Textierul, compozitorul, albumul și anul se scriu și în fișierul piesei, doar în câmpurile goale. Numele ghicite nu se scriu.
+- Textierul, compozitorul, albumul și anul se scriu și în fișierul piesei, doar în câmpurile goale. Numele ghicite nu se scriu. Se scrie doar ce a găsit serverul pentru același titlu ca al piesei; ce a găsit pentru alt titlu apare numai în „Detalii”.
 
 ### Schimbat
-- Versurile se caută într-un singur drum: întâi informațiile piesei, apoi variantele de versuri. O singură variantă se salvează singură; mai multe se aleg din fereastră.
+- Versurile se caută într-un singur drum: întâi informațiile piesei, apoi variantele de versuri. O singură variantă se salvează singură; mai multe se aleg din fereastră. O variantă unică găsită doar după titlu se alege și ea din fereastră, fiindcă poate fi a altei piese cu același nume.
+- Informațiile găsite pentru alt titlu nu mai schimbă numele piesei și nu mai aduc copertă, nici la curățenie; versurile se caută cu titlul piesei.
 - La căutarea pentru mai multe piese se salvează singure doar versurile sigure; restul rămân de ales.
 - „Alte variante” nu mai înlocuiește versurile pe care le ai: arată doar variantele diferite.
 
