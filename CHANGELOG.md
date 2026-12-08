@@ -4,6 +4,15 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+### Adăugat
+- Setări → „Redare”: comutatoarele „Mod karaoke” și „Redare automată”.
+- În ⋮ de pe piesă, în bibliotecă: „Activare mod karaoke”, la piesele care au versuri cu timpi. E același comutator ca în Setări și în player.
+- „Trimite versurile”, în ⋮ de pe piesă și în ⋮ din player: versurile pleacă drept text, cu titlul și artistul sus, prin fereastra de trimitere a tabletei (mesaj, e-mail, WhatsApp).
+- „Trimite negativul” / „Trimite melodia”, în aceleași meniuri: fișierul audio, așa cum e, sub numele lui.
+- „Scrie versurile”: pentru piesa la care versurile nu se găsesc, le scrii sau le lipești tu. Apare în ⋮ din player, pe ecranul „Hai să le căutăm altfel” și în ⋮ de pe piesă, la piesele fără versuri. Se salvează lângă piesă.
+
+### Schimbat
+- Redarea automată e oprită la început: piesa atinsă se încarcă și așteaptă să apeși Play. La fel piesa următoare, la sfârșitul celei curente și după „înainte” / „înapoi”. O pornești din Setări → „Redare automată”.
 
 ## [0.9.0] - 2026-12-08
 ### Adăugat
