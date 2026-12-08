@@ -228,4 +228,18 @@ class LyricsApiTest {
         assertEquals(listOf("7", "8"), r.versions.map { it.id })
         assertEquals("Unu", r.versions.first().lyrics.text)
     }
+
+    /** #57, ringtone-api 0.10.0: every version carries the `ref` of its text; one corrected by the owner, `revised_at`. */
+    @Test
+    fun versionsCarryTheirRefAndRevision() = runTest {
+        server.enqueue(MockResponse().setBody(
+            """[{"id":"1","lyrics":{"source":"user","synced":false,"text":"Unu\nDoi","url":null,"ref":"9f2c41d07a3b5e68","revised_at":"2026-12-09T10:00:00Z"}},""" +
+                """{"id":"2","lyrics":{"source":"genius","synced":false,"text":"Trei"}}]""",
+        ))
+        val v = (api.versions("Orizont", "Acasă", null) as VersionsResult.Found).versions
+        assertEquals("9f2c41d07a3b5e68", v[0].lyrics.ref)
+        assertEquals("2026-12-09T10:00:00Z", v[0].lyrics.revised_at)
+        assertEquals(null, v[1].lyrics.ref)
+        assertEquals(null, v[1].lyrics.revised_at)
+    }
 }

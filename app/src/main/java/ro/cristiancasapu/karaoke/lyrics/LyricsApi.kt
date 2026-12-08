@@ -35,7 +35,14 @@ data class ApiLyrics(
     val credits_source: JsonElement? = null,
     val album: JsonElement? = null,
     val year: JsonElement? = null,
-)
+    /** 0.10.0 (#57): the server's name for this text, and the date of the owner's correction; raw, like the rest. */
+    @kotlinx.serialization.SerialName("ref") val refRaw: JsonElement? = null,
+    @kotlinx.serialization.SerialName("revised_at") val revisedRaw: JsonElement? = null,
+) {
+    val ref: String? get() = (refRaw as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+    @Suppress("PropertyName")
+    val revised_at: String? get() = (revisedRaw as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+}
 
 @Serializable
 data class ApiLine(val start: Double, val end: Double, val text: String)
