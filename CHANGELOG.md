@@ -16,9 +16,14 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 - Informațiile găsite pentru alt titlu nu mai schimbă numele piesei și nu mai aduc copertă, nici la curățenie; versurile se caută cu titlul piesei.
 - La căutarea pentru mai multe piese se salvează singure doar versurile sigure; restul rămân de ales.
 - „Alte variante” nu mai înlocuiește versurile pe care le ai: arată doar variantele diferite.
+- Organizarea librăriei: cifrele din titlu rămân („20 de zile”, „Anul 2000”). Numărul de ordine de la începutul numelui („07 Artist - Titlu”, „01. Titlu”) se scoate în continuare. Anul se scoate doar când e umplutură: lângă „NOU”, „Live”, „HIT” sau singur după artist ori după un titlu de cel puțin trei cuvinte.
+- Organizarea librăriei: piesa își păstrează scrierea și artistul din numele ei. De la server se iau doar diacriticele, nu majusculele („20 De Zile”), nu semnele și nu alt artist. Numele luate mai demult cu majusculele serverului se rescriu la următoarea organizare.
 
 ### Reparat
 - După căutarea pentru mai multe piese, semnul „versuri” apare imediat în listă.
+- Organizarea librăriei și „Ascultă și alege” nu mai scot din „Detalii” textierul și compozitorul deja găsite.
+- Organizarea librăriei: „.mp4” rămas în numele unui negativ nu mai ajunge în titlu, iar apostroful de la sfârșitul unui cuvânt („doru'”) rămâne.
+- Organizarea librăriei: un nume nu mai e „nesigur” doar pentru că o virgulă sau o cratimă e pusă altfel.
 
 ## [0.8.0] - 2026-12-08
 ### Adăugat
