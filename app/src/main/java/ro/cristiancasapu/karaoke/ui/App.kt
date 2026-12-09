@@ -154,6 +154,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onUiSize = { vm.setUiSize(it) }, onLyricsShare = { vm.setLyricsShare(it) },
             onTransposeGeneral = { vm.setTransposeGeneral(it) },
             extra = { extraSettings() },
+            onButton = vm::setButtonShown,
             folders = FoldersUi(found = remember(lib) { vm.foundFolders() }, onAdd = { earlySettings = false; vm.setRoot(it) }, onRescan = { vm.rescan() }),
         )
         return
@@ -239,6 +240,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
                 negative = negativeNow,
                 lyricsWork = vm.lyricsWork.collectAsState().value,
                 playback = PlaybackUi(prefs.autoPlay, prefs.playMode, onAutoPlay = vm::toggleAutoPlay, onMode = vm::nextPlayMode),
+                hidden = prefs.hiddenButtons,
                 onWriteLyrics = local?.let { p -> { vm.screen.value = Screen.Editor.empty(p, Screen.Player) } },
                 // #57: any lyrics of a song on the device can be reported, except the ones the user wrote himself.
                 report = vm.lyricsOrigin.collectAsState().value.let { o ->
@@ -321,6 +323,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onUiSize = { vm.setUiSize(it) }, onLyricsShare = { vm.setLyricsShare(it) },
             onTransposeGeneral = { vm.setTransposeGeneral(it) },
             extra = { extraSettings() },
+            onButton = vm::setButtonShown,
             start = settingsStartFor(vm.settingsReturn),
             folders = FoldersUi(
                 chosen = remember(lib, prefs.musicRoots) {

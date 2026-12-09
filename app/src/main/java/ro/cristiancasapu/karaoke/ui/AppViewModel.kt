@@ -1378,6 +1378,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The folder open in the library: the default place for a new negativ. */
     val libraryDir = MutableStateFlow<File?>(null)
 
+    /** Shows or hides one of the player's buttons (Setări → Redare, owner 2026-12-09). */
+    fun setButtonShown(b: ro.cristiancasapu.karaoke.player.PlayerButton, shown: Boolean) {
+        viewModelScope.launch { settings.setButtonShown(b, shown) }
+    }
+
     /** The folder open in the library, kept for the next start too (owner, 2026-12-09). */
     fun rememberDir(dir: File) {
         if (libraryDir.value == dir) return

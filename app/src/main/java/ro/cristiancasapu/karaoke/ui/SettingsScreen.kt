@@ -115,6 +115,8 @@ fun SettingsScreen(
     /** The theme to open: Redare from the player, Biblioteca from the library (owner, 2026-12-09). */
     start: SettingsSection? = null,
     folders: FoldersUi = FoldersUi(),
+    /** Shows or hides one of the player's buttons (owner, 2026-12-09). */
+    onButton: (ro.cristiancasapu.karaoke.player.PlayerButton, Boolean) -> Unit = { _, _ -> },
 ) {
     var url by remember { mutableStateOf(prefs.apiUrl) }
     var token by remember { mutableStateOf("") }
@@ -157,7 +159,8 @@ fun SettingsScreen(
                 // Spec 5.1: when the player's buttons need more room on this screen, say what the lyrics really get.
                 val conf = androidx.compose.ui.platform.LocalConfiguration.current
                 val btn = maxOf(TOUCH, ro.cristiancasapu.karaoke.ui.theme.LocalUiSize.current.button)
-                val now = (playerShare(share.toInt(), btn, conf.screenWidthDp.dp, conf.screenHeightDp.dp) * 100).toInt()
+                val now = (playerShare(share.toInt(), btn, conf.screenWidthDp.dp, conf.screenHeightDp.dp,
+                    hasVolume = ro.cristiancasapu.karaoke.player.PlayerButton.VOLUME !in prefs.hiddenButtons, hidden = prefs.hiddenButtons) * 100).toInt()
                 if (now < share.toInt()) {
                     Text(stringResource(R.string.lyrics_share_now, now), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -240,6 +243,8 @@ fun SettingsScreen(
                     )
                 }
                 Text(stringResource(R.string.transpose_general_hint), style = MaterialTheme.typography.bodyLarge)
+                HorizontalDivider()
+                PlayerButtonsChoice(prefs.hiddenButtons, onButton)
             }
             SettingsSection.UPDATES -> extra()
         }
@@ -334,6 +339,40 @@ private fun LibraryFolders(prefs: Prefs, folders: FoldersUi, onAddRoot: () -> Un
         OutlinedButton(onClick = onAddRoot, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.add_folder)) }
         OutlinedButton(onClick = folders.onRescan, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.scan_again)) }
     }
+}
+
+/**
+ * Setări → Redare → "Butoanele playerului" (owner, 2026-12-09): each button shown or hidden, in the player's order;
+ * Play, the seek bar, back and ⋮ always stay.
+ */
+@Composable
+private fun PlayerButtonsChoice(hidden: Set<ro.cristiancasapu.karaoke.player.PlayerButton>, onButton: (ro.cristiancasapu.karaoke.player.PlayerButton, Boolean) -> Unit) {
+    SectionTitle(stringResource(R.string.buttons_title))
+    ro.cristiancasapu.karaoke.player.PlayerButton.entries.forEach { b ->
+        val shown = b !in hidden
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = TOUCH)
+                .toggleable(shown, role = Role.Checkbox, onValueChange = { onButton(b, it) }).testTag("btn-" + b.name),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Checkbox(checked = shown, onCheckedChange = null)
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(b.label()), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+    Text(stringResource(R.string.buttons_always), style = MaterialTheme.typography.bodyLarge)
+}
+
+private fun ro.cristiancasapu.karaoke.player.PlayerButton.label(): Int = when (this) {
+    ro.cristiancasapu.karaoke.player.PlayerButton.PREVIOUS -> R.string.previous
+    ro.cristiancasapu.karaoke.player.PlayerButton.RESTART -> R.string.restart
+    ro.cristiancasapu.karaoke.player.PlayerButton.BACK10 -> R.string.back10
+    ro.cristiancasapu.karaoke.player.PlayerButton.FWD10 -> R.string.fwd10
+    ro.cristiancasapu.karaoke.player.PlayerButton.NEXT -> R.string.next
+    ro.cristiancasapu.karaoke.player.PlayerButton.AUTOPLAY -> R.string.button_autoplay
+    ro.cristiancasapu.karaoke.player.PlayerButton.END_MODE -> R.string.button_end_mode
+    ro.cristiancasapu.karaoke.player.PlayerButton.VOLUME -> R.string.button_volume
+    ro.cristiancasapu.karaoke.player.PlayerButton.RATING -> R.string.button_rating
 }
 
 /** One switch of Settings: the whole row is the touch target; the hint says what "off" means. */

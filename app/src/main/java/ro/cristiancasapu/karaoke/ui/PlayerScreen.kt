@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import ro.cristiancasapu.karaoke.R
+import ro.cristiancasapu.karaoke.player.PlayerButton
 import ro.cristiancasapu.karaoke.player.CurrentLine
 import ro.cristiancasapu.karaoke.player.NowPlaying
 import ro.cristiancasapu.karaoke.player.PlayerConnection
@@ -80,9 +81,9 @@ import ro.cristiancasapu.karaoke.player.PlayerConnection
  * The share the lyrics get in a [width] × [height] window with buttons of [btn]: sideways the player needs a width
  * (three buttons and the room around them), upright a height ([uprightControlsNeed]). Settings shows it too (spec 5.1).
  */
-fun playerShare(requested: Int, btn: Dp, width: Dp, height: Dp, hasVolume: Boolean = true): Float =
+fun playerShare(requested: Int, btn: Dp, width: Dp, height: Dp, hasVolume: Boolean = true, hidden: Set<ro.cristiancasapu.karaoke.player.PlayerButton> = emptySet()): Float =
     if (width > height) effectiveShare(requested, btn * 3 + btn * 0.25f + 64.dp, width)
-    else effectiveShare(requested, uprightControlsNeed(btn, width - CONTROLS_PAD * 2, hasVolume), height)
+    else effectiveShare(requested, uprightControlsNeed(btn, width - CONTROLS_PAD * 2, hasVolume, hidden), height)
 
 fun effectiveShare(requested: Int, playerNeed: Dp, total: Dp): Float =
     minOf(requested / 100f, 1f - playerNeed / total).coerceAtLeast(0.5f)
@@ -127,6 +128,8 @@ fun PlayerScreen(
     lyricsWork: ro.cristiancasapu.karaoke.progress.LiveWork? = null,
     /** Owner, 2026-12-09: "Redare automată" and "La finalul piesei" at the top (null: not shown). */
     playback: PlaybackUi? = null,
+    /** The buttons hidden from Setări → Redare (owner, 2026-12-09): they free their room for the lyrics. */
+    hidden: Set<ro.cristiancasapu.karaoke.player.PlayerButton> = emptySet(),
 ) {
     var position by remember { mutableLongStateOf(0L) }
     var said by remember { mutableStateOf<String?>(null) }
@@ -182,24 +185,29 @@ fun PlayerScreen(
                 )
             }
             // The two rating buttons with text get a row only where it costs the lyrics nothing (spec „Favorite și stele”).
-            val ratingRow = onRate != null && (big || (!wide && maxHeight * (1f - playerShare(lyricsShare, btn, maxWidth, maxHeight, volume != null)) -
-                uprightControlsNeed(btn, maxWidth - CONTROLS_PAD * 2, volume != null) >= RATING_ROW))
+            // A hidden button is not drawn: the volume and the rating buttons are left out, the stars stay in ⋮.
+            val shownVolume = volume.takeIf { ro.cristiancasapu.karaoke.player.PlayerButton.VOLUME !in hidden }
+            val shownRate = onRate.takeIf { ro.cristiancasapu.karaoke.player.PlayerButton.RATING !in hidden }
+            val shownPlayback = playback?.copy(showAuto = ro.cristiancasapu.karaoke.player.PlayerButton.AUTOPLAY !in hidden, showMode = ro.cristiancasapu.karaoke.player.PlayerButton.END_MODE !in hidden)
+                ?.takeIf { it.showAuto || it.showMode }
+            val ratingRow = shownRate != null && (big || (!wide && maxHeight * (1f - playerShare(lyricsShare, btn, maxWidth, maxHeight, shownVolume != null, hidden)) -
+                uprightControlsNeed(btn, maxWidth - CONTROLS_PAD * 2, shownVolume != null, hidden) >= RATING_ROW))
             val controls: @Composable (Modifier) -> Unit = { m ->
                 Controls(
-                    now, player, position, { position = it }, onBack, menu, m, big = big, info = info, volume = volume, onVolume = onVolume,
-                    rating = RatingUi(stars, onRate, ratingRow), playback = playback, onSaid = { said = it },
+                    now, player, position, { position = it }, onBack, menu, m, big = big, info = info, volume = shownVolume, onVolume = onVolume,
+                    rating = RatingUi(stars, shownRate, ratingRow), playback = shownPlayback, onSaid = { said = it }, hidden = hidden,
                 )
             }
             if (wide) {
                 // Sideways the player needs a width: three buttons in a row plus the room around them.
-                val share = playerShare(lyricsShare, btn, maxWidth, maxHeight, volume != null)
+                val share = playerShare(lyricsShare, btn, maxWidth, maxHeight, shownVolume != null, hidden)
                 Row(Modifier.fillMaxSize()) {
                     panel(Modifier.weight(share).fillMaxHeight())
                     controls(Modifier.weight(1f - share).fillMaxHeight())
                 }
             } else {
                 // Upright it needs a height: top row, seek bar, transport (one or two rows), volume, and the gaps.
-                val share = playerShare(lyricsShare, btn, maxWidth, maxHeight, volume != null)
+                val share = playerShare(lyricsShare, btn, maxWidth, maxHeight, shownVolume != null, hidden)
                 Column(Modifier.fillMaxSize()) {
                     panel(Modifier.weight(share).fillMaxWidth())
                     controls(Modifier.weight(1f - share).fillMaxWidth())
@@ -220,26 +228,44 @@ private val RATING_ROW = TOUCH + 24.dp + 16.dp
 private class RatingUi(val stars: Int?, val onRate: ((Int?) -> Unit)?, val row: Boolean)
 private val TRANSPORT_GAP = 8.dp
 
-/** The five transport buttons (play is 1.25×) fit in one row of [width]. */
-internal fun transportInOneRow(btn: Dp, width: Dp) = width >= btn * 4 + btn * 1.25f + TRANSPORT_GAP * 4
+/** The transport row's buttons besides play and "De la început", in their fixed order. */
+private val ROW_BUTTONS = listOf(ro.cristiancasapu.karaoke.player.PlayerButton.PREVIOUS, ro.cristiancasapu.karaoke.player.PlayerButton.BACK10, ro.cristiancasapu.karaoke.player.PlayerButton.FWD10, ro.cristiancasapu.karaoke.player.PlayerButton.NEXT)
+
+/** The transport buttons shown (play is 1.25×) fit in one row of [width]. */
+internal fun transportInOneRow(btn: Dp, width: Dp, hidden: Set<ro.cristiancasapu.karaoke.player.PlayerButton> = emptySet()): Boolean {
+    val k = ROW_BUTTONS.count { it !in hidden }
+    return width >= btn * k + btn * 1.25f + TRANSPORT_GAP * k
+}
 
 /**
- * "De la început" fits in that row too (owner, 2026-12-09). Where only the five fit, it goes at the start of the
+ * "De la început" fits in that row too (owner, 2026-12-09). Where only the others fit, it goes at the start of the
  * seek bar instead of a row of its own: the lyrics keep their room.
  */
-internal fun restartInTransport(btn: Dp, width: Dp) = width >= btn * 5 + btn * 1.25f + TRANSPORT_GAP * 5
+internal fun restartInTransport(btn: Dp, width: Dp, hidden: Set<ro.cristiancasapu.karaoke.player.PlayerButton> = emptySet()): Boolean {
+    val k = ROW_BUTTONS.count { it !in hidden } + 1
+    return width >= btn * k + btn * 1.25f + TRANSPORT_GAP * k
+}
+
+/** "De la început" sits at the start of the seek bar: shown, and the transport row has no room for it. */
+private fun restartBySeek(btn: Dp, width: Dp, hidden: Set<ro.cristiancasapu.karaoke.player.PlayerButton>) =
+    ro.cristiancasapu.karaoke.player.PlayerButton.RESTART !in hidden && transportInOneRow(btn, width, hidden) && !restartInTransport(btn, width, hidden)
 
 /** The height of the seek bar's row: a button's, when "De la început" sits in it. */
-private fun seekRowHeight(btn: Dp, width: Dp) = if (transportInOneRow(btn, width) && !restartInTransport(btn, width)) maxOf(48.dp, btn) else 48.dp
+private fun seekRowHeight(btn: Dp, width: Dp, hidden: Set<ro.cristiancasapu.karaoke.player.PlayerButton>) = if (restartBySeek(btn, width, hidden)) maxOf(48.dp, btn) else 48.dp
+
+/** The second transport row (two-row layout): "De la început" and the 10-second jumps, those shown. */
+private val SECOND_ROW = listOf(ro.cristiancasapu.karaoke.player.PlayerButton.RESTART, ro.cristiancasapu.karaoke.player.PlayerButton.BACK10, ro.cristiancasapu.karaoke.player.PlayerButton.FWD10)
 
 /** How long the sentence after a tap on a playback button stays. */
 private const val SAID_MS = 3000L
 
 /** The height the upright controls take: top row, seek bar, transport in one or two rows, volume, gaps (final review #3). */
-internal fun uprightControlsNeed(btn: Dp, width: Dp, hasVolume: Boolean): Dp {
-    val transport = if (transportInOneRow(btn, width)) btn * 1.25f else btn * 1.25f + TRANSPORT_GAP + btn
-    val toggles = if (togglesOwnRow(btn, width)) btn + 4.dp else 0.dp
-    return btn + seekRowHeight(btn, width) + transport + (if (hasVolume) TOUCH else 0.dp) + 24.dp + toggles
+internal fun uprightControlsNeed(btn: Dp, width: Dp, hasVolume: Boolean, hidden: Set<ro.cristiancasapu.karaoke.player.PlayerButton> = emptySet()): Dp {
+    val second = SECOND_ROW.any { it !in hidden }
+    val transport = if (transportInOneRow(btn, width, hidden) || !second) btn * 1.25f else btn * 1.25f + TRANSPORT_GAP + btn
+    val n = listOf(ro.cristiancasapu.karaoke.player.PlayerButton.AUTOPLAY, ro.cristiancasapu.karaoke.player.PlayerButton.END_MODE).count { it !in hidden }
+    val toggles = if (n > 0 && togglesOwnRow(btn, width, n)) btn + 4.dp else 0.dp
+    return btn + seekRowHeight(btn, width, hidden) + transport + (if (hasVolume) TOUCH else 0.dp) + 24.dp + toggles
 }
 
 /** What the title keeps, at least, in the top row of the small layouts. */
@@ -249,7 +275,7 @@ private val TITLE_MIN = 80.dp
  * The two playback buttons do not fit the small layouts' top row next to back, ⋮ and the title: they get a row of
  * their own (owner, 2026-12-09; only with very large buttons on a phone).
  */
-internal fun togglesOwnRow(btn: Dp, width: Dp) = width < btn * 2 + togglesIconsWidth(btn) + 10.dp + TITLE_MIN
+internal fun togglesOwnRow(btn: Dp, width: Dp, n: Int = 2) = width < btn * 2 + togglesIconsWidth(btn, n) + 10.dp + TITLE_MIN
 
 @Composable
 private fun Controls(
@@ -267,6 +293,7 @@ private fun Controls(
     rating: RatingUi = RatingUi(null, null, false),
     playback: PlaybackUi? = null,
     onSaid: (String) -> Unit = {},
+    hidden: Set<ro.cristiancasapu.karaoke.player.PlayerButton> = emptySet(),
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
@@ -277,16 +304,18 @@ private fun Controls(
     val gap = TRANSPORT_GAP
     // Six buttons in a row when they fit; five, with "De la început" by the seek bar; otherwise previous/play/next above,
     // "De la început" and the 10-second jumps below.
-    val oneRow = transportInOneRow(btn, maxWidth - pad * 2)
-    val restartBySeek = oneRow && !restartInTransport(btn, maxWidth - pad * 2)
+    val oneRow = transportInOneRow(btn, maxWidth - pad * 2, hidden)
+    val restartBySeek = restartBySeek(btn, maxWidth - pad * 2, hidden)
+    val show = { b: ro.cristiancasapu.karaoke.player.PlayerButton -> b !in hidden }
     val topRoom = maxWidth - pad * 2
     // The two playback buttons (owner, 2026-12-09) say their word where the top row has room for it: next to ⋮ on the
     // big layout (else on a row of their own right under it), and only while the title keeps 220 dp otherwise.
-    val widths = rememberToggleWidths()
-    val narrowRow = !big && playback != null && togglesOwnRow(btn, topRoom)
+    val widths = rememberToggleWidths().let { w -> playback?.let { w.of(it) } ?: w }
+    val shownToggles = playback?.let { listOf(it.showAuto, it.showMode).count { s -> s } } ?: 0
+    val narrowRow = !big && playback != null && togglesOwnRow(btn, topRoom, shownToggles)
     val inline = if (big) topRoom >= btn * 2 + widths.words else !narrowRow && topRoom >= btn * 4 + widths.words + 220.dp
     val ownRow = (big && !inline && topRoom >= widths.words) || narrowRow
-    val toggles = when { playback == null || ownRow -> 0.dp; inline -> widths.words; else -> togglesIconsWidth(btn) }
+    val toggles = when { playback == null || ownRow -> 0.dp; inline -> widths.words; else -> togglesIconsWidth(btn, shownToggles) }
     val togglesRow: @Composable () -> Unit = { if (!ownRow) playback?.let { PlaybackToggles(it, inline, widths, onSaid) } }
     Column(
         // Big: nothing scrolls, the cover takes what is left; otherwise the column scrolls if it must.
@@ -395,23 +424,23 @@ private fun Controls(
         }
         if (oneRow) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                Tonal(Icons.Filled.SkipPrevious, R.string.previous, btn, song) { player.previous() }
-                if (!restartBySeek) Tonal(Icons.Filled.Replay, R.string.restart, btn, song) { player.restart() }
-                Tonal(Icons.Filled.Replay10, R.string.back10, btn) { player.back10() }
+                if (show(PlayerButton.PREVIOUS)) Tonal(Icons.Filled.SkipPrevious, R.string.previous, btn, song) { player.previous() }
+                if (show(PlayerButton.RESTART) && !restartBySeek) Tonal(Icons.Filled.Replay, R.string.restart, btn, song) { player.restart() }
+                if (show(PlayerButton.BACK10)) Tonal(Icons.Filled.Replay10, R.string.back10, btn) { player.back10() }
                 play()
-                Tonal(Icons.Filled.Forward10, R.string.fwd10, btn) { player.fwd10() }
-                Tonal(Icons.Filled.SkipNext, R.string.next, btn, song) { player.next() }
+                if (show(PlayerButton.FWD10)) Tonal(Icons.Filled.Forward10, R.string.fwd10, btn) { player.fwd10() }
+                if (show(PlayerButton.NEXT)) Tonal(Icons.Filled.SkipNext, R.string.next, btn, song) { player.next() }
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                Tonal(Icons.Filled.SkipPrevious, R.string.previous, btn, song) { player.previous() }
+                if (show(PlayerButton.PREVIOUS)) Tonal(Icons.Filled.SkipPrevious, R.string.previous, btn, song) { player.previous() }
                 play()
-                Tonal(Icons.Filled.SkipNext, R.string.next, btn, song) { player.next() }
+                if (show(PlayerButton.NEXT)) Tonal(Icons.Filled.SkipNext, R.string.next, btn, song) { player.next() }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Tonal(Icons.Filled.Replay, R.string.restart, btn, song) { player.restart() }
-                Tonal(Icons.Filled.Replay10, R.string.back10, btn) { player.back10() }
-                Tonal(Icons.Filled.Forward10, R.string.fwd10, btn) { player.fwd10() }
+            if (SECOND_ROW.any(show)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                if (show(PlayerButton.RESTART)) Tonal(Icons.Filled.Replay, R.string.restart, btn, song) { player.restart() }
+                if (show(PlayerButton.BACK10)) Tonal(Icons.Filled.Replay10, R.string.back10, btn) { player.back10() }
+                if (show(PlayerButton.FWD10)) Tonal(Icons.Filled.Forward10, R.string.fwd10, btn) { player.fwd10() }
             }
         }
         volume?.let { VolumeBar(it, onSet = onVolume) }

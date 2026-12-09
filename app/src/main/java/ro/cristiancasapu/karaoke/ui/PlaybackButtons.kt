@@ -49,6 +49,9 @@ data class PlaybackUi(
     val onAutoPlay: () -> Unit,
     /** Moves "La finalul piesei" to the next mode, from the stored value. */
     val onMode: () -> Unit,
+    /** Each button can be hidden from Setări → Redare (owner, 2026-12-09). */
+    val showAuto: Boolean = true,
+    val showMode: Boolean = true,
 )
 
 private fun PlayMode.icon(): ImageVector = when (this) {
@@ -81,8 +84,11 @@ private val GAP = 8.dp
  * tap never changes the button's size.
  */
 data class ToggleWidths(val auto: Dp, val mode: Dp) {
-    /** Both buttons with their words, and the gap after them. */
-    val words: Dp get() = auto + mode + GAP * 2
+    /** The buttons shown, with their words, and the gap after each. */
+    val words: Dp get() = auto + mode + GAP * listOf(auto, mode).count { it > 0.dp }
+
+    /** Only the buttons [p] shows (a hidden one takes no room). */
+    fun of(p: PlaybackUi) = ToggleWidths(if (p.showAuto) auto else 0.dp, if (p.showMode) mode else 0.dp)
 }
 
 @Composable
@@ -105,7 +111,7 @@ fun rememberToggleWidths(): ToggleWidths {
 }
 
 /** The two buttons without their words (a Material button is at least 58 dp wide), and the gap after them. */
-internal fun togglesIconsWidth(btn: Dp) = maxOf(btn, 58.dp) * 2 + GAP * 2
+internal fun togglesIconsWidth(btn: Dp, n: Int = 2) = (maxOf(btn, 58.dp) + GAP) * n
 
 /**
  * [words]: the short word next to each icon (where the row has room); without it the icon alone, and its whole
@@ -113,20 +119,24 @@ internal fun togglesIconsWidth(btn: Dp) = maxOf(btn, 58.dp) * 2 + GAP * 2
  */
 @Composable
 fun PlaybackToggles(p: PlaybackUi, words: Boolean, widths: ToggleWidths, onSaid: (String) -> Unit) {
-    val auto = if (p.autoPlay) R.string.auto_word_on else R.string.auto_word_off
-    val autoSaid = stringResource(if (p.autoPlay) R.string.auto_said_off else R.string.auto_said_on)
-    Toggle(
-        if (p.autoPlay) Icons.Filled.PlayCircle else Icons.Filled.PauseCircle, stringResource(auto),
-        stringResource(R.string.auto_desc, stringResource(auto)), words, widths.auto,
-    ) { p.onAutoPlay(); onSaid(autoSaid) }
-    Spacer(Modifier.width(GAP))
-    val next = p.mode.following()
-    val modeSaid = stringResource(R.string.mode_said, stringResource(next.title()))
-    Toggle(
-        p.mode.icon(), stringResource(p.mode.word()),
-        stringResource(R.string.mode_said, stringResource(p.mode.title())), words, widths.mode,
-    ) { p.onMode(); onSaid(modeSaid) }
-    Spacer(Modifier.width(GAP))
+    if (p.showAuto) {
+        val auto = if (p.autoPlay) R.string.auto_word_on else R.string.auto_word_off
+        val autoSaid = stringResource(if (p.autoPlay) R.string.auto_said_off else R.string.auto_said_on)
+        Toggle(
+            if (p.autoPlay) Icons.Filled.PlayCircle else Icons.Filled.PauseCircle, stringResource(auto),
+            stringResource(R.string.auto_desc, stringResource(auto)), words, widths.auto,
+        ) { p.onAutoPlay(); onSaid(autoSaid) }
+        Spacer(Modifier.width(GAP))
+    }
+    if (p.showMode) {
+        val next = p.mode.following()
+        val modeSaid = stringResource(R.string.mode_said, stringResource(next.title()))
+        Toggle(
+            p.mode.icon(), stringResource(p.mode.word()),
+            stringResource(R.string.mode_said, stringResource(p.mode.title())), words, widths.mode,
+        ) { p.onMode(); onSaid(modeSaid) }
+        Spacer(Modifier.width(GAP))
+    }
 }
 
 @Composable

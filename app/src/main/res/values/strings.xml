@@ -22,6 +22,12 @@
     <string name="settings_section_library">Biblioteca</string>
     <string name="settings_section_server">Versuri și server</string>
     <string name="settings_section_updates">Actualizări</string>
+    <string name="buttons_title">Butoanele playerului</string>
+    <string name="buttons_always">Pornește/Pauză, bara de timp, săgeata Înapoi și ⋮ rămân mereu.</string>
+    <string name="button_autoplay">Butonul „Redare automată”</string>
+    <string name="button_end_mode">Butonul „La finalul piesei”</string>
+    <string name="button_volume">Volumul</string>
+    <string name="button_rating">Îmi place / O iubesc (stelele rămân în ⋮)</string>
     <string name="root_other">Alege alt dosar</string>
     <string name="scan_again">Caută din nou</string>
     <string name="scanning">Caut muzica…</string>
