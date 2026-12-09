@@ -120,6 +120,8 @@ fun LyricsPanel(
     dialogs: LyricsDialogs = rememberLyricsDialogs(),
     /** "Scrie versurile" (owner, 2026-12-08): opens the empty editor; null for a song without a file. */
     onWrite: (() -> Unit)? = null,
+    /** #58: the search as the server tells it, shown while the panel is loading; null: the plain spinner. */
+    work: ro.cristiancasapu.karaoke.progress.LiveWork? = null,
 ) {
     val choosing = state as? LyricsUi.Versions
     // Under the window stay the lyrics the song already has; without any, what was found waits here (#54).
@@ -133,7 +135,9 @@ fun LyricsPanel(
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (under) {
-                LyricsUi.Loading -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                LyricsUi.Loading -> if (work != null) {
+                    LiveProgress(work, Modifier.align(Alignment.Center).fillMaxWidth(0.8f))
+                } else Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator()
                     Text(stringResource(R.string.lyrics_loading), style = MaterialTheme.typography.titleLarge)
                 }

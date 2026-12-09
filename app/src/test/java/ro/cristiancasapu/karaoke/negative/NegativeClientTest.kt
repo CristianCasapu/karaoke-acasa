@@ -151,4 +151,23 @@ class NegativeClientTest {
         assertEquals("DELETE", last.method)
         assertEquals("/api/v1/jobs/j1", last.path)
     }
+
+    /** #58: what the server says it is doing goes with every stage, for the job and for the negative. */
+    @Test
+    fun theServersActivityGoesWithEachStage() = runTest {
+        server.enqueue(job("queued", ""","activity":{"stage":"queued","queue_position":2,"progress":0}""").setResponseCode(202))
+        server.enqueue(job("downloading", ""","activity":{"stage":"download","detail":"audio","progress":30,"eta_seconds":12}"""))
+        server.enqueue(job("done", lyrics))
+        server.enqueue(job("done", lyrics + ""","instrumental":{"status":"queued","progress":0,"activity":{"stage":"upload","progress":5,"eta_seconds":90}}""").setResponseCode(202))
+        server.enqueue(job("done", lyrics + ""","instrumental":{"status":"done","progress":100}"""))
+        server.enqueue(MockResponse().setBody("AUDIO").setHeader("Content-Disposition", "attachment; filename=\"n.m4a\""))
+        server.enqueue(MockResponse().setBody("ORIGINAL"))
+        val stages = mutableListOf<NegStage>()
+        neg.create(link, tmp.root) { stages += it }
+        val down = stages.filterIsInstance<NegStage.Downloading>()
+        assertEquals(listOf("queued", "download"), down.map { it.activity?.stage })
+        assertEquals(2, down[0].activity?.queuePosition)
+        assertEquals(12.0, down[1].activity!!.etaSec!!, 0.01)
+        assertEquals("upload", stages.filterIsInstance<NegStage.Separating>().single().activity?.stage)
+    }
 }

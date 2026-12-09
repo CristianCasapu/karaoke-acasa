@@ -1031,8 +1031,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val p = settings.current()
         val token = settings.token()
         if (p.apiUrl.isBlank() || token.isNullOrBlank()) return null
-        return LyricsApi(p.apiUrl, token, http)
+        // Whether this server has the step-by-step search is learned once per address.
+        if (p.apiUrl != steppedFor) { steppedFor = p.apiUrl; steppedOff = java.util.concurrent.atomic.AtomicBoolean(false) }
+        return LyricsApi(p.apiUrl, token, http, steppedOff = steppedOff).also { askStats(it, p.apiUrl) }
     }
+
+    @Volatile private var steppedFor: String? = null
+    @Volatile private var steppedOff = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val durations by lazy { ro.cristiancasapu.karaoke.progress.DurationStats.of(getApplication<android.app.Application>().filesDir) }
+    /** The server's own statistics, asked once per address; until they come (or without them) the device's count. */
+    @Volatile private var serverStats: ro.cristiancasapu.karaoke.progress.ServerStats? = null
+    @Volatile private var statsFor: String? = null
+
+    private fun askStats(api: LyricsApi, url: String) {
+        if (statsFor == url) return
+        statsFor = url
+        serverStats = null
+        viewModelScope.launch { serverStats = runCatching { api.activityStats() }.getOrNull() }
+    }
+
+    private fun typical(kind: ro.cristiancasapu.karaoke.progress.WorkKind, minutes: Double?): Double? {
+        val server = when (kind) {
+            ro.cristiancasapu.karaoke.progress.WorkKind.LYRICS -> "search"
+            ro.cristiancasapu.karaoke.progress.WorkKind.JOB -> "job"
+            ro.cristiancasapu.karaoke.progress.WorkKind.NEGATIVE -> "instrumental"
+        }
+        return serverStats?.typical(server, minutes ?: ro.cristiancasapu.karaoke.progress.ServerStats.UNKNOWN_MINUTES)
+            ?: runCatching { durations.typical(kind.stat) }.getOrNull()
+    }
+
+    private val _lyricsWork = MutableStateFlow<ro.cristiancasapu.karaoke.progress.LiveWork?>(null)
+    /** #58: the lyrics search on screen, as the server tells it; null when none runs. */
+    val lyricsWork: StateFlow<ro.cristiancasapu.karaoke.progress.LiveWork?> = _lyricsWork
+    private val _negativeWork = MutableStateFlow<ro.cristiancasapu.karaoke.progress.LiveWork?>(null)
+    val negativeWork: StateFlow<ro.cristiancasapu.karaoke.progress.LiveWork?> = _negativeWork
 
     private fun trackFor(path: String): Track? =
         (_library.value as? Library.Ready)?.tracks?.firstOrNull { it.file.path == path }
@@ -1132,6 +1164,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         lyricsFor = path
+        _lyricsWork.value = null
         _lyrics.value = LyricsUi.Loading
         viewModelScope.launch {
             val name = File(path).nameWithoutExtension
@@ -1148,14 +1181,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // Owner 2026-12-07: every step of the search together ends in under a minute.
                 val budget = SearchBudget()
+                // #58: the panel follows the search; the usual duration on this device sets the pace until the server speaks.
+                val work = ro.cristiancasapu.karaoke.progress.LiveWork(
+                    ro.cristiancasapu.karaoke.progress.WorkKind.LYRICS,
+                    withContext(Dispatchers.IO) { typical(ro.cristiancasapu.karaoke.progress.WorkKind.LYRICS, trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(60_000.0)) },
+                )
+                if (path == lyricsFor) _lyricsWork.value = work
+                val stepped = ro.cristiancasapu.karaoke.lyrics.LyricsVersions { a, t, d, raw, by -> fetcher.versionsStepped(a, t, d, raw, by) { work.sample(it) } }
                 // Lyrics are looked up with the artist and title the metadata found, the file name being the fallback;
                 // the details get a few seconds only, so they never eat the minute.
                 if (manual == null) budget.step(SearchBudget.META_MS) { metaFor(path) }
                 val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
                 // Names typed by hand still go with the file name, for the server's own reading of it.
                 val asked = manual?.withRaw(audio.nameWithoutExtension) ?: guess(audio)
-                val end = LyricsSearch.search(fetcher, repo, audio, asked, duration, lyricistFor(path), budget, attended = true, savedRef = savedRef(path))
+                val end = try {
+                    LyricsSearch.search(stepped, repo, audio, asked, duration, lyricistFor(path), budget, attended = true, savedRef = savedRef(path))
+                } finally {
+                    _lyricsWork.compareAndSet(work, null)
+                }
                 val r = end.result
+                if (r is SearchResult.Saved || r is SearchResult.Choose) withContext(Dispatchers.IO) { durations.record("lyrics", work.elapsedSec()) }
                 logSearch(r, attended = true)
                 // What the song has on disk now: another search for it may have saved lyrics since this one began.
                 val now = end.local?.let { LyricsUi.Shown(it, isEdited(path, it)) }
@@ -1294,6 +1339,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The folder open in the library: the default place for a new negativ. */
     val libraryDir = MutableStateFlow<File?>(null)
 
+    /**
+     * #58: each of the two stages on the server (the song, then the negative) has its own bar, fed by what the
+     * server says; a server that says nothing still gives its percent.
+     */
+    private fun followNegative(st: NegStage) {
+        val (kind, a) = when (st) {
+            is NegStage.Downloading -> ro.cristiancasapu.karaoke.progress.WorkKind.JOB to (st.activity ?: ro.cristiancasapu.karaoke.progress.ServerActivity("download", progress = st.percent))
+            is NegStage.Separating -> ro.cristiancasapu.karaoke.progress.WorkKind.NEGATIVE to (st.activity ?: ro.cristiancasapu.karaoke.progress.ServerActivity("separating", progress = st.percent))
+            else -> {
+                _negativeWork.value?.let { w -> runCatching { durations.record(w.kind.stat, w.elapsedSec()) } }
+                _negativeWork.value = null
+                return
+            }
+        }
+        var w = _negativeWork.value
+        if (w == null || w.kind != kind) {
+            w?.let { old -> runCatching { durations.record(old.kind.stat, old.elapsedSec()) } }
+            w = ro.cristiancasapu.karaoke.progress.LiveWork(kind, typical(kind, null))
+            _negativeWork.value = w
+        }
+        w.sample(a)
+    }
+
     fun startNegative(text: String, dest: File) {
         if (_negative.value.let { it is NegStage.Downloading || it is NegStage.Separating || it == NegStage.Saving }) return
         viewModelScope.launch {
@@ -1303,6 +1371,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _negative.value = NegStage.Downloading(0)
             val r = ActivityCenter.track(TaskKind.NEGATIVE, str(R.string.activity_negative)) { pr ->
                 val out = NegativeClient(p.apiUrl, token, http, onLyrics = { f, source, ref -> origins.saved(f.path, source, ref) }).create(text, dest) { st ->
+                    followNegative(st)
                     _negative.value = st
                     when (st) {
                         is NegStage.Downloading -> pr.set(st.percent, 100)
@@ -1310,6 +1379,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         else -> Unit
                     }
                 }
+                _negativeWork.value = null
                 when (out) {
                     is NegStage.Done -> Outcome(out, str(R.string.toast_negative_done, out.file.name))
                     is NegStage.Failed -> Outcome(out, out.message ?: out.error.name, ok = false)

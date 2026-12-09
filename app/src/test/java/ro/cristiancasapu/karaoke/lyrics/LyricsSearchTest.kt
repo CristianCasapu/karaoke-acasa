@@ -283,4 +283,27 @@ class LyricsSearchTest {
         assertEquals(SearchResult.NothingNew, ask(revised("bbbb", "2026-12-09T10:00:00Z"), "bbbb"))
         assertEquals(SearchResult.NothingNew, ask(revised("bbbb", null), "aaaa"))
     }
+
+
+    /**
+     * #58 (server: `timing_fits`): synced lyrics whose times were made for a recording of another length are never
+     * saved without being looked at; the same text without times, or times that fit, is saved as before.
+     */
+    @Test
+    fun timesThatDoNotFitWaitToBeChosen(): Unit = runBlocking {
+        fun timed(fits: Boolean?) = version("1", "Unu\nDoi", "artist_title", synced = true).let {
+            it.copy(timingRaw = fits?.let { f -> JsonPrimitive(f) })
+        }
+        for (attended in listOf(true, false)) {
+            val s = song()
+            assertTrue("$attended", find(Fake(found(timed(false))), s, attended) is SearchResult.Choose)
+            assertFalse(Sidecar.lrc(s).exists())
+            s.delete()
+        }
+        for (fits in listOf(true, null)) {
+            val s = song()
+            assertTrue("$fits", find(Fake(found(timed(fits))), s, attended = true) is SearchResult.Saved)
+            Sidecar.lrc(s).delete(); s.delete()
+        }
+    }
 }

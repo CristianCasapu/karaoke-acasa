@@ -491,6 +491,7 @@
     <string name="stage_store">Mă uit în biblioteca de versuri…</string>
     <string name="stage_artist_title">Caut după artist și titlu…</string>
     <string name="stage_title_only">Caut doar după titlu…</string>
+    <string name="stage_canonical">Caut sub alt nume al piesei…</string>
     <string name="stage_web">Caut pe internet…</string>
     <string name="stage_ai">Întreb asistentul AI…</string>
     <string name="stage_credits">Caut autorii versurilor…</string>
@@ -530,4 +531,5 @@
     </plurals>
     <string name="live_percent">%1$d%%</string>
     <string name="live_percent_eta">%1$d%% · %2$s</string>
+    <string name="version_times_off">timpii pot fi decalați</string>
 </resources>

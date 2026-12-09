@@ -17,6 +17,7 @@ import ro.cristiancasapu.karaoke.lyrics.Lrc
 import ro.cristiancasapu.karaoke.lyrics.LrcDoc
 import ro.cristiancasapu.karaoke.lyrics.LrcLine
 import java.io.File
+import ro.cristiancasapu.karaoke.progress.ServerActivity
 import java.io.IOException
 import java.net.URLDecoder
 import kotlin.math.roundToLong
@@ -24,8 +25,9 @@ import kotlin.math.roundToLong
 enum class NegError { BAD_LINK, OFFLINE, UNAUTHORIZED, SERVER }
 
 sealed interface NegStage {
-    data class Downloading(val percent: Int) : NegStage
-    data class Separating(val percent: Int) : NegStage
+    /** [activity]: what the server says it is doing (#58); null from a server that does not say. */
+    data class Downloading(val percent: Int, val activity: ServerActivity? = null) : NegStage
+    data class Separating(val percent: Int, val activity: ServerActivity? = null) : NegStage
     data object Saving : NegStage
     data class Done(val file: File) : NegStage
     data class Failed(val error: NegError, val message: String? = null) : NegStage
@@ -42,7 +44,7 @@ object Links {
 @Serializable private data class Err(val code: String = "", val message: String = "")
 @Serializable private data class ErrWrap(val error: Err? = null)
 @Serializable private data class Meta(val title: String = "", val artist: String? = null)
-@Serializable private data class Inst(val status: String, val progress: Int = 0, val error: Err? = null)
+@Serializable private data class Inst(val status: String, val progress: Int = 0, val error: Err? = null, val activity: kotlinx.serialization.json.JsonElement? = null)
 
 @Serializable
 private data class JobLyrics(
@@ -62,6 +64,7 @@ private data class Job(
     val meta: Meta? = null,
     val lyrics: JobLyrics? = null,
     val instrumental: Inst? = null,
+    val activity: kotlinx.serialization.json.JsonElement? = null,
 )
 
 private class Stop(val stage: NegStage.Failed) : Exception()
@@ -97,7 +100,7 @@ class NegativeClient(
         var wait = 1_000L
         while (job.status != "done") {
             if (job.status == "failed") throw Stop(NegStage.Failed(NegError.SERVER, job.error?.message))
-            onStage(NegStage.Downloading(job.progress))
+            onStage(NegStage.Downloading(job.progress, ServerActivity.from(job.activity)))
             pause(wait)
             wait = (wait * 3 / 2).coerceAtMost(5_000)
             job = call(get("/api/v1/jobs/${job.id}"))
@@ -107,7 +110,7 @@ class NegativeClient(
         while (job.instrumental?.status != "done") {
             val inst = job.instrumental
             if (inst == null || inst.status == "failed") throw Stop(NegStage.Failed(NegError.SERVER, inst?.error?.message))
-            onStage(NegStage.Separating(inst.progress))
+            onStage(NegStage.Separating(inst.progress, ServerActivity.from(inst.activity)))
             pause(wait)
             wait = (wait * 3 / 2).coerceAtMost(15_000)
             job = call(get("/api/v1/jobs/${job.id}"))

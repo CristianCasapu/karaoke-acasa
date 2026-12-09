@@ -70,7 +70,9 @@ object LyricsSearch {
         if (withContext(Dispatchers.IO) { repo.hasFile(audio) }) return SearchResult.Choose(usable.map { it.first })
         val first = usable.first().first
         val alone = usable.size == 1
-        if ((alone && !first.byTitleOnly) || (!attended && first.sureMatch)) {
+        // Times made for a recording of another length (#58, the server's `timing_fits`) are looked at before they are kept.
+        val offTimes = first.lyrics.synced && first.timingFits == false
+        if (!offTimes && ((alone && !first.byTitleOnly) || (!attended && first.sureMatch))) {
             val saved = repo.choose(audio, first.lyrics)
             return if (saved.lyrics != null) SearchResult.Saved(saved, first) else SearchResult.NotFound
         }

@@ -122,6 +122,8 @@ fun PlayerScreen(
     onWriteLyrics: (() -> Unit)? = null,
     /** #57: "Raportează versurile"; null when the lyrics on screen are not to be reported (none, a link, the user's own). */
     report: ReportUi? = null,
+    /** #58: the lyrics search as the server tells it (null: none runs, or nothing to show). */
+    lyricsWork: ro.cristiancasapu.karaoke.progress.LiveWork? = null,
 ) {
     var position by remember { mutableLongStateOf(0L) }
     var starsDialog by remember { mutableStateOf(false) }
@@ -171,7 +173,7 @@ fun PlayerScreen(
             val panel: @Composable (Modifier) -> Unit = { m ->
                 LyricsPanel(
                     lyrics, fontSp, karaoke, current, onFontChange, onKaraokeChange, onSearchAgain, onEdit,
-                    m.testTag("lyrics-area"), manualGuess, onManualSearch, versions, dialogs, onWriteLyrics,
+                    m.testTag("lyrics-area"), manualGuess, onManualSearch, versions, dialogs, onWriteLyrics, lyricsWork,
                 )
             }
             // The two rating buttons with text get a row only where it costs the lyrics nothing (spec „Favorite și stele”).

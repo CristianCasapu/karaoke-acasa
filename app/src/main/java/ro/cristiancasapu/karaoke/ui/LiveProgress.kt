@@ -12,7 +12,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,6 +58,7 @@ object StageTexts {
         "store" -> R.string.stage_store
         "artist_title", "providers" -> R.string.stage_artist_title
         "title_only" -> R.string.stage_title_only
+        "canonical" -> R.string.stage_canonical
         "web_search" -> R.string.stage_web
         "ai" -> R.string.stage_ai
         "credits" -> R.string.stage_credits
@@ -87,9 +91,10 @@ fun LiveProgress(live: LiveWork, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val activity by live.activity.collectAsState()
     // Re-read about every frame while on screen (in tests the clock is read once).
-    val now by produceState(live.now(), live, activity) {
-        value = live.now()
-        while (true) withInfiniteAnimationFrameMillis { value = live.now() }
+    var now by remember(live) { mutableLongStateOf(live.now()) }
+    LaunchedEffect(live, activity) {
+        now = live.now()
+        while (true) withInfiniteAnimationFrameMillis { now = live.now() }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(StageTexts.text(ctx, live.kind, activity), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)

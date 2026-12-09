@@ -56,6 +56,8 @@ fun NegativeScreen(
     onStart: (String, File) -> Unit,
     onPlay: () -> Unit,
     onBack: () -> Unit,
+    /** #58: the stage as the server tells it; null: the stage's own percent. */
+    work: ro.cristiancasapu.karaoke.progress.LiveWork? = null,
 ) {
     BackHandler(onBack = onBack)
     var link by remember(initialLink) { mutableStateOf(initialLink) }
@@ -104,9 +106,9 @@ fun NegativeScreen(
 
                 when (stage) {
                     null -> {}
-                    is NegStage.Downloading -> Progress(stringResource(R.string.neg_downloading, stage.percent), stage.percent)
+                    is NegStage.Downloading -> if (work != null) LiveProgress(work, Modifier.fillMaxWidth()) else Progress(stringResource(R.string.neg_downloading, stage.percent), stage.percent)
                     is NegStage.Separating -> {
-                        Progress(stringResource(R.string.neg_separating, stage.percent), stage.percent)
+                        if (work != null) LiveProgress(work, Modifier.fillMaxWidth()) else Progress(stringResource(R.string.neg_separating, stage.percent), stage.percent)
                         Text(stringResource(R.string.neg_wait), style = MaterialTheme.typography.titleMedium)
                     }
                     NegStage.Saving -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

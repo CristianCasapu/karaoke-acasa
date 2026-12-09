@@ -39,10 +39,7 @@ data class ApiLyrics(
     /** 0.10.0 (#57): the server's name for this text, and the date of the owner's correction; raw, like the rest. */
     @kotlinx.serialization.SerialName("ref") val refRaw: JsonElement? = null,
     @kotlinx.serialization.SerialName("revised_at") val revisedRaw: JsonElement? = null,
-    /** #58: false when the version's times were made for a recording of another length; null when it cannot be told. */
-    @kotlinx.serialization.SerialName("timing_fits") val timingRaw: JsonElement? = null,
 ) {
-    val timingFits: Boolean? get() = (timingRaw as? JsonPrimitive)?.takeIf { !it.isString }?.content?.let { if (it == "true") true else if (it == "false") false else null }
     val ref: String? get() = (refRaw as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
     @Suppress("PropertyName")
     val revised_at: String? get() = (revisedRaw as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
@@ -75,7 +72,10 @@ data class ApiVersion(
     val lyrics: ApiLyrics,
     /** 0.9.0: how the version was found; raw, see [ApiLyrics]. */
     val match: JsonElement? = null,
+    /** #58 (server 0.12.0): false when the version's times were made for a recording of another length; null when it cannot be told. */
+    @kotlinx.serialization.SerialName("timing_fits") val timingRaw: JsonElement? = null,
 ) {
+    val timingFits: Boolean? get() = (timingRaw as? JsonPrimitive)?.takeIf { !it.isString }?.content?.let { if (it == "true") true else if (it == "false") false else null }
     /** Found with the artist and the title asked for: the only match saved with nobody there to choose (D-0009). */
     val sureMatch: Boolean get() = (match as? JsonPrimitive)?.takeIf { it.isString }?.content == "artist_title"
 
@@ -218,6 +218,19 @@ class LyricsApi(
             VersionsResult.Failed(ApiResult.Error("răspuns invalid"))
         } catch (e: IllegalArgumentException) {
             VersionsResult.Failed(ApiResult.Error("răspuns invalid"))
+        }
+    }
+
+    /** `GET /api/v1/activity/stats`: how long each step usually takes on the server; null when it cannot be had. */
+    suspend fun activityStats(): ro.cristiancasapu.karaoke.progress.ServerStats? = withContext(Dispatchers.IO) {
+        val url = "$baseUrl/api/v1/activity/stats".toHttpUrlOrNull() ?: return@withContext null
+        try {
+            val r = client.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).answer()
+            if (r.code == 200) ro.cristiancasapu.karaoke.progress.ServerStats.from(json.parseToJsonElement(r.body)) else null
+        } catch (e: IOException) {
+            null
+        } catch (e: SerializationException) {
+            null
         }
     }
 

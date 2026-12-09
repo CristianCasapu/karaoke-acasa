@@ -234,6 +234,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
                 onShareLyrics = local?.let { p -> { vm.shareLyrics(p) } },
                 onShareAudio = local?.let { p -> { vm.shareAudio(p, negativeNow) } },
                 negative = negativeNow,
+                lyricsWork = vm.lyricsWork.collectAsState().value,
                 onWriteLyrics = local?.let { p -> { vm.screen.value = Screen.Editor.empty(p, Screen.Player) } },
                 // #57: any lyrics of a song on the device can be reported, except the ones the user wrote himself.
                 report = vm.lyricsOrigin.collectAsState().value.let { o ->
@@ -340,6 +341,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
                 roots = roots,
                 onStart = { link, dir -> vm.startNegative(link, dir) }, onPlay = { vm.playNegative() },
                 onBack = { vm.screen.value = Screen.Library },
+                work = vm.negativeWork.collectAsState().value,
             )
         }
         Screen.About -> AboutScreen(firstTime = false, onClose = { vm.screen.value = Screen.Library }, extra = extraAbout)

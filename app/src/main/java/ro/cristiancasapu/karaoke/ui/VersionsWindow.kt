@@ -162,6 +162,7 @@ private fun VersionCards(list: List<ApiVersion>, onOpen: (ApiVersion) -> Unit) {
                         stringResource(R.string.version_same_artist).takeIf { v.same_artist },
                         sourceText(v.lyrics.source),
                         stringResource(R.string.version_corrected).takeIf { v.lyrics.revised_at != null },
+                        stringResource(R.string.version_times_off).takeIf { v.lyrics.synced && v.timingFits == false },
                     )
                     Text(tags.joinToString(" · "), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     val preview = remember(v) { preview(v) }

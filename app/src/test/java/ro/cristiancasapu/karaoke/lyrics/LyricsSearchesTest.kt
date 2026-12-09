@@ -27,7 +27,7 @@ class LyricsSearchesTest {
 
     @After fun stop() = server.shutdown()
 
-    private val versions = """[{"id":"1","artist":"Orizont","title":"Acasă","lyrics":{"source":"lrclib","synced":false,"text":"Unu\nDoi","ref":"aaaa","timing_fits":null}}]"""
+    private val versions = """[{"id":"1","artist":"Orizont","title":"Acasă","lyrics":{"source":"lrclib","synced":false,"text":"Unu\nDoi","ref":"aaaa"},"timing_fits":false}]"""
     private fun state(status: String, activity: String = "null", versions: String = "null", error: String = "null") =
         MockResponse().setBody("""{"id":"s1","status":"$status","activity":$activity,"versions":$versions,"error":$error}""")
 
@@ -40,6 +40,7 @@ class LyricsSearchesTest {
         server.enqueue(state("done", """{"stage":"done","progress":100}""", versions))
         val r = search() as VersionsResult.Found
         assertEquals("Unu\nDoi", r.versions.single().lyrics.text)
+        assertEquals(false, r.versions.single().timingFits)
         assertEquals(listOf("meta", "artist_title", "done"), seen.map { it.stage })
         assertEquals(1, seen[1].found)
         val post = server.takeRequest()
@@ -136,5 +137,32 @@ class LyricsSearchesTest {
         val r = a.versionsStepped("A", "T", null, null, null) {}
         assertTrue((r as VersionsResult.Failed).problem is ApiResult.Error)
         assertTrue("asked ${server.requestCount} times", server.requestCount in 30..90)
+    }
+
+
+    /** `GET /activity/stats`: how long each step usually takes on the server, for the estimate before its first answer. */
+    @Test
+    fun theServersStatisticsAreRead() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"stages":[
+            {"kind":"search","stage":"artist_title","machine":null,"per_minute":false,"samples":20,"share":1.0,"p50_seconds":3.0,"p90_seconds":6.0},
+            {"kind":"search","stage":"title_only","machine":null,"per_minute":false,"samples":9,"share":0.5,"p50_seconds":4.0,"p90_seconds":8.0},
+            {"kind":"instrumental","stage":"separating","machine":null,"per_minute":true,"samples":12,"share":1.0,"p50_seconds":20.0,"p90_seconds":30.0},
+            {"kind":"instrumental","stage":"separating","machine":"windows","per_minute":true,"samples":12,"share":1.0,"p50_seconds":90.0,"p90_seconds":99.0},
+            {"kind":"instrumental","stage":"encode","machine":null,"per_minute":false,"samples":0,"share":1.0,"p50_seconds":5.0,"p90_seconds":6.0},
+            {"kind":"job","stage":"x","share":"mult","p50_seconds":null}, 7, {"kind":"job"}
+        ], "nou": 1}"""))
+        val st = api().activityStats()!!
+        assertEquals("/api/v1/activity/stats", server.takeRequest().path)
+        // The sum of what each step usually takes, weighed by how often the work goes through it.
+        assertEquals(5.0, st.typical("search", minutes = 3.0)!!, 0.01)
+        // Per minute of music where the server says so; the rows of one machine are left out when there is a general one.
+        assertEquals(65.0, st.typical("instrumental", minutes = 3.0)!!, 0.01)
+        assertEquals(null, st.typical("job", minutes = 3.0))
+        assertEquals(null, st.typical("transcription", minutes = 3.0))
+        // A server without the route, or an answer that cannot be read: no statistics, never an error.
+        server.enqueue(MockResponse().setResponseCode(404))
+        assertEquals(null, api().activityStats())
+        server.enqueue(MockResponse().setBody("<html>"))
+        assertEquals(null, api().activityStats())
     }
 }

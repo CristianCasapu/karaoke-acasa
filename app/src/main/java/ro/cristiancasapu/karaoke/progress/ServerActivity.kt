@@ -40,7 +40,7 @@ data class ServerActivity(
 }
 
 /**
- * How long each kind of work took on this device, in seconds (for a negative: per minute of music): the estimate
+ * How long each kind of work took on this device, in seconds: the estimate
  * when the server gives none. The median of the last [KEEP] runs; one "kind<TAB>seconds" line each.
  */
 class DurationStats(private val file: File) {
