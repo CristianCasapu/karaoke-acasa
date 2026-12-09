@@ -172,8 +172,22 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
     fun seekTo(ms: Long) = controller?.seekTo(ms)
     fun back10() = controller?.seekBack()
     fun fwd10() = controller?.seekForward()
-    fun previous() = controller?.seekToPreviousMediaItem()
-    fun next() = controller?.seekToNextMediaItem()
+    private val transport = Transport { autoPlay }
+
+    private fun queueOf(c: MediaController) = object : Transport.Queue {
+        override val count get() = c.mediaItemCount
+        override val nextIndex get() = c.nextMediaItemIndex.takeIf { it != androidx.media3.common.C.INDEX_UNSET }
+        override val previousIndex get() = c.previousMediaItemIndex.takeIf { it != androidx.media3.common.C.INDEX_UNSET }
+        override fun goTo(index: Int) = c.seekToDefaultPosition(index)
+        override fun toStart() = c.seekTo(0)
+        override fun play() = c.play()
+        override fun pause() = c.pause()
+    }
+
+    /** Owner, 2026-12-09: always active, round at the ends of the folder, and "Redare automată" decides whether it plays. */
+    fun previous() { controller?.let { transport.previous(queueOf(it)) } }
+    fun next() { controller?.let { transport.next(queueOf(it)) } }
+    fun restart() { controller?.let { transport.restart(queueOf(it)) } }
 
     fun release() { future?.let { MediaController.releaseFuture(it) } }
 }

@@ -25,9 +25,14 @@ enum class PlayMode {
         CURRENT_ONLY -> Plan(Player.REPEAT_MODE_OFF, shuffle = false, onlyCurrent = true)
     }
 
-    /** The queue given to the player, and where it starts. */
-    fun <T> queue(items: List<T>, start: Int): Pair<List<T>, Int> =
-        if (this == CURRENT_ONLY) listOf(items[start]) to 0 else items to start
+    /**
+     * The queue given to the player, and where it starts: the whole folder in every mode (owner, 2026-12-09: "next"
+     * and "previous" stay active in "Doar asta" too; its stop at the end is [AutoPlayFollower]'s).
+     */
+    fun <T> queue(items: List<T>, start: Int): Pair<List<T>, Int> = items to start
+
+    /** The player's "La finalul piesei" button: the next mode, round (owner, 2026-12-09). */
+    fun following(): PlayMode = entries[(ordinal + 1) % entries.size]
 
     companion object {
         fun parse(s: String?): PlayMode = entries.firstOrNull { it.name == s } ?: NEXT

@@ -14,10 +14,10 @@ class PlayModeTest {
     }
 
     @Test
-    fun onlyTheCurrentSongIsQueuedInCurrentOnlyMode() {
+    fun everyModeQueuesTheWholeFolder() {
+        // Owner, 2026-12-09: "next" and "previous" stay active in "Doar asta" too; the end is the follower's.
         val q = listOf("a", "b", "c")
-        assertEquals(listOf("b") to 0, PlayMode.CURRENT_ONLY.queue(q, 1))
-        assertEquals(q to 1, PlayMode.NEXT.queue(q, 1))
+        for (m in PlayMode.entries) assertEquals(m.name, q to 1, m.queue(q, 1))
     }
 
     @Test
@@ -25,5 +25,14 @@ class PlayModeTest {
         assertEquals(PlayMode.NEXT, PlayMode.parse(null))
         assertEquals(PlayMode.NEXT, PlayMode.parse("ALTCEVA"))
         assertEquals(PlayMode.SHUFFLE, PlayMode.parse("SHUFFLE"))
+    }
+
+    /** The player's "La finalul piesei" button goes round the modes, one per tap (owner, 2026-12-09). */
+    @Test
+    fun theButtonGoesRoundTheModes() {
+        assertEquals(PlayMode.REPEAT_ONE, PlayMode.NEXT.following())
+        assertEquals(PlayMode.SHUFFLE, PlayMode.REPEAT_ONE.following())
+        assertEquals(PlayMode.CURRENT_ONLY, PlayMode.SHUFFLE.following())
+        assertEquals(PlayMode.NEXT, PlayMode.CURRENT_ONLY.following())
     }
 }

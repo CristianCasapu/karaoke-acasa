@@ -57,9 +57,9 @@ class PlaybackService : MediaSessionService() {
         player.addListener(autoPlay)
         scope.launch {
             ro.cristiancasapu.karaoke.settings.Settings(applicationContext).prefs
-                .map { it.autoPlay }.distinctUntilChanged()
+                .map { it.autoPlay to (it.playMode == PlayMode.CURRENT_ONLY) }.distinctUntilChanged()
                 .catch { }
-                .collect { autoPlay.prefChanged(it) }
+                .collect { (on, onlyCurrent) -> autoPlay.prefChanged(on, onlyCurrent) }
         }
     }
 

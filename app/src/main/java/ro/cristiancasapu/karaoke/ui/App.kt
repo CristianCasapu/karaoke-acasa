@@ -235,6 +235,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
                 onShareAudio = local?.let { p -> { vm.shareAudio(p, negativeNow) } },
                 negative = negativeNow,
                 lyricsWork = vm.lyricsWork.collectAsState().value,
+                playback = PlaybackUi(prefs.autoPlay, prefs.playMode, onAutoPlay = { vm.setAutoPlay(it) }, onMode = { vm.setPlayMode(it) }),
                 onWriteLyrics = local?.let { p -> { vm.screen.value = Screen.Editor.empty(p, Screen.Player) } },
                 // #57: any lyrics of a song on the device can be reported, except the ones the user wrote himself.
                 report = vm.lyricsOrigin.collectAsState().value.let { o ->

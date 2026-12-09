@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -124,8 +125,12 @@ fun PlayerScreen(
     report: ReportUi? = null,
     /** #58: the lyrics search as the server tells it (null: none runs, or nothing to show). */
     lyricsWork: ro.cristiancasapu.karaoke.progress.LiveWork? = null,
+    /** Owner, 2026-12-09: "Redare automată" and "La finalul piesei" at the top (null: not shown). */
+    playback: PlaybackUi? = null,
 ) {
     var position by remember { mutableLongStateOf(0L) }
+    var said by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(said) { if (said != null) { delay(SAID_MS); said = null } }
     var starsDialog by remember { mutableStateOf(false) }
     if (starsDialog && onRate != null) {
         StarsDialog(starsTitle(now.label), stars, onSave = { onRate(it); starsDialog = false }, onDismiss = { starsDialog = false })
@@ -182,7 +187,7 @@ fun PlayerScreen(
             val controls: @Composable (Modifier) -> Unit = { m ->
                 Controls(
                     now, player, position, { position = it }, onBack, menu, m, big = big, info = info, volume = volume, onVolume = onVolume,
-                    rating = RatingUi(stars, onRate, ratingRow),
+                    rating = RatingUi(stars, onRate, ratingRow), playback = playback, onSaid = { said = it },
                 )
             }
             if (wide) {
@@ -200,6 +205,7 @@ fun PlayerScreen(
                     controls(Modifier.weight(1f - share).fillMaxWidth())
                 }
             }
+            said?.let { SaidBanner(it, Modifier.align(Alignment.BottomCenter)) }
         }
     }
     }
@@ -217,10 +223,22 @@ private val TRANSPORT_GAP = 8.dp
 /** The five transport buttons (play is 1.25×) fit in one row of [width]. */
 internal fun transportInOneRow(btn: Dp, width: Dp) = width >= btn * 4 + btn * 1.25f + TRANSPORT_GAP * 4
 
+/**
+ * "De la început" fits in that row too (owner, 2026-12-09). Where only the five fit, it goes at the start of the
+ * seek bar instead of a row of its own: the lyrics keep their room.
+ */
+internal fun restartInTransport(btn: Dp, width: Dp) = width >= btn * 5 + btn * 1.25f + TRANSPORT_GAP * 5
+
+/** The height of the seek bar's row: a button's, when "De la început" sits in it. */
+private fun seekRowHeight(btn: Dp, width: Dp) = if (transportInOneRow(btn, width) && !restartInTransport(btn, width)) maxOf(48.dp, btn) else 48.dp
+
+/** How long the sentence after a tap on a playback button stays. */
+private const val SAID_MS = 3000L
+
 /** The height the upright controls take: top row, seek bar, transport in one or two rows, volume, gaps (final review #3). */
 internal fun uprightControlsNeed(btn: Dp, width: Dp, hasVolume: Boolean): Dp {
     val transport = if (transportInOneRow(btn, width)) btn * 1.25f else btn * 1.25f + TRANSPORT_GAP + btn
-    return btn + 48.dp + transport + (if (hasVolume) TOUCH else 0.dp) + 24.dp
+    return btn + seekRowHeight(btn, width) + transport + (if (hasVolume) TOUCH else 0.dp) + 24.dp
 }
 
 @Composable
@@ -237,6 +255,8 @@ private fun Controls(
     volume: ro.cristiancasapu.karaoke.player.VolumeLevel? = null,
     onVolume: (Int) -> Unit = {},
     rating: RatingUi = RatingUi(null, null, false),
+    playback: PlaybackUi? = null,
+    onSaid: (String) -> Unit = {},
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
@@ -245,9 +265,18 @@ private fun Controls(
     val pad = if (big) 24.dp else CONTROLS_PAD
     val btn: Dp = maxOf(TOUCH, ui.button)
     val gap = TRANSPORT_GAP
-    // Five buttons in a row when they fit; otherwise previous/play/next above and the 10-second jumps below.
+    // Six buttons in a row when they fit; five, with "De la început" by the seek bar; otherwise previous/play/next above,
+    // "De la început" and the 10-second jumps below.
     val oneRow = transportInOneRow(btn, maxWidth - pad * 2)
+    val restartBySeek = oneRow && !restartInTransport(btn, maxWidth - pad * 2)
     val topRoom = maxWidth - pad * 2
+    // The two playback buttons (owner, 2026-12-09) say their word where the top row has room for it: next to ⋮ on the
+    // big layout (else on a row of their own right under it), and only while the title keeps 220 dp otherwise.
+    val widths = rememberToggleWidths()
+    val inline = if (big) topRoom >= btn * 2 + widths.words else topRoom >= btn * 4 + widths.words + 220.dp
+    val ownRow = big && !inline && topRoom >= widths.words
+    val toggles = when { playback == null -> 0.dp; inline -> widths.words; else -> togglesIconsWidth(btn) }
+    val togglesRow: @Composable () -> Unit = { if (!ownRow) playback?.let { PlaybackToggles(it, inline, widths, onSaid) } }
     Column(
         // Big: nothing scrolls, the cover takes what is left; otherwise the column scrolls if it must.
         (if (big) Modifier.fillMaxSize() else Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
@@ -260,7 +289,11 @@ private fun Controls(
             Row(Modifier.fillMaxWidth()) {
                 TouchIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up), onBack)
                 Spacer(Modifier.weight(1f))
+                togglesRow()
                 menu()
+            }
+            if (ownRow) playback?.let { p ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { PlaybackToggles(p, true, widths, onSaid) }
             }
             // The cover found for the song (Task 15), else the app's gradient.
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -286,7 +319,7 @@ private fun Controls(
                 TouchIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up), onBack)
                 val heart = rating.onRate != null && !rating.row
                 // The small cover gives way to the heart where the title would be left too little room.
-                if (!heart || topRoom >= btn * 4 + 10.dp + 120.dp) {
+                if (!heart || topRoom >= btn * 4 + 10.dp + 120.dp + toggles) {
                     CoverArt(now.path?.let { java.io.File(it) }, Modifier.size(ui.button), 12.dp, ui.icon, maxPx = 192)
                 }
                 Spacer(Modifier.width(10.dp))
@@ -298,6 +331,7 @@ private fun Controls(
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
+                togglesRow()
                 if (heart) LoveToggle(rating.stars, rating.onRate!!)
                 menu()
             }
@@ -323,7 +357,10 @@ private fun Controls(
                 colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.25f)),
             )
         }
+        // Previous, next and "De la început" work whenever a song is loaded: at the ends they go round (owner, 2026-12-09).
+        val song = now.path != null
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (restartBySeek) Tonal(Icons.Filled.Replay, R.string.restart, btn, song) { player.restart() }
             Text(formatTime(position), fontSize = ui.label)
             seek(Modifier.weight(1f))
             Text(formatTime(now.durationMs), fontSize = ui.label)
@@ -343,19 +380,21 @@ private fun Controls(
         }
         if (oneRow) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                Tonal(Icons.Filled.SkipPrevious, R.string.previous, btn, now.hasPrevious) { player.previous() }
+                Tonal(Icons.Filled.SkipPrevious, R.string.previous, btn, song) { player.previous() }
+                if (!restartBySeek) Tonal(Icons.Filled.Replay, R.string.restart, btn, song) { player.restart() }
                 Tonal(Icons.Filled.Replay10, R.string.back10, btn) { player.back10() }
                 play()
                 Tonal(Icons.Filled.Forward10, R.string.fwd10, btn) { player.fwd10() }
-                Tonal(Icons.Filled.SkipNext, R.string.next, btn, now.hasNext) { player.next() }
+                Tonal(Icons.Filled.SkipNext, R.string.next, btn, song) { player.next() }
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                Tonal(Icons.Filled.SkipPrevious, R.string.previous, btn, now.hasPrevious) { player.previous() }
+                Tonal(Icons.Filled.SkipPrevious, R.string.previous, btn, song) { player.previous() }
                 play()
-                Tonal(Icons.Filled.SkipNext, R.string.next, btn, now.hasNext) { player.next() }
+                Tonal(Icons.Filled.SkipNext, R.string.next, btn, song) { player.next() }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Tonal(Icons.Filled.Replay, R.string.restart, btn, song) { player.restart() }
                 Tonal(Icons.Filled.Replay10, R.string.back10, btn) { player.back10() }
                 Tonal(Icons.Filled.Forward10, R.string.fwd10, btn) { player.fwd10() }
             }

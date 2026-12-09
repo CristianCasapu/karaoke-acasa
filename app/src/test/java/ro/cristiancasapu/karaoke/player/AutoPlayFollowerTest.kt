@@ -97,4 +97,23 @@ class AutoPlayFollowerTest {
         org.junit.Assert.assertTrue(PlayerConnection.playsAtOnce(autoPlay = false, asked = true))
         org.junit.Assert.assertTrue(PlayerConnection.playsAtOnce(autoPlay = true, asked = false))
     }
+
+    /**
+     * Owner, 2026-12-09: "Doar asta" no longer queues a single song (so "next" and "previous" stay active); the player
+     * stops at the end of the song and stays on it, at its start, whatever "Redare automată" says.
+     */
+    @Test
+    fun onlyThisSongStopsAndStaysOnIt() {
+        for (auto in listOf(true, false)) {
+            calls.clear()
+            f.prefChanged(auto, onlyCurrent = true)
+            assertEquals(listOf("pauseAtEnd=true"), calls)
+            calls.clear()
+            ended()
+            assertEquals("$auto", listOf("toStart"), calls)
+        }
+        calls.clear()
+        f.prefChanged(true, onlyCurrent = false)
+        assertEquals(listOf("pauseAtEnd=false"), calls)
+    }
 }

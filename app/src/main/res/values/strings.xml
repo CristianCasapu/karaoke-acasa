@@ -192,6 +192,17 @@
     <string name="settings_autoplay">Redare automată</string>
     <string name="settings_autoplay_hint">Oprită: fiecare piesă se încarcă și așteaptă să apeși Play.</string>
     <string name="play_mode_title">La finalul piesei</string>
+    <string name="restart">De la început</string>
+    <string name="auto_word_on">Automat</string>
+    <string name="auto_word_off">Cu Play</string>
+    <string name="auto_desc">Redare automată: %1$s</string>
+    <string name="auto_said_on">Redare automată pornită: piesele încep singure.</string>
+    <string name="auto_said_off">Redare automată oprită: fiecare piesă așteaptă Play.</string>
+    <string name="mode_word_next">Următoarea</string>
+    <string name="mode_word_repeat">Repetă</string>
+    <string name="mode_word_shuffle">Aleatoriu</string>
+    <string name="mode_word_current">Doar asta</string>
+    <string name="mode_said">La finalul piesei: %1$s</string>
     <string name="play_mode_next">Începe următoarea piesă</string>
     <string name="play_mode_repeat">Repetă aceeași piesă</string>
     <string name="play_mode_shuffle">Aleatoriu</string>

@@ -129,7 +129,8 @@ class ScreenLayoutTest {
 
     @Test @Config(qualifiers = "w360dp-h640dp-port")
     fun settingsShowNoNoteWhenTheChosenShareFits() {
-        settingsAt(UiStep.SMALL, 60)
+        // 2026-12-09: "De la început" by the seek bar makes that row a button tall (+8 dp): 59% fits here, not 60%.
+        settingsAt(UiStep.SMALL, 55)
         rule.onNodeWithText("versurile primesc", substring = true).assertDoesNotExist()
     }
 

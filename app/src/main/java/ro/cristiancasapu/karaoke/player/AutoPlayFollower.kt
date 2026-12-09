@@ -21,14 +21,22 @@ class AutoPlayFollower(private val ops: Ops) : Player.Listener {
     }
 
     private var autoPlay = true
+    private var onlyCurrent = false
 
-    fun prefChanged(autoPlay: Boolean) {
+    /**
+     * [onlyCurrent]: "La finalul piesei: Doar asta" (owner, 2026-12-09). The whole folder stays queued, so "next" and
+     * "previous" work; the player stops at the end of the song and stays on it, whatever "Redare automată" says.
+     */
+    fun prefChanged(autoPlay: Boolean, onlyCurrent: Boolean = false) {
         this.autoPlay = autoPlay
-        ops.pauseAtEnd(!autoPlay)
+        this.onlyCurrent = onlyCurrent
+        ops.pauseAtEnd(!autoPlay || onlyCurrent)
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-        if (autoPlay || playWhenReady || reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) return
+        if (playWhenReady || reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) return
+        if (onlyCurrent) { ops.toStart(); return }
+        if (autoPlay) return
         // The song ended and the player paused on its last moment: load what comes next, at its start.
         if (!ops.repeatOne() && ops.hasNext()) ops.toNext() else ops.toStart()
     }
