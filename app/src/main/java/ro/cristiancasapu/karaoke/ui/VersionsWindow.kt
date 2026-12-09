@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,8 +73,11 @@ fun VersionsWindow(versions: List<ApiVersion>, replacesEdited: Boolean, onChoose
     Dialog(
         onDismissRequest = { if (open != null) openId = null else onDismiss() },
         // A stray touch beside the window must not lose the list: it closes with "Renunță" or Back.
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, decorFitsSystemWindows = false),
     ) {
+        // The whole screen, bars and cutout included, so nothing pushes the window off it (owner's phone, 2026-12-09).
+        val window = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        androidx.compose.runtime.SideEffect { window?.let(WholeScreenWindow::apply) }
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             // A phone, upright or sideways, gives the window the whole screen: the verses need the room.
             val full = maxWidth < 600.dp || maxHeight < 480.dp
@@ -81,7 +87,9 @@ fun VersionsWindow(versions: List<ApiVersion>, replacesEdited: Boolean, onChoose
                 // Plain surface and opaque cards: the colours ThemeContrastTest measures, with nothing mixed in.
                 color = MaterialTheme.colorScheme.surface,
             ) {
-                VersionsContent(versions, open, replacesEdited, onOpen = { openId = it?.id }, onChoose = onChoose, onDismiss = onDismiss)
+                Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
+                    VersionsContent(versions, open, replacesEdited, onOpen = { openId = it?.id }, onChoose = onChoose, onDismiss = onDismiss)
+                }
             }
         }
     }
