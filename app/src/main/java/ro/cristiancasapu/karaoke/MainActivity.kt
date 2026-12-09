@@ -27,7 +27,10 @@ import ro.cristiancasapu.karaoke.ui.theme.KaraokeTheme
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
 
-    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(ro.cristiancasapu.karaoke.ui.RoLocale.wrap(newBase))
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(newBase)
+        applyOverrideConfiguration(ro.cristiancasapu.karaoke.ui.RoLocale.override())
+    }
 
     /** Android's own question for its trash (#45, D-0005); the answer reaches the view model. */
     private val trashLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { r ->

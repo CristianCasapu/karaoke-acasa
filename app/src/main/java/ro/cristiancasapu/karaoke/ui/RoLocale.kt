@@ -17,6 +17,12 @@ object RoLocale {
         return base.createConfigurationContext(config(base.resources.configuration))
     }
 
+    /**
+     * For the activity: only the language, as an override. Unlike [wrap], whose copy of the configuration is frozen,
+     * the screen then still follows a font or display size changed in Android's settings (emulator test 2026-12-09).
+     */
+    fun override(): Configuration = Configuration().apply { setLocales(LocaleList(RO)) }
+
     /** The tablet's configuration with Romanian as the only language; everything else (size, dark mode, font scale) is kept. */
     fun config(of: Configuration): Configuration = Configuration(of).apply { setLocales(LocaleList(RO)) }
 }
