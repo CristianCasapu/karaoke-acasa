@@ -179,6 +179,8 @@ class LyricsApi(
         /** The server's search ends within a minute (owner's rule); the app waits a little longer than that. */
         const val SEARCH_MAX_MS = 75_000L
         const val SEARCH_POLL_MS = 1_000L
+        const val SEARCH_POLL_NEAR_MS = 300L
+        const val SEARCH_NEAR_SEC = 2.0
         const val SEARCH_BAD_MAX = 5
         val SEARCH_ID = Regex("^[A-Za-z0-9_-]{1,80}$")
     }
@@ -242,7 +244,10 @@ class LyricsApi(
         val status = (o?.get("status") as? JsonPrimitive)?.takeIf { it.isString }?.content
         if (o == null || id.isNullOrBlank() || status == null || !SEARCH_ID.matches(id)) null else SearchState(
             id, status, ServerActivity.from(o["activity"]),
-            (o["versions"] as? kotlinx.serialization.json.JsonArray)?.let { json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(ApiVersion.serializer()), it) },
+            // One by one: a version the app cannot read does not take the others with it.
+            (o["versions"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { v ->
+                try { json.decodeFromJsonElement(ApiVersion.serializer(), v) } catch (e: SerializationException) { null } catch (e: IllegalArgumentException) { null }
+            },
             ((o["error"] as? kotlinx.serialization.json.JsonObject)?.get("code") as? JsonPrimitive)?.takeIf { it.isString }?.content,
         )
     } catch (e: SerializationException) {
@@ -278,7 +283,10 @@ class LyricsApi(
         when (first.code) {
             404, 405 -> { steppedOff.set(true); return@withContext versions(artist, title, durationSec, rawTitle, lyricist) }
             200, 201, 202 -> Unit
-            else -> return@withContext VersionsResult.Failed(first.problem())
+            // A key that is refused is refused on the old route too.
+            401, 403 -> return@withContext VersionsResult.Failed(first.problem())
+            // Busy (the server takes a few searches at a time) or broken: the old route still finds the lyrics.
+            else -> return@withContext versions(artist, title, durationSec, rawTitle, lyricist)
         }
         // A start that cannot be read: the old way still finds the lyrics.
         var st = searchState(first.body) ?: return@withContext versions(artist, title, durationSec, rawTitle, lyricist)
@@ -297,17 +305,19 @@ class LyricsApi(
                     }
                     "failed" -> {
                         ended = true
-                        return@withContext if (st.errorCode == "LYRICS_NOT_FOUND") VersionsResult.NotFound else VersionsResult.Failed(ApiResult.Error(st.errorCode ?: "eroare"))
+                        // The search broke on the server: the old route is asked before anything is called an error.
+                        return@withContext if (st.errorCode == "LYRICS_NOT_FOUND") VersionsResult.NotFound else versions(artist, title, durationSec, rawTitle, lyricist)
                     }
                 }
                 if (now() >= deadline) return@withContext VersionsResult.Failed(ApiResult.Error("timp depășit"))
-                pause(SEARCH_POLL_MS)
+                // Near the end, sooner: the answer is not left waiting for the next second.
+                pause(if (st.activity?.etaSec?.let { it <= SEARCH_NEAR_SEC } == true) SEARCH_POLL_NEAR_MS else SEARCH_POLL_MS)
                 val a = try { client.newCall(req(one).build()).answer() } catch (e: IOException) { null }
                 val next = when (a?.code) {
                     null -> null
                     200 -> searchState(a.body)
-                    // The server no longer knows the search (it restarted): an error, never "nothing found".
-                    404 -> { ended = true; return@withContext VersionsResult.Failed(ApiResult.Error("căutare pierdută")) }
+                    // The server no longer knows the search (it restarted): asked again the old way, never "nothing found".
+                    404 -> { ended = true; return@withContext versions(artist, title, durationSec, rawTitle, lyricist) }
                     401, 403 -> return@withContext VersionsResult.Failed(a.problem())
                     else -> null
                 }

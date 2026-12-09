@@ -113,4 +113,26 @@ class SmoothProgressTest {
         assertEquals(Eta.Minutes(12), Eta.of(700.0))
         assertNull(Eta.of(null))
     }
+
+    /** Review of #58: no number of the server's can break the bar. */
+    @Test
+    fun oddEstimatesNeverBreakTheBar() {
+        for (eta in listOf(0.0, 1e-320, Double.MIN_VALUE, Double.NaN, Double.POSITIVE_INFINITY, -5.0, 1e300)) {
+            val p = SmoothProgress(startMs = 0)
+            p.sample(0, 50, eta)
+            for (t in listOf(0L, 1L, 1000L, 1_000_000L)) {
+                val f = p.fraction(t)
+                assertTrue("$eta $t $f", f.isFinite() && f >= 0.5f && f <= 0.99f)
+            }
+        }
+    }
+
+    /** When the server stops giving an estimate, the old one is not counted down as if it still held. */
+    @Test
+    fun anEstimateTheServerDroppedIsNotKept() {
+        val p = SmoothProgress(startMs = 0)
+        p.sample(0, 10, 40.0)
+        p.sample(s(5), 12, null)
+        assertNull(p.etaSec(s(6)))
+    }
 }

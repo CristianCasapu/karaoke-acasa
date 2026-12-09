@@ -88,19 +88,60 @@ class LyricsSearchesTest {
         assertEquals(VersionsResult.NotFound, search())
     }
 
+    /**
+     * Review of #58: the new form never loses lyrics the old route would give. Refused at the start (the server
+     * takes four searches at a time), lost by a restart, or broken on the server: the old request is made.
+     */
     @Test
-    fun troubleIsToldAsOnTheOldRoute() = runBlocking {
-        server.enqueue(MockResponse().setResponseCode(401))
-        assertEquals(VersionsResult.Failed(ApiResult.Unauthorized), search())
+    fun whenTheSteppedSearchCannotGoOnTheOldRouteIsAsked() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "5"))
+        server.enqueue(MockResponse().setBody(versions))
+        assertTrue(search() is VersionsResult.Found)
+        server.enqueue(MockResponse().setResponseCode(503))
         server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "20"))
         assertEquals(VersionsResult.Failed(ApiResult.Busy(20)), search())
         server.enqueue(state("running").setResponseCode(202))
         server.enqueue(state("failed", error = """{"code":"INTERNAL","message":"x"}"""))
-        assertTrue((search() as VersionsResult.Failed).problem is ApiResult.Error)
-        // The search was lost by the server (restarted): as an error, never as "nothing found".
+        server.enqueue(MockResponse().setBody(versions))
+        assertTrue(search() is VersionsResult.Found)
         server.enqueue(state("running").setResponseCode(202))
         server.enqueue(MockResponse().setResponseCode(404))
-        assertTrue((search() as VersionsResult.Failed).problem is ApiResult.Error)
+        server.enqueue(MockResponse().setBody(versions))
+        assertTrue(search() is VersionsResult.Found)
+        // The route is still there: the next search is stepped again.
+        server.enqueue(state("done", versions = versions).setResponseCode(202))
+        assertTrue(search() is VersionsResult.Found)
+        repeat(10) { server.takeRequest() }
+        assertEquals("POST", server.takeRequest().method)
+    }
+
+    @Test
+    fun aKeyThatIsRefusedIsNotTriedTwice() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(401))
+        assertEquals(VersionsResult.Failed(ApiResult.Unauthorized), search())
+        server.enqueue(MockResponse().setResponseCode(403))
+        assertEquals(VersionsResult.Failed(ApiResult.Forbidden), search())
+        assertEquals(2, server.requestCount)
+    }
+
+    /** One version the app cannot read does not take the others with it. */
+    @Test
+    fun aBadVersionDoesNotLoseTheOthers() = runBlocking {
+        val mixed = """[{"id":"0","lyrics":7}, 5, ${versions.trim('[', ']')}]"""
+        server.enqueue(state("done", versions = mixed).setResponseCode(202))
+        assertEquals("Unu\nDoi", (search() as VersionsResult.Found).versions.single().lyrics.text)
+    }
+
+    /** Near its end the search is asked more often, so the answer is not left waiting for the next second. */
+    @Test
+    fun nearTheEndTheServerIsAskedSooner() = runBlocking {
+        val pauses = mutableListOf<Long>()
+        val a = LyricsApi(server.url("/").toString().trimEnd('/'), "tok", client, pause = { pauses += it })
+        server.enqueue(state("running", """{"stage":"artist_title","progress":10,"eta_seconds":20}""").setResponseCode(202))
+        server.enqueue(state("running", """{"stage":"credits","progress":95,"eta_seconds":1}"""))
+        server.enqueue(state("done", versions = versions))
+        assertTrue(a.versionsStepped("A", "T", null, null, null) {} is VersionsResult.Found)
+        assertEquals(listOf(1000L, 300L), pauses)
     }
 
     /** One answer that cannot be read does not end the search: the next one may be fine. */

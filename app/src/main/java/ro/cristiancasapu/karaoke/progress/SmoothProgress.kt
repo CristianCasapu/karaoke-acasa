@@ -33,12 +33,14 @@ class SmoothProgress(private val startMs: Long, private val typicalSec: Double? 
         // The seconds left: the server's, else what is left of the usual duration.
         val left = etaSec?.takeIf { it.isFinite() && it >= 0 }
             ?: typicalSec?.takeIf { it > 0 }?.let { max(it - (nowMs - startMs) / 1000.0, MIN_LEFT) }
-        rate = if (left != null && left > 0) ((1f - shown) / left).toFloat() else 0f
+        // Never faster than the whole bar in [MIN_PACE_SEC]: no estimate of the server's, however small, can break it.
+        rate = if (left != null) ((1f - shown) / left.coerceAtLeast(MIN_PACE_SEC)).toFloat().takeIf { it.isFinite() } ?: 0f else 0f
         if (left != null) {
             val before = if (sampled) etaSec(nowMs) else null
             eta = if (before == null) left else (before + left) / 2
             etaAt = nowMs
-        } else if (sampled.not()) {
+        } else {
+            // The server gave none this time: the old one is not counted down as if it still held.
             eta = null
         }
         sampled = true
@@ -61,6 +63,7 @@ class SmoothProgress(private val startMs: Long, private val typicalSec: Double? 
         const val TOP = 0.99f
         const val BLIND_TOP = 0.90f
         const val MIN_LEFT = 5.0
+        const val MIN_PACE_SEC = 0.5
     }
 }
 

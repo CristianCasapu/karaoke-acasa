@@ -1200,7 +1200,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     _lyricsWork.compareAndSet(work, null)
                 }
                 val r = end.result
-                if (r is SearchResult.Saved || r is SearchResult.Choose) withContext(Dispatchers.IO) { durations.record("lyrics", work.elapsedSec()) }
+                if (r is SearchResult.Saved || r is SearchResult.Choose) {
+                    // Not waited for: the result goes on screen first.
+                    val took = work.elapsedSec()
+                    viewModelScope.launch(Dispatchers.IO) { runCatching { durations.record("lyrics", took) } }
+                }
                 logSearch(r, attended = true)
                 // What the song has on disk now: another search for it may have saved lyrics since this one began.
                 val now = end.local?.let { LyricsUi.Shown(it, isEdited(path, it)) }
@@ -1368,6 +1372,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val p = settings.current()
             val token = settings.token()
             if (p.apiUrl.isBlank() || token.isNullOrBlank()) return@launch
+            // A bar left by a run that ended badly is not shown again.
+            _negativeWork.value = null
             _negative.value = NegStage.Downloading(0)
             val r = ActivityCenter.track(TaskKind.NEGATIVE, str(R.string.activity_negative)) { pr ->
                 val out = NegativeClient(p.apiUrl, token, http, onLyrics = { f, source, ref -> origins.saved(f.path, source, ref) }).create(text, dest) { st ->

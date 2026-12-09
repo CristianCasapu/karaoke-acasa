@@ -125,7 +125,13 @@ class NegativeClient(
         } catch (e: Stop) {
         }
         // The files are on the device: the job is given back to the server (it would keep it a day otherwise).
-        runCatching { client.newCall(Request.Builder().url(baseUrl + "/api/v1/jobs/${job.id}").delete().auth().build()).execute().close() }
+        // Not waited for: a network that stalls now must not hold back a negative that is already saved.
+        runCatching {
+            client.newCall(Request.Builder().url(baseUrl + "/api/v1/jobs/${job.id}").delete().auth().build()).enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: IOException) = Unit
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) = response.close()
+            })
+        }
         return NegStage.Done(file)
     }
 

@@ -85,22 +85,29 @@ object StageTexts {
     }
 }
 
+private const val TEXT_TICK_MS = 250L
+
 /** What is being done, how far it is and how long is left; the percent moves between two answers of the server. */
 @Composable
 fun LiveProgress(live: LiveWork, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val activity by live.activity.collectAsState()
     // Re-read about every frame while on screen (in tests the clock is read once).
+    // The bar is drawn anew every frame (the clock is read only where it is drawn); the texts change a few times a second.
+    var frame by remember(live) { mutableLongStateOf(live.now()) }
     var now by remember(live) { mutableLongStateOf(live.now()) }
     LaunchedEffect(live, activity) {
-        now = live.now()
-        while (true) withInfiniteAnimationFrameMillis { now = live.now() }
+        frame = live.now(); now = frame
+        while (true) withInfiniteAnimationFrameMillis {
+            frame = live.now()
+            if (frame - now >= TEXT_TICK_MS) now = frame
+        }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(StageTexts.text(ctx, live.kind, activity), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         if (live.measured) {
             val f = live.fraction(now)
-            LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth().heightIn(min = 8.dp).testTag("live-bar"))
+            LinearProgressIndicator(progress = { live.fraction(frame) }, modifier = Modifier.fillMaxWidth().heightIn(min = 8.dp).testTag("live-bar"))
             val percent = (f * 100).toInt()
             val left = live.eta(now)?.let { StageTexts.eta(ctx, it) }
             Text(
