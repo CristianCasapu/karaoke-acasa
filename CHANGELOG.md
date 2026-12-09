@@ -4,6 +4,13 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+### Adăugat
+- La prima pornire, aplicația arată toate dosarele cu muzică găsite („Am găsit muzică în:”), fiecare cu numărul de piese, toate bifate. Propune dosarul Music întreg (îl creează dacă lipsește) și dosarele proprii, nu Download, Documents sau dosarele altor aplicații.
+- Setări → Biblioteca: dosarele alese, cu numărul de piese și „Scoate”; dosarele găsite și neadăugate, cu „Adaugă”; „Adaugă alt dosar” și „Caută din nou”. Scoaterea unui dosar nu atinge fișierele.
+- Setări → Redare → „Butoanele playerului”: fiecare buton se poate arăta sau ascunde. Cele ascunse lasă locul versurilor. Pornește/Pauză, bara de timp, Înapoi și ⋮ rămân mereu.
+### Schimbat
+- Setările sunt împărțite pe teme: Biblioteca, Redare, Aspect, Versuri și server, Actualizări. Pe tabletă temele stau în stânga, iar tema aleasă în dreapta. Pe telefon apare întâi lista temelor. Din player, Setările se deschid la Redare.
+- Biblioteca se redeschide în dosarul în care ai rămas, și după repornirea aplicației.
 
 ## [0.13.0] - 2026-12-09
 ### Adăugat
