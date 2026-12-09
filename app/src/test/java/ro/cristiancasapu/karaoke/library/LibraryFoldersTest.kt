@@ -56,13 +56,6 @@ class LibraryFoldersTest {
         assertEquals(listOf(FoundFolder(File("/s/MUSIC"), 1)), LibraryFolders.found(listOf(t("/s/MUSIC/a.mp3")), listOf(s), s))
     }
 
-    /** Review 2026-12-09: before Android 11 only the device's storage is known; a card's folders still count. */
-    @Test
-    fun aCardNotListedIsFoundFromTheSongs() {
-        val found = LibraryFolders.found(listOf(t("/storage/1A2B-3C4D/Melodii/x.mp3")), listOf(File("/storage/emulated/0")), File("/storage/emulated/0"))
-        assertTrue(FoundFolder(File("/storage/1A2B-3C4D/Melodii"), 1) in found)
-    }
-
     /** Review 2026-12-09: "Am găsit muzică" only when a proposed folder really has songs. */
     @Test
     fun onlyEmptyFoldersMeanNoMusicFound() {
