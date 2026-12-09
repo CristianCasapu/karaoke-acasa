@@ -49,4 +49,24 @@ class LibraryFoldersTest {
             LibraryFolders.found(tracks, listOf(s), s).map { it.dir },
         )
     }
+
+    /** Review 2026-12-09: the folder keeps its case on disk, or the library would match none of its songs. */
+    @Test
+    fun aMusicFolderInCapitalsKeepsItsName() {
+        assertEquals(listOf(FoundFolder(File("/s/MUSIC"), 1)), LibraryFolders.found(listOf(t("/s/MUSIC/a.mp3")), listOf(s), s))
+    }
+
+    /** Review 2026-12-09: before Android 11 only the device's storage is known; a card's folders still count. */
+    @Test
+    fun aCardNotListedIsFoundFromTheSongs() {
+        val found = LibraryFolders.found(listOf(t("/storage/1A2B-3C4D/Melodii/x.mp3")), listOf(File("/storage/emulated/0")), File("/storage/emulated/0"))
+        assertTrue(FoundFolder(File("/storage/1A2B-3C4D/Melodii"), 1) in found)
+    }
+
+    /** Review 2026-12-09: "Am găsit muzică" only when a proposed folder really has songs. */
+    @Test
+    fun onlyEmptyFoldersMeanNoMusicFound() {
+        assertFalse(LibraryFolders.anyMusic(listOf(FoundFolder(File("/s/Music"), 0))))
+        assertTrue(LibraryFolders.anyMusic(listOf(FoundFolder(File("/s/Music"), 0), FoundFolder(File("/s/Karaoke"), 2))))
+    }
 }

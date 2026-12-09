@@ -459,7 +459,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The folders ticked on the first start, as a whole. */
     fun setRoots(dirs: List<File>) = viewModelScope.launch {
-        settings.setMusicRoots(dirs.map { it.path })
+        settings.addMusicRoots(dirs.map { it.path })
         indexThenScan(dirs)
     }
 

@@ -162,8 +162,14 @@ class Settings(
         val cur = it[K.roots]?.split("\n")?.filter { r -> r.isNotBlank() } ?: listOfNotNull(it[K.root])
         it[K.roots] = (cur + v).distinct().joinToString("\n")
     }
-    /** The chosen folders as a whole (the first start's list, 2026-12-09). */
-    suspend fun setMusicRoots(paths: List<String>) = context.store.edit { it[K.roots] = paths.distinct().joinToString("\n") }
+    /**
+     * The folders ticked on the first start, after the stored ones (2026-12-09). Never replaces them: a folder out
+     * for now (a card not mounted yet) keeps its place (review 2026-12-09).
+     */
+    suspend fun addMusicRoots(paths: List<String>) = context.store.edit {
+        val cur = it[K.roots]?.split("\n")?.filter { r -> r.isNotBlank() } ?: listOfNotNull(it[K.root])
+        it[K.roots] = (cur + paths).distinct().joinToString("\n")
+    }
 
     suspend fun setLastDir(path: String?) = context.store.edit { if (path == null) it.remove(K.lastDir) else it[K.lastDir] = path }
 

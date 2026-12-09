@@ -426,7 +426,8 @@ private fun RootChooser(
         EmptyLibrary(onRescan = onRescan, onPickFolder = { other = true }, onSettings = onSettings)
         return
     }
-    if (other || found.isEmpty()) {
+    // Songs only in folders never proposed (Download, an app's folder): the picker, not "found music" in an empty one.
+    if (other || !ro.cristiancasapu.karaoke.library.LibraryFolders.anyMusic(found)) {
         val start = volumes.firstOrNull { v -> lib.tracks.any { it.file.path.startsWith(v.path + "/") } } ?: volumes.first()
         Surface(Modifier.fillMaxSize()) {
             FolderPicker(start, 0, onDismiss = { if (adding) onCancel() else other = false }, onPick = onPick, confirmText = false)

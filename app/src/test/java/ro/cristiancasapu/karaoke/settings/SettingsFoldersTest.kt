@@ -22,7 +22,7 @@ class SettingsFoldersTest {
         val fresh = s.prefs.first()
         assertTrue(fresh.hiddenButtons.isEmpty())
         assertNull(fresh.lastDir)
-        s.setMusicRoots(listOf("/s/Music", "/s/Karaoke"))
+        s.addMusicRoots(listOf("/s/Music", "/s/Karaoke"))
         s.setLastDir("/s/Music/Lumenar")
         s.setButtonShown(PlayerButton.BACK10, false)
         s.setButtonShown(PlayerButton.VOLUME, false)
@@ -33,5 +33,15 @@ class SettingsFoldersTest {
         assertEquals(setOf(PlayerButton.VOLUME), p.hiddenButtons)
         s.setLastDir(null)
         assertNull(s.prefs.first().lastDir)
+    }
+
+    /** Review 2026-12-09: the folders ticked on the first start join the stored ones (a card out for now stays). */
+    @Test
+    fun tickedFoldersKeepTheStoredOnes() = runBlocking {
+        val s = Settings(ApplicationProvider.getApplicationContext())
+        s.addMusicRoot("/card/Melodii")
+        val before = s.prefs.first().musicRoots
+        s.addMusicRoots(listOf("/s/Ticked", "/card/Melodii"))
+        assertEquals(before + "/s/Ticked", s.prefs.first().musicRoots)
     }
 }
