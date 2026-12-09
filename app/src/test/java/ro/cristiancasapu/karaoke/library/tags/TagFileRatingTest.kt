@@ -20,7 +20,7 @@ import kotlin.random.Random
 
 /** Spec „Favorite și stele”: the rating in the file, POPM (own frame) for mp3 and the "rate" atom for mp4. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [26])
+@Config(sdk = [31])
 class TagFileRatingTest {
     @get:Rule val tmp = TemporaryFolder()
 

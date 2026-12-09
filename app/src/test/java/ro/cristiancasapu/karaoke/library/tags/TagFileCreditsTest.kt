@@ -15,7 +15,7 @@ import java.io.File
 
 /** #54, D-0008: who wrote the verses and the music goes into the file's own tags, only where they are empty. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [26])
+@Config(sdk = [31])
 class TagFileCreditsTest {
     @get:Rule val tmp = TemporaryFolder()
 

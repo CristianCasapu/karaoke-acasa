@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [26])
+@Config(sdk = [31])
 class TagFileTest {
     @get:Rule val tmp = TemporaryFolder()
 

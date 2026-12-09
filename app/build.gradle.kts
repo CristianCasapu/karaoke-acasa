@@ -18,7 +18,7 @@ android {
         buildConfigField("String", "DEFAULT_API_URL", "\"https://ringtone-api.cristiancasapu.ro:2053\"")
         buildConfigField("String", "DEFAULT_API_TOKEN", "\"${(System.getenv("KARAOKE_API_TOKEN") ?: "").filter { it.isLetterOrDigit() || it in "-_." }}\"")
         applicationId = "ro.cristiancasapu.karaoke"
-        minSdk = 26
+        minSdk = 31
         targetSdk = 35
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "0.1.0-dev"
