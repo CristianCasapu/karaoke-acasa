@@ -4,6 +4,10 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+### Reparat
+- Pe telefon, fereastra „Alege versurile” nu mai iese din ecran: butoanele de jos se văd întregi, și în portret, și ținut culcat.
+- Pe telefonul ținut culcat, titlul piesei din player se citește (coperta mică lasă loc titlului).
+- Mărimea textului și a afișajului aleasă în setările Android se aplică imediat și pe un dispozitiv în altă limbă decât româna.
 
 ## [0.14.0] - 2026-12-09
 ### Adăugat
