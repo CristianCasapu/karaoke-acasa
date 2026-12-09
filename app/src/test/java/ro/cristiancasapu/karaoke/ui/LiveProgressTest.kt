@@ -57,6 +57,11 @@ class LiveProgressTest {
         assertEquals("Scriu versurile din cântec…", text(WorkKind.NEGATIVE, ServerActivity("transcribing")))
         assertEquals("Potrivesc versurile cu muzica…", text(WorkKind.NEGATIVE, ServerActivity("aligning")))
         assertEquals("Lucrez…", text(WorkKind.NEGATIVE, ServerActivity("ceva_nou")))
+        // One bar for the whole negative: the song's own steps come first, under the same kind of work.
+        assertEquals("Descarc piesa…", text(WorkKind.NEGATIVE, ServerActivity("download")))
+        assertEquals("Caut piesa…", text(WorkKind.NEGATIVE, ServerActivity("download", "search")))
+        assertEquals("Caut autorii versurilor…", text(WorkKind.NEGATIVE, ServerActivity("lyrics", "credits")))
+        assertEquals("Analizez piesa…", text(WorkKind.NEGATIVE, ServerActivity("analysis")))
     }
 
     @Test

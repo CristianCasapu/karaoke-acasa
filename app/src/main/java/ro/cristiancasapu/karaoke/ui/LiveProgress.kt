@@ -32,14 +32,9 @@ import ro.cristiancasapu.karaoke.progress.WorkKind
 object StageTexts {
     private fun stage(kind: WorkKind, a: ServerActivity?): Int = when (kind) {
         WorkKind.LYRICS -> lyrics(a?.stage) ?: R.string.lyrics_loading
-        WorkKind.JOB -> when (a?.stage) {
-            "download" -> if (a.detail == "search") R.string.stage_find_song else R.string.stage_download
-            "convert" -> R.string.stage_convert
-            "lyrics" -> lyrics(a.detail) ?: R.string.lyrics_loading
-            "analysis" -> R.string.stage_analysis
-            else -> R.string.stage_working
-        }
-        WorkKind.NEGATIVE -> when (a?.stage) {
+        WorkKind.JOB -> job(a) ?: R.string.stage_working
+        // One bar for the whole negative: the song's own steps come first.
+        WorkKind.NEGATIVE -> job(a) ?: when (a?.stage) {
             "upload" -> R.string.stage_upload
             "separating" -> R.string.stage_separating
             "fetch" -> R.string.stage_fetch
@@ -51,6 +46,14 @@ object StageTexts {
             "aligning" -> R.string.stage_aligning
             else -> R.string.stage_working
         }
+    }
+
+    private fun job(a: ServerActivity?): Int? = when (a?.stage) {
+        "download" -> if (a.detail == "search") R.string.stage_find_song else R.string.stage_download
+        "convert" -> R.string.stage_convert
+        "lyrics" -> lyrics(a.detail) ?: R.string.lyrics_loading
+        "analysis" -> R.string.stage_analysis
+        else -> null
     }
 
     private fun lyrics(code: String?): Int? = when (code) {

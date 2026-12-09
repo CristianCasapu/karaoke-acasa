@@ -1363,19 +1363,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is NegStage.Downloading -> ro.cristiancasapu.karaoke.progress.WorkKind.JOB to (st.activity ?: ro.cristiancasapu.karaoke.progress.ServerActivity("download", progress = st.percent))
             is NegStage.Separating -> ro.cristiancasapu.karaoke.progress.WorkKind.NEGATIVE to (st.activity ?: ro.cristiancasapu.karaoke.progress.ServerActivity("separating", progress = st.percent))
             else -> {
-                _negativeWork.value?.let { w -> runCatching { durations.record(w.kind.stat, w.elapsedSec()) } }
+                _negativeWork.value?.let { w ->
+                    negJobSec?.let { j -> runCatching { durations.record(ro.cristiancasapu.karaoke.progress.WorkKind.NEGATIVE.stat, w.elapsedSec() - j) } }
+                }
                 _negativeWork.value = null
                 return
             }
         }
         var w = _negativeWork.value
-        if (w == null || w.kind != kind) {
-            w?.let { old -> runCatching { durations.record(old.kind.stat, old.elapsedSec()) } }
-            w = ro.cristiancasapu.karaoke.progress.LiveWork(kind, typical(kind, null))
+        if (w == null) {
+            val jobSec = typical(ro.cristiancasapu.karaoke.progress.WorkKind.JOB, null)
+            val separationSec = typical(ro.cristiancasapu.karaoke.progress.WorkKind.NEGATIVE, null)
+            negPhases = ro.cristiancasapu.karaoke.progress.NegativePhases(jobSec, separationSec)
+            negJobSec = null
+            w = ro.cristiancasapu.karaoke.progress.LiveWork(
+                ro.cristiancasapu.karaoke.progress.WorkKind.NEGATIVE,
+                if (jobSec != null && separationSec != null) jobSec + separationSec else null,
+            )
             _negativeWork.value = w
         }
-        w.sample(a)
+        // The song's part ends where the separation's begins: each is remembered for the next estimate.
+        if (kind == ro.cristiancasapu.karaoke.progress.WorkKind.NEGATIVE && negJobSec == null) {
+            negJobSec = w.elapsedSec().also { s -> runCatching { durations.record(ro.cristiancasapu.karaoke.progress.WorkKind.JOB.stat, s) } }
+        }
+        w.sample(negPhases?.overall(kind, a) ?: a)
     }
+
+    @Volatile private var negPhases: ro.cristiancasapu.karaoke.progress.NegativePhases? = null
+    @Volatile private var negJobSec: Double? = null
 
     fun startNegative(text: String, dest: File) {
         if (_negative.value.let { it is NegStage.Downloading || it is NegStage.Separating || it == NegStage.Saving }) return

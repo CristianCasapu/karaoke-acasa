@@ -9,6 +9,7 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 - În „Alege versurile”, variantele ale căror timpi au fost făcuți pentru altă înregistrare poartă semnul „timpii pot fi decalați” și nu se mai salvează singure.
 ### Schimbat
 - Procentul înaintează lin și nu mai sare înapoi.
+- Negativul are o singură bară, de la descărcare până la salvare, iar bara de activitate de sus arată procentul.
 ### Reparat
 - Când serverul e ocupat sau refuză cheia, aplicația o spune limpede, iar căutarea pentru mai multe piese se oprește în loc să le treacă drept „negăsite”.
 
