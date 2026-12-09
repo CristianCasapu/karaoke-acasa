@@ -17,6 +17,11 @@
     <string name="found_title">Am găsit muzică în:</string>
     <string name="found_continue">Continuă</string>
     <string name="found_other">Alt dosar…</string>
+    <string name="found_on_device">Găsite pe tabletă</string>
+    <string name="found_add">Adaugă</string>
+    <string name="settings_section_library">Biblioteca</string>
+    <string name="settings_section_server">Versuri și server</string>
+    <string name="settings_section_updates">Actualizări</string>
     <string name="root_other">Alege alt dosar</string>
     <string name="scan_again">Caută din nou</string>
     <string name="scanning">Caut muzica…</string>
@@ -177,7 +182,7 @@
     <string name="text_size">Mărimea textului versurilor: %1$d</string>
     <string name="text_preview">Așa arată versurile</string>
     <string name="music_folders">Dosare cu muzică</string>
-    <string name="add_folder">Adaugă dosar</string>
+    <string name="add_folder">Adaugă alt dosar</string>
     <string name="remove_folder">Scoate</string>
     <string name="updates">Actualizări</string>
     <string name="auto_update">Actualizări automate</string>

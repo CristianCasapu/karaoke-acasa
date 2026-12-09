@@ -93,7 +93,7 @@ class ScreensTest {
             KaraokeTheme {
                 SettingsScreen(
                     ro.cristiancasapu.karaoke.settings.Prefs(fontSp = 64), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" },
-                    onFont = {}, onAddRoot = {}, onRemoveRoot = {},
+                    onFont = {}, onAddRoot = {}, onRemoveRoot = {}, start = SettingsSection.LOOK,
                 )
             }
         }
@@ -107,13 +107,13 @@ class ScreensTest {
     }
 
     @Test
-    fun aspectSectionComesFirstWithSizeShareAndTextSize() {
+    fun aspectThemeHasSizeShareAndTextSize() {
         var step: ro.cristiancasapu.karaoke.ui.theme.UiStep? = null
         rule.setContent {
             KaraokeTheme {
                 SettingsScreen(
                     ro.cristiancasapu.karaoke.settings.Prefs(), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" },
-                    onFont = {}, onAddRoot = {}, onRemoveRoot = {}, onUiSize = { step = it },
+                    onFont = {}, onAddRoot = {}, onRemoveRoot = {}, onUiSize = { step = it }, start = SettingsSection.LOOK,
                 )
             }
         }
@@ -122,10 +122,6 @@ class ScreensTest {
         listOf("Mici", "Medii", "Mari", "Foarte mari").forEach { rule.onNodeWithText(it).assertExists() }
         rule.onNodeWithText("Spațiul versurilor: 60%").assertExists()
         rule.onNodeWithText("Mărimea textului versurilor", substring = true).assertExists()
-        // "Aspect" sits above the server section.
-        val aspect = rule.onNodeWithText("Aspect").fetchSemanticsNode().boundsInRoot.top
-        val server = rule.onNodeWithText("Adresa serverului", substring = true).fetchSemanticsNode().boundsInRoot.top
-        assertTrue(aspect < server)
         rule.onNodeWithText("Mari").performClick()
         assertEquals(ro.cristiancasapu.karaoke.ui.theme.UiStep.LARGE, step)
     }
@@ -532,7 +528,7 @@ class ScreensTest {
             KaraokeTheme {
                 SettingsScreen(
                     ro.cristiancasapu.karaoke.settings.Prefs(), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" },
-                    onFont = {}, onAddRoot = {}, onRemoveRoot = {},
+                    onFont = {}, onAddRoot = {}, onRemoveRoot = {}, start = SettingsSection.SERVER,
                 )
             }
         }

@@ -62,7 +62,37 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Switch
 import androidx.compose.ui.platform.testTag
 import ro.cristiancasapu.karaoke.R
+import ro.cristiancasapu.karaoke.library.FoundFolder
+import java.io.File
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
 import ro.cristiancasapu.karaoke.settings.Prefs
+
+/** The themes of Settings (owner, 2026-12-09), in this order. */
+enum class SettingsSection(@androidx.annotation.StringRes val title: Int) {
+    LIBRARY(R.string.settings_section_library),
+    PLAYBACK(R.string.settings_playback_title),
+    LOOK(R.string.aspect_title),
+    SERVER(R.string.settings_section_server),
+    UPDATES(R.string.settings_section_updates),
+}
+
+/** Setări → Biblioteca: the chosen folders with their songs, the folders found and not chosen yet. */
+data class FoldersUi(
+    val chosen: List<FoundFolder> = emptyList(),
+    val found: List<FoundFolder> = emptyList(),
+    val onAdd: (File) -> Unit = {},
+    val onRescan: () -> Unit = {},
+)
 
 @Composable
 fun SettingsScreen(
@@ -82,143 +112,227 @@ fun SettingsScreen(
     /** Owner, 2026-12-08: the karaoke switch (the same one as in the song's menu) and auto-play. */
     onKaraoke: (Boolean) -> Unit = {},
     onAutoPlay: (Boolean) -> Unit = {},
+    /** The theme to open: Redare from the player, Biblioteca from the library (owner, 2026-12-09). */
+    start: SettingsSection? = null,
+    folders: FoldersUi = FoldersUi(),
 ) {
-    BackHandler(onBack = onBack)
     var url by remember { mutableStateOf(prefs.apiUrl) }
     var token by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    ScreenColumn(title = stringResource(R.string.settings), onBack = onBack) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // ---- Aspect: first, so a crowded screen can be fixed from the top of Settings ----
-            SectionTitle(stringResource(R.string.aspect_title))
-            Text(stringResource(R.string.ui_size_title), style = MaterialTheme.typography.titleMedium)
-            Column(Modifier.selectableGroup()) {
-                listOf(
-                    UiStep.SMALL to R.string.ui_size_small,
-                    UiStep.MEDIUM to R.string.ui_size_medium,
-                    UiStep.LARGE to R.string.ui_size_large,
-                    UiStep.XLARGE to R.string.ui_size_xlarge,
-                ).forEach { (step, label) ->
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = TOUCH)
-                            .selectable(selected = prefs.uiSize == step, onClick = { onUiSize(step) }, role = Role.RadioButton),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = prefs.uiSize == step, onClick = null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+    var open by rememberSaveable(start) { mutableStateOf(start) }
+    val body: @Composable ColumnScope.(SettingsSection) -> Unit = { section ->
+        when (section) {
+            SettingsSection.LIBRARY -> LibraryFolders(prefs, folders, onAddRoot, onRemoveRoot)
+            SettingsSection.LOOK -> {
+                Text(stringResource(R.string.ui_size_title), style = MaterialTheme.typography.titleMedium)
+                Column(Modifier.selectableGroup()) {
+                    listOf(
+                        UiStep.SMALL to R.string.ui_size_small,
+                        UiStep.MEDIUM to R.string.ui_size_medium,
+                        UiStep.LARGE to R.string.ui_size_large,
+                        UiStep.XLARGE to R.string.ui_size_xlarge,
+                    ).forEach { (step, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = TOUCH)
+                                .selectable(selected = prefs.uiSize == step, onClick = { onUiSize(step) }, role = Role.RadioButton),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = prefs.uiSize == step, onClick = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+                        }
                     }
                 }
+                var share by remember(prefs.lyricsShare) { mutableStateOf(prefs.lyricsShare.toFloat()) }
+                Text(stringResource(R.string.lyrics_share, share.toInt()), style = MaterialTheme.typography.titleMedium)
+                Slider(
+                    value = share,
+                    onValueChange = { share = lyricsShareClamp(it.toInt()).toFloat() },
+                    onValueChangeFinished = { onLyricsShare(share.toInt()) },
+                    valueRange = Prefs.LYRICS_SHARE_MIN.toFloat()..Prefs.LYRICS_SHARE_MAX.toFloat(),
+                    steps = (Prefs.LYRICS_SHARE_MAX - Prefs.LYRICS_SHARE_MIN) / 5 - 1,
+                )
+                // Spec 5.1: when the player's buttons need more room on this screen, say what the lyrics really get.
+                val conf = androidx.compose.ui.platform.LocalConfiguration.current
+                val btn = maxOf(TOUCH, ro.cristiancasapu.karaoke.ui.theme.LocalUiSize.current.button)
+                val now = (playerShare(share.toInt(), btn, conf.screenWidthDp.dp, conf.screenHeightDp.dp) * 100).toInt()
+                if (now < share.toInt()) {
+                    Text(stringResource(R.string.lyrics_share_now, now), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(stringResource(R.string.text_size, prefs.fontSp), style = MaterialTheme.typography.titleMedium)
+                Slider(
+                    value = prefs.fontSp.toFloat(),
+                    onValueChange = { onFont(it.toInt()) },
+                    valueRange = Prefs.FONT_MIN.toFloat()..Prefs.FONT_MAX.toFloat(),
+                    steps = (Prefs.FONT_MAX - Prefs.FONT_MIN) / Prefs.FONT_STEP - 1,
+                )
+                Text(stringResource(R.string.text_preview), fontSize = prefs.fontSp.sp, lineHeight = (prefs.fontSp * 1.25f).sp)
             }
-            var share by remember(prefs.lyricsShare) { mutableStateOf(prefs.lyricsShare.toFloat()) }
-            Text(stringResource(R.string.lyrics_share, share.toInt()), style = MaterialTheme.typography.titleMedium)
-            Slider(
-                value = share,
-                onValueChange = { share = lyricsShareClamp(it.toInt()).toFloat() },
-                onValueChangeFinished = { onLyricsShare(share.toInt()) },
-                valueRange = Prefs.LYRICS_SHARE_MIN.toFloat()..Prefs.LYRICS_SHARE_MAX.toFloat(),
-                steps = (Prefs.LYRICS_SHARE_MAX - Prefs.LYRICS_SHARE_MIN) / 5 - 1,
-            )
-            // Spec 5.1: when the player's buttons need more room on this screen, say what the lyrics really get.
-            val conf = androidx.compose.ui.platform.LocalConfiguration.current
-            val btn = maxOf(TOUCH, ro.cristiancasapu.karaoke.ui.theme.LocalUiSize.current.button)
-            val now = (playerShare(share.toInt(), btn, conf.screenWidthDp.dp, conf.screenHeightDp.dp) * 100).toInt()
-            if (now < share.toInt()) {
-                Text(stringResource(R.string.lyrics_share_now, now), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SettingsSection.SERVER -> {
+                SectionTitle(stringResource(R.string.settings_server_title))
+                OutlinedTextField(
+                    url, { url = it },
+                    label = { Text(stringResource(R.string.api_url)) },
+                    placeholder = { Text(stringResource(R.string.api_url_hint)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.aboveKeyboard().fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    token, { token = it },
+                    label = { Text(stringResource(R.string.api_token)) },
+                    supportingText = { if (prefs.hasToken) Text(stringResource(R.string.api_token_set)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.aboveKeyboard().fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(onClick = { onSaveServer(url, token); token = "" }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.save)) }
+                    OutlinedButton(
+                        onClick = { checking = true; scope.launch { result = onCheck(url, token); checking = false } },
+                        enabled = url.isNotBlank() && !checking,
+                        modifier = Modifier.heightIn(min = TOUCH),
+                    ) { Text(stringResource(R.string.test_connection)) }
+                }
+                result?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             }
-            Text(stringResource(R.string.text_size, prefs.fontSp), style = MaterialTheme.typography.titleMedium)
-            Slider(
-                value = prefs.fontSp.toFloat(),
-                onValueChange = { onFont(it.toInt()) },
-                valueRange = Prefs.FONT_MIN.toFloat()..Prefs.FONT_MAX.toFloat(),
-                steps = (Prefs.FONT_MAX - Prefs.FONT_MIN) / Prefs.FONT_STEP - 1,
-            )
-            Text(stringResource(R.string.text_preview), fontSize = prefs.fontSp.sp, lineHeight = (prefs.fontSp * 1.25f).sp)
-            HorizontalDivider()
-            SectionTitle(stringResource(R.string.settings_server_title))
-            OutlinedTextField(
-                url, { url = it },
-                label = { Text(stringResource(R.string.api_url)) },
-                placeholder = { Text(stringResource(R.string.api_url_hint)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.aboveKeyboard().fillMaxWidth(),
-            )
-            OutlinedTextField(
-                token, { token = it },
-                label = { Text(stringResource(R.string.api_token)) },
-                supportingText = { if (prefs.hasToken) Text(stringResource(R.string.api_token_set)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.aboveKeyboard().fillMaxWidth(),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { onSaveServer(url, token); token = "" }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.save)) }
-                OutlinedButton(
-                    onClick = { checking = true; scope.launch { result = onCheck(url, token); checking = false } },
-                    enabled = url.isNotBlank() && !checking,
-                    modifier = Modifier.heightIn(min = TOUCH),
-                ) { Text(stringResource(R.string.test_connection)) }
-            }
-            result?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-            HorizontalDivider()
-            SectionTitle(stringResource(R.string.settings_playback_title))
-            SwitchRow("set-karaoke", R.string.settings_karaoke, R.string.settings_karaoke_hint, prefs.karaoke, onKaraoke)
-            SwitchRow("set-autoplay", R.string.settings_autoplay, R.string.settings_autoplay_hint, prefs.autoPlay, onAutoPlay)
-            HorizontalDivider()
-            SectionTitle(stringResource(R.string.play_mode_title))
-            Column(Modifier.selectableGroup()) {
-                listOf(
-                    PlayMode.NEXT to R.string.play_mode_next,
-                    PlayMode.REPEAT_ONE to R.string.play_mode_repeat,
-                    PlayMode.SHUFFLE to R.string.play_mode_shuffle,
-                    PlayMode.CURRENT_ONLY to R.string.play_mode_current,
-                ).forEach { (m, label) ->
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = TOUCH)
-                            .selectable(selected = prefs.playMode == m, onClick = { onPlayMode(m) }, role = Role.RadioButton),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = prefs.playMode == m, onClick = null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+            SettingsSection.PLAYBACK -> {
+                SwitchRow("set-karaoke", R.string.settings_karaoke, R.string.settings_karaoke_hint, prefs.karaoke, onKaraoke)
+                SwitchRow("set-autoplay", R.string.settings_autoplay, R.string.settings_autoplay_hint, prefs.autoPlay, onAutoPlay)
+                HorizontalDivider()
+                SectionTitle(stringResource(R.string.play_mode_title))
+                Column(Modifier.selectableGroup()) {
+                    listOf(
+                        PlayMode.NEXT to R.string.play_mode_next,
+                        PlayMode.REPEAT_ONE to R.string.play_mode_repeat,
+                        PlayMode.SHUFFLE to R.string.play_mode_shuffle,
+                        PlayMode.CURRENT_ONLY to R.string.play_mode_current,
+                    ).forEach { (m, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = TOUCH)
+                                .selectable(selected = prefs.playMode == m, onClick = { onPlayMode(m) }, role = Role.RadioButton),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = prefs.playMode == m, onClick = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+                        }
                     }
                 }
-            }
-            HorizontalDivider()
-            SectionTitle(stringResource(R.string.transpose_general_title))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val g = prefs.transposeGeneral
-                TouchIconButton(
-                    Icons.Filled.Remove, stringResource(R.string.transpose_general_lower),
-                    { onTransposeGeneral(g - 1) }, enabled = g > ro.cristiancasapu.karaoke.settings.Transpose.MIN,
-                )
-                SteadyLabel(
-                    stringResource(R.string.transpose_general, transposeLabel(g)),
-                    stringResource(R.string.transpose_general, transposeLabel(0)), Modifier.padding(horizontal = 12.dp),
-                )
-                TouchIconButton(
-                    Icons.Filled.Add, stringResource(R.string.transpose_general_higher),
-                    { onTransposeGeneral(g + 1) }, enabled = g < ro.cristiancasapu.karaoke.settings.Transpose.MAX,
-                )
-            }
-            Text(stringResource(R.string.transpose_general_hint), style = MaterialTheme.typography.bodyLarge)
-            HorizontalDivider()
-            SectionTitle(stringResource(R.string.music_folders))
-            prefs.musicRoots.forEach { r ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(r, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    if (prefs.musicRoots.size > 1) {
-                        OutlinedButton(onClick = { onRemoveRoot(r) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.remove_folder)) }
-                    }
+                HorizontalDivider()
+                SectionTitle(stringResource(R.string.transpose_general_title))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val g = prefs.transposeGeneral
+                    TouchIconButton(
+                        Icons.Filled.Remove, stringResource(R.string.transpose_general_lower),
+                        { onTransposeGeneral(g - 1) }, enabled = g > ro.cristiancasapu.karaoke.settings.Transpose.MIN,
+                    )
+                    SteadyLabel(
+                        stringResource(R.string.transpose_general, transposeLabel(g)),
+                        stringResource(R.string.transpose_general, transposeLabel(0)), Modifier.padding(horizontal = 12.dp),
+                    )
+                    TouchIconButton(
+                        Icons.Filled.Add, stringResource(R.string.transpose_general_higher),
+                        { onTransposeGeneral(g + 1) }, enabled = g < ro.cristiancasapu.karaoke.settings.Transpose.MAX,
+                    )
                 }
+                Text(stringResource(R.string.transpose_general_hint), style = MaterialTheme.typography.bodyLarge)
             }
-            OutlinedButton(onClick = onAddRoot, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.add_folder)) }
-            extra()
+            SettingsSection.UPDATES -> extra()
         }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Like the library: two panes when the screen is wide and tall enough, else the list, then one theme.
+        val wide = maxWidth >= 720.dp && maxHeight >= 480.dp
+        if (wide) {
+            BackHandler(onBack = onBack)
+            val shown = open ?: SettingsSection.LIBRARY
+            ScreenColumn(
+                title = stringResource(R.string.settings), onBack = onBack, scroll = false,
+                maxWidth = SETTINGS_LIST_WIDTH + SCREEN_MAX_WIDTH + 24.dp, contentTag = "settings-panes",
+            ) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Column(Modifier.width(SETTINGS_LIST_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                        SettingsSection.entries.forEach { s -> SectionRow(s, s == shown) { open = s } }
+                    }
+                    Column(
+                        Modifier.weight(1f).widthIn(max = SCREEN_MAX_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState())
+                            .testTag("screen-content"),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) { body(shown) }
+                }
+            }
+        } else {
+            val back = { if (open != null) open = null else onBack() }
+            BackHandler(onBack = back)
+            val cur = open
+            ScreenColumn(title = stringResource(cur?.title ?: R.string.settings), onBack = back) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (cur == null) SettingsSection.entries.forEach { s -> SectionRow(s, false) { open = s } } else body(cur)
+                }
+            }
+        }
+    }
+}
+
+private val SETTINGS_LIST_WIDTH = 280.dp
+
+/** Settings open on Redare from the player, on Biblioteca from anywhere else (owner, 2026-12-09). */
+fun settingsStartFor(from: Screen): SettingsSection = if (from == Screen.Player) SettingsSection.PLAYBACK else SettingsSection.LIBRARY
+
+/** One theme in the list of Settings: the whole row opens it (≥ 56 dp); the open one is marked. */
+@Composable
+private fun SectionRow(s: SettingsSection, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = TOUCH)
+            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium) else Modifier)
+            .selectable(selected = selected, onClick = onClick, role = Role.Tab)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(s.title), style = MaterialTheme.typography.titleLarge,
+            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/**
+ * Setări → Biblioteca (owner, 2026-12-09): the chosen folders, each with its songs and "Scoate" while another one
+ * stays (the files are not touched); the folders found and not chosen, with "Adaugă"; any other folder by hand.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LibraryFolders(prefs: Prefs, folders: FoldersUi, onAddRoot: () -> Unit, onRemoveRoot: (String) -> Unit) {
+    val chosen = folders.chosen.ifEmpty { prefs.musicRoots.map { FoundFolder(File(it), -1) } }
+    SectionTitle(stringResource(R.string.music_folders))
+    chosen.forEach { f ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FolderLabel(f, Modifier.weight(1f))
+            if (chosen.size > 1) {
+                OutlinedButton(onClick = { onRemoveRoot(f.dir.path) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.remove_folder)) }
+            }
+        }
+    }
+    val dirs = chosen.map { it.dir }.toSet()
+    val more = folders.found.filter { it.dir !in dirs }
+    if (more.isNotEmpty()) {
+        HorizontalDivider()
+        SectionTitle(stringResource(R.string.found_on_device))
+        more.forEach { f ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FolderLabel(f, Modifier.weight(1f))
+                OutlinedButton(onClick = { folders.onAdd(f.dir) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.found_add)) }
+            }
+        }
+    }
+    HorizontalDivider()
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(onClick = onAddRoot, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.add_folder)) }
+        OutlinedButton(onClick = folders.onRescan, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.scan_again)) }
     }
 }
 

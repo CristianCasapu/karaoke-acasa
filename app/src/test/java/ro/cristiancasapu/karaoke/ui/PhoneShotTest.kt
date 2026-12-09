@@ -398,7 +398,7 @@ class PhoneShotTest {
 
     @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi")
     fun renderSettingsXLargeOnASmallPhone() = screenShot("xl-settings-small-phone.png") {
-        XLarge { SettingsScreen(ro.cristiancasapu.karaoke.settings.Prefs(uiSize = ro.cristiancasapu.karaoke.ui.theme.UiStep.XLARGE), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {}) }
+        XLarge { SettingsScreen(ro.cristiancasapu.karaoke.settings.Prefs(uiSize = ro.cristiancasapu.karaoke.ui.theme.UiStep.XLARGE), start = SettingsSection.LOOK, onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {}) }
     }
 
     @Test @Config(qualifiers = "w844dp-h390dp-land-xxhdpi")

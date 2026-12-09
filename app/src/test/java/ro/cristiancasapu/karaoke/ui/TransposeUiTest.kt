@@ -79,7 +79,7 @@ class TransposeUiTest {
         rule.setContent {
             KaraokeTheme {
                 SettingsScreen(Prefs(), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {},
-                    onTransposeGeneral = { set = it })
+                    onTransposeGeneral = { set = it }, start = SettingsSection.PLAYBACK)
             }
         }
         rule.onNodeWithText("Tonul general: Original").performScrollTo()

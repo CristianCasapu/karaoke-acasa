@@ -31,7 +31,7 @@ class SettingsSwitchesTest {
             SettingsScreen(
                 prefs, onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" },
                 onFont = {}, onAddRoot = {}, onRemoveRoot = {},
-                onKaraoke = { karaoke = it }, onAutoPlay = { autoPlay = it },
+                onKaraoke = { karaoke = it }, onAutoPlay = { autoPlay = it }, start = SettingsSection.PLAYBACK,
             )
         }
     }

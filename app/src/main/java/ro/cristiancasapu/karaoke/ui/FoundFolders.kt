@@ -54,7 +54,8 @@ fun FolderLabel(f: FoundFolder, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(f.dir.name, style = MaterialTheme.typography.titleMedium)
         Text(
-            f.dir.path + " · " + pluralStringResource(R.plurals.songs, f.songs, f.songs),
+            // A count of -1: not known (Settings opened before the library was read).
+            if (f.songs < 0) f.dir.path else f.dir.path + " · " + pluralStringResource(R.plurals.songs, f.songs, f.songs),
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

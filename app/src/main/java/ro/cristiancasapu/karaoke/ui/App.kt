@@ -154,6 +154,7 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onUiSize = { vm.setUiSize(it) }, onLyricsShare = { vm.setLyricsShare(it) },
             onTransposeGeneral = { vm.setTransposeGeneral(it) },
             extra = { extraSettings() },
+            folders = FoldersUi(found = remember(lib) { vm.foundFolders() }, onAdd = { earlySettings = false; vm.setRoot(it) }, onRescan = { vm.rescan() }),
         )
         return
     }
@@ -319,6 +320,13 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
             onUiSize = { vm.setUiSize(it) }, onLyricsShare = { vm.setLyricsShare(it) },
             onTransposeGeneral = { vm.setTransposeGeneral(it) },
             extra = { extraSettings() },
+            start = settingsStartFor(vm.settingsReturn),
+            folders = FoldersUi(
+                chosen = remember(lib, prefs.musicRoots) {
+                    prefs.musicRoots.map { r -> File(r).let { d -> ro.cristiancasapu.karaoke.library.FoundFolder(d, lib.tracks.count { Roots.inside(it.file, d) }) } }
+                },
+                found = remember(lib) { vm.foundFolders() }, onAdd = { vm.setRoot(it) }, onRescan = { vm.rescan() },
+            ),
         )
         Screen.Organize -> {
             BackHandler { vm.screen.value = Screen.Library }

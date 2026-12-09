@@ -115,7 +115,7 @@ class ScreenLayoutTest {
     /** Final review #4 (spec 5.1): when the player cannot give the lyrics the chosen share, Settings says what they get. */
     private fun settingsAt(step: UiStep, share: Int) = rule.setContent {
         CompositionLocalProvider(LocalUiSize provides UiSize.of(step)) {
-            KaraokeTheme { SettingsScreen(Prefs(lyricsShare = share, uiSize = step), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {}) }
+            KaraokeTheme { SettingsScreen(Prefs(lyricsShare = share, uiSize = step), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {}, start = SettingsSection.LOOK) }
         }
     }
 

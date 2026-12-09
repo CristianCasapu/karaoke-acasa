@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ro.cristiancasapu.karaoke.R
 
@@ -47,6 +48,9 @@ fun ScreenColumn(
     bottom: (@Composable RowScope.() -> Unit)? = null,
     scroll: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
+    /** Settings on a tablet hold their list of themes beside the content, so they are wider (2026-12-09). */
+    maxWidth: Dp = SCREEN_MAX_WIDTH,
+    contentTag: String = "screen-content",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(modifier.fillMaxSize()) {
@@ -71,8 +75,8 @@ fun ScreenColumn(
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Column(
-                        Modifier.widthIn(max = SCREEN_MAX_WIDTH).fillMaxWidth().then(if (scroll) Modifier else Modifier.fillMaxSize())
-                            .padding(horizontal = pad, vertical = 8.dp).testTag("screen-content"),
+                        Modifier.widthIn(max = maxWidth).fillMaxWidth().then(if (scroll) Modifier else Modifier.fillMaxSize())
+                            .padding(horizontal = pad, vertical = 8.dp).testTag(contentTag),
                         verticalArrangement = Arrangement.spacedBy(24.dp),
                         content = content,
                     )
