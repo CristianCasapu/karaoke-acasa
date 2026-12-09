@@ -1378,6 +1378,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The folder open in the library: the default place for a new negativ. */
     val libraryDir = MutableStateFlow<File?>(null)
 
+    /** The folder open in the library, kept for the next start too (owner, 2026-12-09). */
+    fun rememberDir(dir: File) {
+        if (libraryDir.value == dir) return
+        libraryDir.value = dir
+        viewModelScope.launch { settings.setLastDir(ro.cristiancasapu.karaoke.library.LastDir.toSave(dir)) }
+    }
+
     /**
      * #58: each of the two stages on the server (the song, then the negative) has its own bar, fed by what the
      * server says; a server that says nothing still gives its percent.
