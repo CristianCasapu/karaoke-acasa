@@ -5,6 +5,15 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 
 ## [Nepublicat]
 
+## [0.13.0] - 2026-12-09
+### Adăugat
+- Butonul „De la început” în player: cu redarea automată pornită piesa cântă de la început, cu ea oprită așteaptă Play.
+- Sus, lângă ⋮, două butoane care arată și schimbă setările: „Redare automată” („Automat” / „Cu Play”) și „La finalul piesei” („Următoarea” → „Repetă” → „Aleatoriu” → „Doar asta”). După fiecare apăsare apare un mesaj scurt.
+### Schimbat
+- „Piesa anterioară” și „Piesa următoare” sunt mereu active: la capetele dosarului trec la cealaltă margine, iar piesa cântă sau așteaptă Play, după redarea automată.
+- „Doar piesa curentă” se oprește la final pe aceeași piesă, iar anterioară și următoare merg și în acest mod.
+- Pe telefoanele înguste, inima „O iubesc” stă în ⋮ („Stele…”), ca butoanele noi să încapă sus.
+
 ## [0.12.0] - 2026-12-09
 ### Adăugat
 - Cât se caută versurile sau se face negativul, aplicația arată ce se întâmplă pe server (de pildă „Caut după artist și titlu…”, „Scot vocea…”), cât la sută e gata și cam cât mai durează.
