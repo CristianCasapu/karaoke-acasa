@@ -9,7 +9,7 @@ import org.robolectric.RobolectricTestRunner
 import ro.cristiancasapu.karaoke.library.Track
 import java.io.File
 
-/** Final review #1: "Organizare librărie" counts the untidy files every time, not only before the first run. */
+/** Final review #1: "Organizează biblioteca" counts the untidy files every time, not only before the first run. */
 @RunWith(RobolectricTestRunner::class)
 class CleanupCountTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()

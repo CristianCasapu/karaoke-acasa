@@ -19,6 +19,10 @@ fun KaraokeTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () 
             background = Color(p.background), onBackground = Color(p.onBackground),
             surface = Color(p.surface), onSurface = Color(p.onSurface),
             surfaceVariant = Color(p.surfaceVariant), onSurfaceVariant = Color(p.onSurfaceVariant),
+            secondaryContainer = Color(p.secondaryContainer), onSecondaryContainer = Color(p.onSecondaryContainer),
+            surfaceContainerLowest = Color(p.surfaceContainerLowest), surfaceContainerLow = Color(p.surfaceContainerLow),
+            surfaceContainer = Color(p.surfaceContainer), surfaceContainerHigh = Color(p.surfaceContainerHigh),
+            surfaceContainerHighest = Color(p.surfaceContainerHighest),
         )
     } else {
         lightColorScheme(
@@ -26,6 +30,10 @@ fun KaraokeTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () 
             background = Color(p.background), onBackground = Color(p.onBackground),
             surface = Color(p.surface), onSurface = Color(p.onSurface),
             surfaceVariant = Color(p.surfaceVariant), onSurfaceVariant = Color(p.onSurfaceVariant),
+            secondaryContainer = Color(p.secondaryContainer), onSecondaryContainer = Color(p.onSecondaryContainer),
+            surfaceContainerLowest = Color(p.surfaceContainerLowest), surfaceContainerLow = Color(p.surfaceContainerLow),
+            surfaceContainer = Color(p.surfaceContainer), surfaceContainerHigh = Color(p.surfaceContainerHigh),
+            surfaceContainerHighest = Color(p.surfaceContainerHighest),
         )
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides p) {

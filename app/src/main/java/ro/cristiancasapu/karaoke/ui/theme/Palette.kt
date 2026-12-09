@@ -15,6 +15,15 @@ data class Palette(
     val karaokeLine: Long,
     /** Coral accent: decoration only (underline, badges background), never text on light surfaces. */
     val karaokeLineBg: Long,
+    /** Tonal buttons, the sliders' empty track, the activity bar (Material's default was lilac). */
+    val secondaryContainer: Long,
+    val onSecondaryContainer: Long,
+    /** Menus, dialogs, bottom bars: plum-tinted steps of the surface, text on them is onSurface. */
+    val surfaceContainerLowest: Long,
+    val surfaceContainerLow: Long,
+    val surfaceContainer: Long,
+    val surfaceContainerHigh: Long,
+    val surfaceContainerHighest: Long,
 ) {
     val accent: Long get() = 0xFFFF6F4B
 
@@ -26,6 +35,9 @@ data class Palette(
             surface = 0xFFFFFFFF, onSurface = 0xFF2A0F1E,
             surfaceVariant = 0xFFF6EAE6, onSurfaceVariant = 0xFF4A3540,
             karaokeLine = 0xFF7A1C45, karaokeLineBg = 0xFFFF6F4B,
+            secondaryContainer = 0xFFF3DCE5, onSecondaryContainer = 0xFF2A0F1E,
+            surfaceContainerLowest = 0xFFFFFFFF, surfaceContainerLow = 0xFFFFF8F4, surfaceContainer = 0xFFFAEFEC,
+            surfaceContainerHigh = 0xFFF6EAE6, surfaceContainerHighest = 0xFFF1E2E0,
         )
         // The karaoke stage: dark plum, the current line bright white with a coral underline.
         val Dark = Palette(
@@ -34,6 +46,9 @@ data class Palette(
             surface = 0xFF1F0D17, onSurface = 0xFFFBEFEA,
             surfaceVariant = 0xFF34202B, onSurfaceVariant = 0xFFE6D3DA,
             karaokeLine = 0xFFFFFFFF, karaokeLineBg = 0xFFFF6F4B,
+            secondaryContainer = 0xFF4A2A3B, onSecondaryContainer = 0xFFFBEFEA,
+            surfaceContainerLowest = 0xFF140810, surfaceContainerLow = 0xFF1F0D17, surfaceContainer = 0xFF26121D,
+            surfaceContainerHigh = 0xFF2E1824, surfaceContainerHighest = 0xFF34202B,
         )
     }
 }

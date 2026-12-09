@@ -134,7 +134,7 @@ class ScreenLayoutTest {
         rule.onNodeWithText("versurile primesc", substring = true).assertDoesNotExist()
     }
 
-    private val tasks = listOf(Task(1, TaskKind.CLEANUP, "Organizez librăria", 3, 40, null))
+    private val tasks = listOf(Task(1, TaskKind.CLEANUP, "Organizez biblioteca", 3, 40, null))
 
     private fun library(step: UiStep, onActivity: () -> Unit = {}) = rule.setContent {
         CompositionLocalProvider(LocalUiSize provides UiSize.of(step)) {

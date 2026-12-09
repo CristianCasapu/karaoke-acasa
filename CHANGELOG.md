@@ -4,6 +4,11 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+
+## [0.14.1] - 2026-12-09
+### Schimbat
+- „Organizare librărie” se numește acum „Organizează biblioteca”, ca restul aplicației.
+- Meniurile, glisoarele, butoanele playerului și tastele de diacritice din editor au culorile aplicației (vișiniu), nu lila implicit.
 ### Reparat
 - Pe telefon, fereastra „Alege versurile” nu mai iese din ecran: butoanele de jos se văd întregi, și în portret, și ținut culcat.
 - Pe telefonul ținut culcat, titlul piesei din player se citește (coperta mică lasă loc titlului).

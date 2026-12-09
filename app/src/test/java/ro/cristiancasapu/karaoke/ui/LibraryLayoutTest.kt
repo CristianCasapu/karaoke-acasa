@@ -151,7 +151,7 @@ class LibraryLayoutTest {
     fun moreMenuHasNegativeOrganizeFolderSettingsAbout() {
         library()
         rule.onNodeWithContentDescription("Meniu").performClick()
-        val order = listOf("Creează negativ", "Organizare librărie", "Dosar nou", "Setări", "Despre")
+        val order = listOf("Creează negativ", "Organizează biblioteca", "Dosar nou", "Setări", "Despre")
             .map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
         assertEquals(order.sorted(), order)
         rule.assertAllClickablesAtLeast()

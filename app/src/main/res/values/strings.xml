@@ -263,9 +263,9 @@
     <string name="neg_save_here">Salvează aici</string>
     <string name="open_no_lyrics">Piesa e deschisă din managerul de fișiere și nu o găsesc în bibliotecă, așa că nu pot afișa versurile. Pentru versuri, deschide-o din bibliotecă.</string>
     <string name="continue_">Continuă</string>
-    <!-- Organizarea librăriei (fosta „curățenie”) -->
-    <string name="cleanup_title">Organizez librăria</string>
-    <string name="cleanup_channel">Organizarea librăriei</string>
+    <!-- Organizarea bibliotecii (fosta „curățenie”) -->
+    <string name="cleanup_title">Organizez biblioteca</string>
+    <string name="cleanup_channel">Organizarea bibliotecii</string>
     <string name="cleanup_starting">Pornesc…</string>
     <string name="cleanup_phase_plan">Citesc numele</string>
     <string name="cleanup_phase_run">Redenumesc</string>
@@ -361,7 +361,7 @@
     <string name="show_title">Arată</string>
     <string name="sort_title">Ordonează</string>
     <string name="filter_clear">arată toate</string>
-    <string name="organize_title">Organizare librărie</string>
+    <string name="organize_title">Organizează biblioteca</string>
     <string name="stop">Oprește</string>
     <string name="organize_scope">Pune numele fișierelor în ordine („Artist - Titlu”). Doar în dosarele alese în Setări; orice organizare se poate anula.</string>
     <string name="organize_all_done">Totul e în ordine.</string>
@@ -428,9 +428,9 @@
         <item quantity="other">%d de amânate (AI indisponibil)</item>
     </plurals>
     <plurals name="undone_failed">
-        <item quantity="one">Unul nu a putut fi pus înapoi (numele vechi e ocupat sau fișierul lipsește); îl poți anula din nou din Organizare librărie.</item>
-        <item quantity="few">%d nu au putut fi puse înapoi (numele vechi e ocupat sau fișierul lipsește); le poți anula din nou din Organizare librărie.</item>
-        <item quantity="other">%d nu au putut fi puse înapoi (numele vechi e ocupat sau fișierul lipsește); le poți anula din nou din Organizare librărie.</item>
+        <item quantity="one">Unul nu a putut fi pus înapoi (numele vechi e ocupat sau fișierul lipsește); îl poți anula din nou din „Organizează biblioteca”.</item>
+        <item quantity="few">%d nu au putut fi puse înapoi (numele vechi e ocupat sau fișierul lipsește); le poți anula din nou din „Organizează biblioteca”.</item>
+        <item quantity="other">%d nu au putut fi puse înapoi (numele vechi e ocupat sau fișierul lipsește); le poți anula din nou din „Organizează biblioteca”.</item>
     </plurals>
     <!-- Meniu pe piesă și acțiuni în masă (#44, #45, 2026-12-07) -->
     <string name="song_actions">Acțiuni pentru „%s”</string>

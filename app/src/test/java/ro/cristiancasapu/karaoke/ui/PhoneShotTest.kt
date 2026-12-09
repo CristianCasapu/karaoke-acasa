@@ -371,7 +371,7 @@ class PhoneShotTest {
             onPlay = { _, _ -> }, onOpenPlayer = {}, onToggle = {}, onSort = {},
             onCreateFolder = { _, _ -> null }, onMove = { _, _ -> null }, onRename = { _, _ -> null },
             onSettings = {}, onAbout = {}, refreshKey = 0,
-            running = listOf(ro.cristiancasapu.karaoke.ui.activity.Task(1, ro.cristiancasapu.karaoke.ui.activity.TaskKind.CLEANUP, "Organizez librăria", 3, 40, null)),
+            running = listOf(ro.cristiancasapu.karaoke.ui.activity.Task(1, ro.cristiancasapu.karaoke.ui.activity.TaskKind.CLEANUP, "Organizez biblioteca", 3, 40, null)),
         )
     }
 
@@ -498,7 +498,7 @@ class PhoneShotTest {
     fun shownOnATinyPhoneSideways() = player(shown, "shown-tiny-land.png")
 
     private val busy = listOf(
-        ro.cristiancasapu.karaoke.ui.activity.Task(1, ro.cristiancasapu.karaoke.ui.activity.TaskKind.CLEANUP, "Organizez librăria", 37, 412, "Lumenar - Zefirul - negativ.mp3"),
+        ro.cristiancasapu.karaoke.ui.activity.Task(1, ro.cristiancasapu.karaoke.ui.activity.TaskKind.CLEANUP, "Organizez biblioteca", 37, 412, "Lumenar - Zefirul - negativ.mp3"),
         ro.cristiancasapu.karaoke.ui.activity.Task(2, ro.cristiancasapu.karaoke.ui.activity.TaskKind.LYRICS, "Caut versurile · Lumenar - Zefirul", null, null, null),
     )
     private val result = ro.cristiancasapu.karaoke.ui.activity.Done(

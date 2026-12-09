@@ -236,12 +236,12 @@ class PlayerLayoutTest {
                 PlayerScreen(
                     now, PlayerConnection(ApplicationProvider.getApplicationContext(), connect = false), LyricsUi.Shown(synced, false), 32, false,
                     onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
-                    volume = VolumeLevel(9, 15), activity = "Activitate · Organizez librăria · 3/40", onActivity = { opened = true },
+                    volume = VolumeLevel(9, 15), activity = "Activitate · Organizez biblioteca · 3/40", onActivity = { opened = true },
                 )
             }
         }
         rule.onNodeWithContentDescription("Meniu").performClick()
-        rule.onNodeWithText("Organizez librăria", substring = true).performClick()
+        rule.onNodeWithText("Organizez biblioteca", substring = true).performClick()
         assertTrue(opened)
     }
 

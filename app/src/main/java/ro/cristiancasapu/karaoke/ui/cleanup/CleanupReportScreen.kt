@@ -169,7 +169,7 @@ object CleanupFormat {
 }
 
 
-/** "Organizare librărie" (spec 5.4), opened from the library's ⋮. */
+/** "Organizează biblioteca" (spec 5.4), opened from the library's ⋮. */
 @Composable
 fun OrganizeScreen(
     toClean: Int,

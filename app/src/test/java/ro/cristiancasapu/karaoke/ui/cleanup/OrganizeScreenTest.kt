@@ -19,7 +19,7 @@ import ro.cristiancasapu.karaoke.ui.assertAllClickablesAtLeast
 import ro.cristiancasapu.karaoke.ui.theme.KaraokeTheme
 import java.io.File
 
-/** Spec 5.4: "Organizare librărie" is its own screen, opened from ⋮; no banner, no section in Settings. */
+/** Spec 5.4: "Organizează biblioteca" is its own screen, opened from ⋮; no banner, no section in Settings. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "ro-w360dp-h640dp-port")
 class OrganizeScreenTest {
@@ -46,7 +46,7 @@ class OrganizeScreenTest {
     @Test
     fun showsCountAndStart() {
         screen()
-        rule.onNodeWithText("Organizare librărie").assertIsDisplayed()
+        rule.onNodeWithText("Organizează biblioteca").assertIsDisplayed()
         rule.onNodeWithText("240 de fișiere de pus în ordine").assertIsDisplayed()
         rule.onNodeWithText("Doar în dosarele alese în Setări", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Pornește").performClick()

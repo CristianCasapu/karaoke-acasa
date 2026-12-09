@@ -78,7 +78,7 @@ sealed interface Screen {
     data object Settings : Screen
     data object About : Screen
     data object Negative : Screen
-    /** "Organizare librărie" (spec 5.4), from the library's ⋮. */
+    /** "Organizează biblioteca" (spec 5.4), from the library's ⋮. */
     data object Organize : Screen
 }
 

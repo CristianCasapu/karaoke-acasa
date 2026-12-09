@@ -54,7 +54,7 @@ class PluralTextsTest {
         assertEquals("1 nesigur", q(ro, R.plurals.unsure_n, 1))
         assertEquals("2 neschimbate", q(ro, R.plurals.unchanged_n, 2))
         assertEquals("1 amânat (AI indisponibil)", q(ro, R.plurals.deferred_n, 1))
-        assertEquals("Unul nu a putut fi pus înapoi (numele vechi e ocupat sau fișierul lipsește); îl poți anula din nou din Organizare librărie.", q(ro, R.plurals.undone_failed, 1))
+        assertEquals("Unul nu a putut fi pus înapoi (numele vechi e ocupat sau fișierul lipsește); îl poți anula din nou din „Organizează biblioteca”.", q(ro, R.plurals.undone_failed, 1))
     }
 
     /** Guard: no count glued to a noun outside <plurals> („%1$d piese” says „1 piese”). */
