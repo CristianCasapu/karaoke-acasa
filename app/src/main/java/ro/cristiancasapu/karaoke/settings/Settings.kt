@@ -31,6 +31,8 @@ private val Context.store by preferencesDataStore(name = "setari")
 data class Prefs(
     val apiUrl: String = "",
     val hasToken: Boolean = false,
+    /** A premium key saved from Settings (owner, 2026-12-09), used instead of the built-in one. */
+    val premiumKey: Boolean = false,
     val sort: Sort = Sort.AZ,
     val fontSp: Int = FONT_DEFAULT,
     val karaoke: Boolean = false,
@@ -86,7 +88,6 @@ class Settings(
     private val defaults: ServerDefaults = ServerDefaults(BuildConfig.DEFAULT_API_URL, BuildConfig.DEFAULT_API_TOKEN),
 ) {
     private object K {
-        val apiUrl = stringPreferencesKey("api_url")
         val token = stringPreferencesKey("token_enc")
         val sort = stringPreferencesKey("sort")
         val font = intPreferencesKey("font_sp")
@@ -116,8 +117,9 @@ class Settings(
     val prefs: Flow<Prefs> = context.store.data.map { p -> read(p) }
 
     private fun read(p: Preferences) = Prefs(
-        apiUrl = defaults.url(p[K.apiUrl].orEmpty()),
+        apiUrl = defaults.url,
         hasToken = p[K.token] != null || defaults.token(null) != null,
+        premiumKey = p[K.token] != null,
         sort = p[K.sort]?.let { runCatching { Sort.valueOf(it) }.getOrNull() } ?: Sort.AZ,
         fontSp = (p[K.font] ?: Prefs.FONT_DEFAULT).coerceIn(Prefs.FONT_MIN, Prefs.FONT_MAX),
         karaoke = p[K.karaoke] ?: false,
@@ -145,7 +147,6 @@ class Settings(
 
     suspend fun current(): Prefs = prefs.first()
 
-    suspend fun setApiUrl(v: String) = context.store.edit { it[K.apiUrl] = v.trim().trimEnd('/') }
     suspend fun setToken(v: String) = context.store.edit { it[K.token] = TokenVault.encrypt(v.trim()) }
     suspend fun token(): String? =
         defaults.token(context.store.data.first()[K.token]?.let { runCatching { TokenVault.decrypt(it) }.getOrNull() })

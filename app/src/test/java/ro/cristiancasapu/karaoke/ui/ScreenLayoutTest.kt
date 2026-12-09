@@ -42,7 +42,7 @@ class ScreenLayoutTest {
     @get:Rule val rule = createComposeRule()
 
     private val screens: Map<String, @Composable () -> Unit> = mapOf(
-        "settings" to { SettingsScreen(Prefs(), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {}) },
+        "settings" to { SettingsScreen(Prefs(), onBack = {}, onCheck = { "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {}) },
         "about" to { AboutScreen(firstTime = false, onClose = {}) },
         "negative" to { NegativeScreen("", null, true, File("/s/Music"), listOf(File("/s/Music")), { _, _ -> }, {}, {}) },
         "organize" to { OrganizeScreen(12, false, true, {}, {}, emptyList(), {}, {}, {}) },
@@ -115,7 +115,7 @@ class ScreenLayoutTest {
     /** Final review #4 (spec 5.1): when the player cannot give the lyrics the chosen share, Settings says what they get. */
     private fun settingsAt(step: UiStep, share: Int) = rule.setContent {
         CompositionLocalProvider(LocalUiSize provides UiSize.of(step)) {
-            KaraokeTheme { SettingsScreen(Prefs(lyricsShare = share, uiSize = step), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {}, start = SettingsSection.LOOK) }
+            KaraokeTheme { SettingsScreen(Prefs(lyricsShare = share, uiSize = step), onBack = {}, onCheck = { "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {}, start = SettingsSection.LOOK) }
         }
     }
 

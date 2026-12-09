@@ -7,21 +7,22 @@ class ServerDefaultsTest {
     private val d = ServerDefaults("https://srv.example:2053/", "k".repeat(32))
 
     @Test
-    fun emptySettingsUseTheBuiltInServer() {
-        assertEquals("https://srv.example:2053", d.url(""))
+    fun theBuiltInServerIsUsed() {
+        assertEquals("https://srv.example:2053", d.url)
         assertEquals("k".repeat(32), d.token(null))
+        assertEquals("k".repeat(32), d.token(""))
     }
 
+    /** Owner, 2026-12-09: a premium key typed in Settings replaces the built-in one. */
     @Test
-    fun savedValuesWin() {
-        assertEquals("https://alt", d.url("https://alt"))
+    fun aSavedKeyWins() {
         assertEquals("t", d.token("t"))
     }
 
     @Test
     fun debugBuildsWithoutSecretsHaveNoToken() {
         val none = ServerDefaults("", "")
-        assertEquals("", none.url(""))
+        assertEquals("", none.url)
         assertEquals(null, none.token(null))
     }
 }

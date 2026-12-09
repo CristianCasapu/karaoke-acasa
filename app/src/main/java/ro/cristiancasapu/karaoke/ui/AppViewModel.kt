@@ -1496,14 +1496,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- setări ----
 
-    fun saveServer(url: String, token: String) = viewModelScope.launch {
-        settings.setApiUrl(url)
-        if (token.isNotBlank()) settings.setToken(token)
+    /**
+     * "Salvează" a premium key (owner, 2026-12-09): the server checks it first; only a good one is saved, and it is
+     * then used instead of the built-in key, which stays in the app.
+     */
+    suspend fun saveKey(typed: String): KeySaveUi {
+        val r = ro.cristiancasapu.karaoke.settings.PremiumKey.save(
+            typed, check = { LyricsApi(settings.current().apiUrl, it, http).check() }, store = { settings.setToken(it) },
+        )
+        return when (r) {
+            is ConnCheck.Ok -> KeySaveUi(true, str(R.string.key_saved, r.version))
+            ConnCheck.BadToken -> KeySaveUi(false, str(R.string.key_bad))
+            ConnCheck.Offline -> KeySaveUi(false, str(R.string.key_offline))
+            null -> KeySaveUi(false, "")
+        }
     }
 
-    suspend fun checkConnection(url: String, token: String): String {
-        val t = token.ifBlank { settings.token().orEmpty() }
-        return when (val r = LyricsApi(url.trim().trimEnd('/'), t, http).check()) {
+    /**
+     * "Verifică legătura": the built-in server answers, and the key is good (owner, 2026-12-09) — the one just typed,
+     * else the saved one, else the built-in one.
+     */
+    suspend fun checkConnection(typed: String): String {
+        val t = typed.ifBlank { settings.token().orEmpty() }
+        return when (val r = LyricsApi(settings.current().apiUrl, t, http).check()) {
             is ConnCheck.Ok -> str(R.string.conn_ok, r.version)
             ConnCheck.BadToken -> str(R.string.conn_bad_token)
             ConnCheck.Offline -> str(R.string.conn_fail)

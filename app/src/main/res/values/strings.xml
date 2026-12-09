@@ -20,14 +20,21 @@
     <string name="found_on_device">Găsite pe tabletă</string>
     <string name="found_add">Adaugă</string>
     <string name="settings_section_library">Biblioteca</string>
-    <string name="settings_section_server">Versuri și server</string>
     <string name="settings_section_updates">Actualizări</string>
+    <string name="check_server">Verifică legătura</string>
+    <string name="settings_section_server">Versuri și server</string>
+    <string name="api_token">Cheia API</string>
+    <string name="api_token_set">Folosești o cheie premium. Scrie alta ca s-o schimbi.</string>
+    <string name="api_token_hint">Pentru o cheie premium. Fără ea, aplicația folosește cheia inclusă.</string>
+    <string name="key_saved">Cheia premium e bună și am salvat-o. Serverul răspunde (versiunea %1$s).</string>
+    <string name="key_bad">Serverul nu acceptă cheia. N-am salvat-o; aplicația folosește în continuare cheia de până acum.</string>
+    <string name="key_offline">Serverul nu răspunde, așa că n-am putut verifica cheia. N-am salvat-o; încearcă din nou mai târziu.</string>
     <string name="buttons_title">Butoanele playerului</string>
-    <string name="buttons_always">Pornește/Pauză, bara de timp, săgeata Înapoi și ⋮ rămân mereu.</string>
+    <string name="buttons_always">Pornește/Pauză, bara de timp, săgeata Înapoi și meniul rămân mereu.</string>
     <string name="button_autoplay">Butonul „Redare automată”</string>
     <string name="button_end_mode">Butonul „La finalul piesei”</string>
     <string name="button_volume">Volumul</string>
-    <string name="button_rating">Îmi place / O iubesc (stelele rămân în ⋮)</string>
+    <string name="button_rating">Îmi place / O iubesc (stelele rămân în meniu)</string>
     <string name="root_other">Alege alt dosar</string>
     <string name="scan_again">Caută din nou</string>
     <string name="scanning">Caut muzica…</string>
@@ -177,11 +184,6 @@
     <string name="editor_lrc_hint">Fiecare rând e un vers. Timpii pentru modul karaoke rămân neschimbați.</string>
 
     <!-- Setări -->
-    <string name="api_url">Adresa serverului de versuri</string>
-    <string name="api_url_hint">de exemplu https://ringtone-api.exemplu.ro</string>
-    <string name="api_token">Token</string>
-    <string name="api_token_set">Token salvat. Scrie unul nou ca să-l schimbi.</string>
-    <string name="test_connection">Testează conexiunea</string>
     <string name="conn_ok">Conexiune reușită: server versiunea %1$s.</string>
     <string name="conn_bad_token">Serverul răspunde, dar tokenul nu e bun.</string>
     <string name="conn_fail">Nu am putut ajunge la server.</string>

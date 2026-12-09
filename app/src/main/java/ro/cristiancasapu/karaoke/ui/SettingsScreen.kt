@@ -86,6 +86,9 @@ enum class SettingsSection(@androidx.annotation.StringRes val title: Int) {
     UPDATES(R.string.settings_section_updates),
 }
 
+/** What "Salvează" did with a premium key: [saved] only when the server accepted it (owner, 2026-12-09). */
+data class KeySaveUi(val saved: Boolean, val message: String)
+
 /** Setări → Biblioteca: the chosen folders with their songs, the folders found and not chosen yet. */
 data class FoldersUi(
     val chosen: List<FoundFolder> = emptyList(),
@@ -98,8 +101,8 @@ data class FoldersUi(
 fun SettingsScreen(
     prefs: Prefs,
     onBack: () -> Unit,
-    onSaveServer: (String, String) -> Unit,
-    onCheck: suspend (String, String) -> String,
+    /** "Verifică legătura" with the built-in server and the key typed (empty: the saved or built-in one). */
+    onCheck: suspend (String) -> String,
     onFont: (Int) -> Unit,
     onAddRoot: () -> Unit,
     onRemoveRoot: (String) -> Unit,
@@ -115,10 +118,11 @@ fun SettingsScreen(
     /** The theme to open: Redare from the player, Biblioteca from the library (owner, 2026-12-09). */
     start: SettingsSection? = null,
     folders: FoldersUi = FoldersUi(),
+    /** Checks a premium API key, then saves it if good (owner, 2026-12-09); the address is built in and not shown. */
+    onSaveKey: suspend (String) -> KeySaveUi = { KeySaveUi(false, "") },
     /** Shows or hides one of the player's buttons (owner, 2026-12-09). */
     onButton: (ro.cristiancasapu.karaoke.player.PlayerButton, Boolean) -> Unit = { _, _ -> },
 ) {
-    var url by remember { mutableStateOf(prefs.apiUrl) }
     var token by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
@@ -173,35 +177,6 @@ fun SettingsScreen(
                 )
                 Text(stringResource(R.string.text_preview), fontSize = prefs.fontSp.sp, lineHeight = (prefs.fontSp * 1.25f).sp)
             }
-            SettingsSection.SERVER -> {
-                SectionTitle(stringResource(R.string.settings_server_title))
-                OutlinedTextField(
-                    url, { url = it },
-                    label = { Text(stringResource(R.string.api_url)) },
-                    placeholder = { Text(stringResource(R.string.api_url_hint)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.aboveKeyboard().fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    token, { token = it },
-                    label = { Text(stringResource(R.string.api_token)) },
-                    supportingText = { if (prefs.hasToken) Text(stringResource(R.string.api_token_set)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.aboveKeyboard().fillMaxWidth(),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { onSaveServer(url, token); token = "" }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.save)) }
-                    OutlinedButton(
-                        onClick = { checking = true; scope.launch { result = onCheck(url, token); checking = false } },
-                        enabled = url.isNotBlank() && !checking,
-                        modifier = Modifier.heightIn(min = TOUCH),
-                    ) { Text(stringResource(R.string.test_connection)) }
-                }
-                result?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-            }
             SettingsSection.PLAYBACK -> {
                 SwitchRow("set-karaoke", R.string.settings_karaoke, R.string.settings_karaoke_hint, prefs.karaoke, onKaraoke)
                 SwitchRow("set-autoplay", R.string.settings_autoplay, R.string.settings_autoplay_hint, prefs.autoPlay, onAutoPlay)
@@ -246,6 +221,34 @@ fun SettingsScreen(
                 HorizontalDivider()
                 PlayerButtonsChoice(prefs.hiddenButtons, onButton)
             }
+            SettingsSection.SERVER -> {
+                SectionTitle(stringResource(R.string.settings_server_title))
+                OutlinedTextField(
+                    token, { token = it },
+                    label = { Text(stringResource(R.string.api_token)) },
+                    supportingText = { Text(stringResource(if (prefs.premiumKey) R.string.api_token_set else R.string.api_token_hint)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.aboveKeyboard().fillMaxWidth().testTag("api-key"),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = {
+                            checking = true
+                            scope.launch { val r = onSaveKey(token); result = r.message; if (r.saved) token = ""; checking = false }
+                        },
+                        enabled = token.isNotBlank() && !checking, modifier = Modifier.heightIn(min = TOUCH),
+                    ) {
+                        Text(stringResource(R.string.save))
+                    }
+                    OutlinedButton(
+                        onClick = { checking = true; scope.launch { result = onCheck(token); checking = false } },
+                        enabled = !checking, modifier = Modifier.heightIn(min = TOUCH),
+                    ) { Text(stringResource(R.string.check_server)) }
+                }
+                result?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+            }
             SettingsSection.UPDATES -> extra()
         }
     }
@@ -288,19 +291,19 @@ private val SETTINGS_LIST_WIDTH = 280.dp
 /** Settings open on Redare from the player, on Biblioteca from anywhere else (owner, 2026-12-09). */
 fun settingsStartFor(from: Screen): SettingsSection = if (from == Screen.Player) SettingsSection.PLAYBACK else SettingsSection.LIBRARY
 
-/** One theme in the list of Settings: the whole row opens it (≥ 56 dp); the open one is marked. */
+/** One theme in the list of Settings: the whole row opens it (≥ 56 dp); the open one is marked like the library's current folder. */
 @Composable
 private fun SectionRow(s: SettingsSection, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = TOUCH)
-            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium) else Modifier)
+            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large) else Modifier)
             .selectable(selected = selected, onClick = onClick, role = Role.Tab)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             stringResource(s.title), style = MaterialTheme.typography.titleLarge,
-            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         )
     }
 }

@@ -92,7 +92,7 @@ class ScreensTest {
         rule.setContent {
             KaraokeTheme {
                 SettingsScreen(
-                    ro.cristiancasapu.karaoke.settings.Prefs(fontSp = 64), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" },
+                    ro.cristiancasapu.karaoke.settings.Prefs(fontSp = 64), onBack = {}, onCheck = { "" },
                     onFont = {}, onAddRoot = {}, onRemoveRoot = {}, start = SettingsSection.LOOK,
                 )
             }
@@ -112,7 +112,7 @@ class ScreensTest {
         rule.setContent {
             KaraokeTheme {
                 SettingsScreen(
-                    ro.cristiancasapu.karaoke.settings.Prefs(), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" },
+                    ro.cristiancasapu.karaoke.settings.Prefs(), onBack = {}, onCheck = { "" },
                     onFont = {}, onAddRoot = {}, onRemoveRoot = {}, onUiSize = { step = it }, start = SettingsSection.LOOK,
                 )
             }
@@ -527,7 +527,7 @@ class ScreensTest {
         rule.setContent {
             KaraokeTheme {
                 SettingsScreen(
-                    ro.cristiancasapu.karaoke.settings.Prefs(), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" },
+                    ro.cristiancasapu.karaoke.settings.Prefs(), onBack = {}, onCheck = { "" },
                     onFont = {}, onAddRoot = {}, onRemoveRoot = {}, start = SettingsSection.SERVER,
                 )
             }

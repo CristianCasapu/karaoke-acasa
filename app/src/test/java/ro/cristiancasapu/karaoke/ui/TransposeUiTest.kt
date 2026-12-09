@@ -78,7 +78,7 @@ class TransposeUiTest {
     fun generalInSettings() {
         rule.setContent {
             KaraokeTheme {
-                SettingsScreen(Prefs(), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {},
+                SettingsScreen(Prefs(), onBack = {}, onCheck = { "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {},
                     onTransposeGeneral = { set = it }, start = SettingsSection.PLAYBACK)
             }
         }

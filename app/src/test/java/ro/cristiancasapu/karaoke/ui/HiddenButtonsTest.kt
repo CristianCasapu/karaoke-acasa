@@ -84,7 +84,7 @@ class HiddenButtonsTest {
         rule.setContent {
             KaraokeTheme {
                 SettingsScreen(
-                    Prefs(hiddenButtons = setOf(PlayerButton.BACK10)), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" },
+                    Prefs(hiddenButtons = setOf(PlayerButton.BACK10)), onBack = {}, onCheck = { "" },
                     onFont = {}, onAddRoot = {}, onRemoveRoot = {}, start = SettingsSection.PLAYBACK,
                     onButton = { b, shown -> asked = b to shown },
                 )

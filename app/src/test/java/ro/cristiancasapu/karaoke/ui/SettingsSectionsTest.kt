@@ -5,6 +5,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -27,7 +31,7 @@ class SettingsSectionsTest {
     private fun screen(prefs: Prefs = Prefs(musicRoots = listOf("/s/Music")), folders: FoldersUi = FoldersUi()) = rule.setContent {
         KaraokeTheme {
             SettingsScreen(
-                prefs, onBack = { backs++ }, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {},
+                prefs, onBack = { backs++ }, onCheck = { "" }, onFont = {},
                 onAddRoot = {}, onRemoveRoot = {}, folders = folders,
             )
         }
@@ -79,7 +83,7 @@ class SettingsSectionsTest {
     fun startOpensTheAskedSection() {
         rule.setContent {
             KaraokeTheme {
-                SettingsScreen(Prefs(), onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" }, onFont = {},
+                SettingsScreen(Prefs(), onBack = {}, onCheck = { "" }, onFont = {},
                     onAddRoot = {}, onRemoveRoot = {}, start = SettingsSection.PLAYBACK)
             }
         }
@@ -90,5 +94,48 @@ class SettingsSectionsTest {
     fun fromThePlayerSettingsOpenOnPlaybackElseOnTheLibrary() {
         assertEquals(SettingsSection.PLAYBACK, settingsStartFor(Screen.Player))
         assertEquals(SettingsSection.LIBRARY, settingsStartFor(Screen.Library))
+    }
+
+    /** Owner, 2026-12-09: the address is built in and not shown; the key can be typed, and the check tries it. */
+    @Test
+    @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun noAddressButAKeyAndACheckThatTriesIt() {
+        var checkedWith: String? = null
+        var saved: String? = null
+        rule.setContent {
+            KaraokeTheme {
+                SettingsScreen(Prefs(hasToken = true), onBack = {}, onCheck = { checkedWith = it; "Cheia e bună" }, onFont = {},
+                    onAddRoot = {}, onRemoveRoot = {}, start = SettingsSection.SERVER,
+                    onSaveKey = { saved = it; if (it == "premium-123") KeySaveUi(true, "Cheia premium e salvată") else KeySaveUi(false, "Cheia nu e bună") })
+            }
+        }
+        rule.onNodeWithText("Adresa serverului", substring = true).assertDoesNotExist()
+        // With only the built-in key (hasToken in a release build), nothing says "premium".
+        rule.onNodeWithText("Folosești o cheie premium", substring = true).assertDoesNotExist()
+        rule.onNodeWithTag("api-key").performTextInput("premium-123")
+        rule.onNodeWithText("Verifică legătura").performClick()
+        rule.waitUntil(3000) { checkedWith != null }
+        assertEquals("premium-123", checkedWith)
+        rule.onNodeWithText("Cheia e bună").assertIsDisplayed()
+        rule.onNodeWithText("Salvează").performClick()
+        rule.waitUntil(3000) { saved != null }
+        assertEquals("premium-123", saved)
+        rule.onNodeWithText("Cheia premium e salvată").assertIsDisplayed()
+    }
+
+    /** Owner, 2026-12-09: a key the server refuses is not saved; it stays in the field, to be corrected. */
+    @Test
+    @Config(qualifiers = "ro-w1280dp-h800dp-land")
+    fun aRefusedKeyStaysInTheFieldWithTheReason() {
+        rule.setContent {
+            KaraokeTheme {
+                SettingsScreen(Prefs(), onBack = {}, onCheck = { "" }, onFont = {}, onAddRoot = {}, onRemoveRoot = {},
+                    start = SettingsSection.SERVER, onSaveKey = { KeySaveUi(false, "Cheia nu e bună. N-am salvat-o.") })
+            }
+        }
+        rule.onNodeWithTag("api-key").performTextInput("gresita")
+        rule.onNodeWithText("Salvează").performClick()
+        rule.waitUntil(3000) { rule.onAllNodesWithText("Cheia nu e bună. N-am salvat-o.").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Salvează").assertIsEnabled()
     }
 }

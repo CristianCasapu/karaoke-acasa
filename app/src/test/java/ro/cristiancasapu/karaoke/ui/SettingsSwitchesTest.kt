@@ -29,7 +29,7 @@ class SettingsSwitchesTest {
     private fun show(prefs: Prefs) = rule.setContent {
         KaraokeTheme {
             SettingsScreen(
-                prefs, onBack = {}, onSaveServer = { _, _ -> }, onCheck = { _, _ -> "" },
+                prefs, onBack = {}, onCheck = { "" },
                 onFont = {}, onAddRoot = {}, onRemoveRoot = {},
                 onKaraoke = { karaoke = it }, onAutoPlay = { autoPlay = it }, start = SettingsSection.PLAYBACK,
             )
