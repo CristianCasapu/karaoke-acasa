@@ -1,0 +1,140 @@
+package ro.cristiancasapu.karaoke.lyrics
+
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import ro.cristiancasapu.karaoke.progress.ServerActivity
+import java.util.concurrent.TimeUnit
+
+/**
+ * #58 (owner, 2026-12-09): the lyrics search tells what it is doing. `POST /lyrics/searches`, then
+ * `GET /lyrics/searches/{id}` every second; a server without the route is asked the old way, so the lyrics
+ * never depend on the new form.
+ */
+class LyricsSearchesTest {
+    private val server = MockWebServer().apply { start() }
+    private val client = OkHttpClient.Builder().readTimeout(2, TimeUnit.SECONDS).build()
+    private fun api() = LyricsApi(server.url("/").toString().trimEnd('/'), "tok", client, pause = {})
+    private val seen = mutableListOf<ServerActivity>()
+
+    @After fun stop() = server.shutdown()
+
+    private val versions = """[{"id":"1","artist":"Orizont","title":"Acasă","lyrics":{"source":"lrclib","synced":false,"text":"Unu\nDoi","ref":"aaaa","timing_fits":null}}]"""
+    private fun state(status: String, activity: String = "null", versions: String = "null", error: String = "null") =
+        MockResponse().setBody("""{"id":"s1","status":"$status","activity":$activity,"versions":$versions,"error":$error}""")
+
+    private suspend fun search(a: LyricsApi = api()) = a.versionsStepped("Orizont & Zefir", "Acasă", 214.5, "Orizont - Acasa", "Ion") { seen += it }
+
+    @Test
+    fun theSearchIsFollowedStepByStep() = runBlocking {
+        server.enqueue(state("running", """{"stage":"meta","step":1,"steps":6,"progress":5,"eta_seconds":20}""").setResponseCode(202))
+        server.enqueue(state("running", """{"stage":"artist_title","detail":"diacritics","step":3,"steps":6,"progress":40,"eta_seconds":12,"found":1}"""))
+        server.enqueue(state("done", """{"stage":"done","progress":100}""", versions))
+        val r = search() as VersionsResult.Found
+        assertEquals("Unu\nDoi", r.versions.single().lyrics.text)
+        assertEquals(listOf("meta", "artist_title", "done"), seen.map { it.stage })
+        assertEquals(1, seen[1].found)
+        val post = server.takeRequest()
+        assertEquals("POST", post.method)
+        assertEquals("/api/v1/lyrics/searches", post.path)
+        assertEquals("Bearer tok", post.getHeader("Authorization"))
+        val body = Json.parseToJsonElement(post.body.readUtf8()).jsonObject
+        assertEquals("Orizont & Zefir", body["artist"]!!.jsonPrimitive.content)
+        assertEquals("Acasă", body["title"]!!.jsonPrimitive.content)
+        assertEquals(214.5, body["duration"]!!.jsonPrimitive.content.toDouble(), 0.001)
+        assertEquals("Orizont - Acasa", body["raw_title"]!!.jsonPrimitive.content)
+        assertEquals("Ion", body["lyricist"]!!.jsonPrimitive.content)
+        assertEquals("/api/v1/lyrics/searches/s1", server.takeRequest().path)
+        assertEquals("GET", server.takeRequest().method)
+    }
+
+    /** The server of today: no such route. The old request is made, and the new one is not tried again. */
+    @Test
+    fun aServerWithoutTheRouteIsAskedTheOldWay() = runBlocking {
+        val a = api()
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"detail":"Not Found"}"""))
+        server.enqueue(MockResponse().setBody(versions))
+        server.enqueue(MockResponse().setBody(versions))
+        assertTrue(search(a) is VersionsResult.Found)
+        assertTrue(search(a) is VersionsResult.Found)
+        assertEquals("POST", server.takeRequest().method)
+        repeat(2) { assertTrue(server.takeRequest().path!!.startsWith("/api/v1/lyrics/versions?title=Acas%C4%83&artist=Orizont%20%26%20Zefir")) }
+        assertEquals(3, server.requestCount)
+        assertTrue(seen.isEmpty())
+    }
+
+    @Test
+    fun methodNotAllowedIsAnOldServerToo() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(405))
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":{"code":"LYRICS_NOT_FOUND"}}"""))
+        assertEquals(VersionsResult.NotFound, search())
+    }
+
+    @Test
+    fun nothingFoundIsNotAnError() = runBlocking {
+        server.enqueue(state("running").setResponseCode(202))
+        server.enqueue(state("failed", error = """{"code":"LYRICS_NOT_FOUND","message":"x"}"""))
+        assertEquals(VersionsResult.NotFound, search())
+        server.enqueue(state("done", versions = "[]").setResponseCode(202))
+        assertEquals(VersionsResult.NotFound, search())
+    }
+
+    @Test
+    fun troubleIsToldAsOnTheOldRoute() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(401))
+        assertEquals(VersionsResult.Failed(ApiResult.Unauthorized), search())
+        server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "20"))
+        assertEquals(VersionsResult.Failed(ApiResult.Busy(20)), search())
+        server.enqueue(state("running").setResponseCode(202))
+        server.enqueue(state("failed", error = """{"code":"INTERNAL","message":"x"}"""))
+        assertTrue((search() as VersionsResult.Failed).problem is ApiResult.Error)
+        // The search was lost by the server (restarted): as an error, never as "nothing found".
+        server.enqueue(state("running").setResponseCode(202))
+        server.enqueue(MockResponse().setResponseCode(404))
+        assertTrue((search() as VersionsResult.Failed).problem is ApiResult.Error)
+    }
+
+    /** One answer that cannot be read does not end the search: the next one may be fine. */
+    @Test
+    fun aBadAnswerInTheMiddleIsAskedAgain() = runBlocking {
+        server.enqueue(state("running").setResponseCode(202))
+        server.enqueue(MockResponse().setBody("<html>"))
+        server.enqueue(MockResponse().setResponseCode(502))
+        server.enqueue(state("done", versions = versions))
+        assertTrue(search() is VersionsResult.Found)
+    }
+
+    /** Leaving the song stops the search on the server too. */
+    @Test
+    fun aSearchThatIsLeftIsDeleted() = runBlocking {
+        val slow = LyricsApi(server.url("/").toString().trimEnd('/'), "tok", client, pause = { kotlinx.coroutines.delay(it) })
+        server.enqueue(state("running").setResponseCode(202))
+        repeat(5) { server.enqueue(state("running")) }
+        server.enqueue(MockResponse().setResponseCode(204))
+        val r = kotlinx.coroutines.withTimeoutOrNull(300) { slow.versionsStepped("A", "T", null, null, null) {} }
+        assertEquals(null, r)
+        var last = server.takeRequest(2, TimeUnit.SECONDS)
+        while (last != null && last.method != "DELETE") last = server.takeRequest(2, TimeUnit.SECONDS)
+        assertEquals("/api/v1/lyrics/searches/s1", last!!.path)
+    }
+
+    /** A search that never ends on the server ends here: the owner's minute. */
+    @Test
+    fun theSearchHasAnEnd() = runBlocking {
+        var clock = 0L
+        val a = LyricsApi(server.url("/").toString().trimEnd('/'), "tok", client, pause = { clock += it }, now = { clock })
+        server.enqueue(state("running").setResponseCode(202))
+        repeat(200) { server.enqueue(state("running")) }
+        val r = a.versionsStepped("A", "T", null, null, null) {}
+        assertTrue((r as VersionsResult.Failed).problem is ApiResult.Error)
+        assertTrue("asked ${server.requestCount} times", server.requestCount in 30..90)
+    }
+}

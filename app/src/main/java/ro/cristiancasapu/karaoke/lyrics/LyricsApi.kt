@@ -1,5 +1,6 @@
 package ro.cristiancasapu.karaoke.lyrics
 
+import ro.cristiancasapu.karaoke.progress.ServerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -38,7 +39,10 @@ data class ApiLyrics(
     /** 0.10.0 (#57): the server's name for this text, and the date of the owner's correction; raw, like the rest. */
     @kotlinx.serialization.SerialName("ref") val refRaw: JsonElement? = null,
     @kotlinx.serialization.SerialName("revised_at") val revisedRaw: JsonElement? = null,
+    /** #58: false when the version's times were made for a recording of another length; null when it cannot be told. */
+    @kotlinx.serialization.SerialName("timing_fits") val timingRaw: JsonElement? = null,
 ) {
+    val timingFits: Boolean? get() = (timingRaw as? JsonPrimitive)?.takeIf { !it.isString }?.content?.let { if (it == "true") true else if (it == "false") false else null }
     val ref: String? get() = (refRaw as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
     @Suppress("PropertyName")
     val revised_at: String? get() = (revisedRaw as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
@@ -164,8 +168,20 @@ object LyricsCalls {
     suspend fun okhttp3.Call.await(): Pair<Int, String> = answer().let { it.code to it.body }
 }
 
-class LyricsApi(private val baseUrl: String, private val token: String, private val client: OkHttpClient) : LyricsVersions {
-    private companion object { const val RAW_MAX = 300; const val LYRICIST_MAX = 200; const val MAX_VERSIONS = 12; const val NAME_MAX = 200; const val DURATION_MAX = 3600.0 }
+class LyricsApi(
+    private val baseUrl: String, private val token: String, private val client: OkHttpClient,
+    private val pause: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
+    /** Set when the server turned out not to have `/lyrics/searches`: shared by whoever makes the clients, so it is asked once. */
+    private val steppedOff: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean(false),
+) : LyricsVersions {
+    private companion object { const val RAW_MAX = 300; const val LYRICIST_MAX = 200; const val MAX_VERSIONS = 12; const val NAME_MAX = 200; const val DURATION_MAX = 3600.0
+        /** The server's search ends within a minute (owner's rule); the app waits a little longer than that. */
+        const val SEARCH_MAX_MS = 75_000L
+        const val SEARCH_POLL_MS = 1_000L
+        const val SEARCH_BAD_MAX = 5
+        val SEARCH_ID = Regex("^[A-Za-z0-9_-]{1,80}$")
+    }
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun get(path: String, params: Map<String, String?>): Request? {
@@ -202,6 +218,99 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
             VersionsResult.Failed(ApiResult.Error("răspuns invalid"))
         } catch (e: IllegalArgumentException) {
             VersionsResult.Failed(ApiResult.Error("răspuns invalid"))
+        }
+    }
+
+    private class SearchState(val id: String, val status: String, val activity: ServerActivity?, val versions: List<ApiVersion>?, val errorCode: String?)
+
+    private fun searchState(body: String): SearchState? = try {
+        val o = json.parseToJsonElement(body) as? kotlinx.serialization.json.JsonObject
+        val id = (o?.get("id") as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val status = (o?.get("status") as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if (o == null || id.isNullOrBlank() || status == null || !SEARCH_ID.matches(id)) null else SearchState(
+            id, status, ServerActivity.from(o["activity"]),
+            (o["versions"] as? kotlinx.serialization.json.JsonArray)?.let { json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(ApiVersion.serializer()), it) },
+            ((o["error"] as? kotlinx.serialization.json.JsonObject)?.get("code") as? JsonPrimitive)?.takeIf { it.isString }?.content,
+        )
+    } catch (e: SerializationException) {
+        null
+    } catch (e: IllegalArgumentException) {
+        null
+    }
+
+    /**
+     * The same search as [versions], told step by step (#58, ringtone-api `POST /lyrics/searches`): [onActivity]
+     * gets what the server is doing about once a second. A server without the route is asked the old way; the
+     * lyrics never depend on the new form. Left before its end (cancelled, or past [SEARCH_MAX_MS]), the search
+     * is stopped on the server too.
+     */
+    suspend fun versionsStepped(
+        artist: String?, title: String, durationSec: Double?, rawTitle: String?, lyricist: String?, onActivity: (ServerActivity) -> Unit,
+    ): VersionsResult = withContext(Dispatchers.IO) {
+        if (steppedOff.get()) return@withContext versions(artist, title, durationSec, rawTitle, lyricist)
+        val url = "$baseUrl/api/v1/lyrics/searches".toHttpUrlOrNull() ?: return@withContext VersionsResult.Failed(ApiResult.Error("adresă invalidă"))
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("title", JsonPrimitive(title.take(NAME_MAX)))
+            artist?.takeIf { it.isNotBlank() }?.let { put("artist", JsonPrimitive(it.take(NAME_MAX))) }
+            durationSec?.takeIf { it > 0 && it <= DURATION_MAX }?.let { put("duration", JsonPrimitive(it)) }
+            rawTitle?.takeIf { it.isNotBlank() }?.let { put("raw_title", JsonPrimitive(it.take(RAW_MAX))) }
+            lyricist?.trim()?.takeIf { it.isNotBlank() }?.let { put("lyricist", JsonPrimitive(it.take(LYRICIST_MAX))) }
+        }.toString().toRequestBody("application/json".toMediaType())
+        fun req(u: okhttp3.HttpUrl) = Request.Builder().url(u).header("Authorization", "Bearer $token").header("Accept-Language", "ro")
+        val first = try {
+            client.newCall(req(url).post(body).build()).answer()
+        } catch (e: IOException) {
+            return@withContext VersionsResult.Failed(ApiResult.Offline)
+        }
+        when (first.code) {
+            404, 405 -> { steppedOff.set(true); return@withContext versions(artist, title, durationSec, rawTitle, lyricist) }
+            200, 201, 202 -> Unit
+            else -> return@withContext VersionsResult.Failed(first.problem())
+        }
+        // A start that cannot be read: the old way still finds the lyrics.
+        var st = searchState(first.body) ?: return@withContext versions(artist, title, durationSec, rawTitle, lyricist)
+        val one = url.newBuilder().addPathSegment(st.id).build()
+        val deadline = now() + SEARCH_MAX_MS
+        var ended = false
+        try {
+            var bad = 0
+            while (true) {
+                st.activity?.let { runCatching { onActivity(it) } }
+                when (st.status) {
+                    "done" -> {
+                        ended = true
+                        val v = st.versions.orEmpty().distinctBy { it.id }.take(MAX_VERSIONS)
+                        return@withContext if (v.isEmpty()) VersionsResult.NotFound else VersionsResult.Found(v)
+                    }
+                    "failed" -> {
+                        ended = true
+                        return@withContext if (st.errorCode == "LYRICS_NOT_FOUND") VersionsResult.NotFound else VersionsResult.Failed(ApiResult.Error(st.errorCode ?: "eroare"))
+                    }
+                }
+                if (now() >= deadline) return@withContext VersionsResult.Failed(ApiResult.Error("timp depășit"))
+                pause(SEARCH_POLL_MS)
+                val a = try { client.newCall(req(one).build()).answer() } catch (e: IOException) { null }
+                val next = when (a?.code) {
+                    null -> null
+                    200 -> searchState(a.body)
+                    // The server no longer knows the search (it restarted): an error, never "nothing found".
+                    404 -> { ended = true; return@withContext VersionsResult.Failed(ApiResult.Error("căutare pierdută")) }
+                    401, 403 -> return@withContext VersionsResult.Failed(a.problem())
+                    else -> null
+                }
+                if (next != null) { bad = 0; st = next } else if (++bad > SEARCH_BAD_MAX) {
+                    return@withContext VersionsResult.Failed(if (a == null) ApiResult.Offline else a.problem())
+                }
+            }
+            @Suppress("UNREACHABLE_CODE")
+            VersionsResult.NotFound
+        } finally {
+            if (!ended) runCatching {
+                client.newCall(req(one).delete().build()).enqueue(object : okhttp3.Callback {
+                    override fun onFailure(call: okhttp3.Call, e: IOException) = Unit
+                    override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) = response.close()
+                })
+            }
         }
     }
 
