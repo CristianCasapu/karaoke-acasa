@@ -238,8 +238,18 @@ private const val SAID_MS = 3000L
 /** The height the upright controls take: top row, seek bar, transport in one or two rows, volume, gaps (final review #3). */
 internal fun uprightControlsNeed(btn: Dp, width: Dp, hasVolume: Boolean): Dp {
     val transport = if (transportInOneRow(btn, width)) btn * 1.25f else btn * 1.25f + TRANSPORT_GAP + btn
-    return btn + seekRowHeight(btn, width) + transport + (if (hasVolume) TOUCH else 0.dp) + 24.dp
+    val toggles = if (togglesOwnRow(btn, width)) btn + 4.dp else 0.dp
+    return btn + seekRowHeight(btn, width) + transport + (if (hasVolume) TOUCH else 0.dp) + 24.dp + toggles
 }
+
+/** What the title keeps, at least, in the top row of the small layouts. */
+private val TITLE_MIN = 80.dp
+
+/**
+ * The two playback buttons do not fit the small layouts' top row next to back, ⋮ and the title: they get a row of
+ * their own (owner, 2026-12-09; only with very large buttons on a phone).
+ */
+internal fun togglesOwnRow(btn: Dp, width: Dp) = width < btn * 2 + togglesIconsWidth(btn) + 10.dp + TITLE_MIN
 
 @Composable
 private fun Controls(
@@ -273,9 +283,10 @@ private fun Controls(
     // The two playback buttons (owner, 2026-12-09) say their word where the top row has room for it: next to ⋮ on the
     // big layout (else on a row of their own right under it), and only while the title keeps 220 dp otherwise.
     val widths = rememberToggleWidths()
-    val inline = if (big) topRoom >= btn * 2 + widths.words else topRoom >= btn * 4 + widths.words + 220.dp
-    val ownRow = big && !inline && topRoom >= widths.words
-    val toggles = when { playback == null -> 0.dp; inline -> widths.words; else -> togglesIconsWidth(btn) }
+    val narrowRow = !big && playback != null && togglesOwnRow(btn, topRoom)
+    val inline = if (big) topRoom >= btn * 2 + widths.words else !narrowRow && topRoom >= btn * 4 + widths.words + 220.dp
+    val ownRow = (big && !inline && topRoom >= widths.words) || narrowRow
+    val toggles = when { playback == null || ownRow -> 0.dp; inline -> widths.words; else -> togglesIconsWidth(btn) }
     val togglesRow: @Composable () -> Unit = { if (!ownRow) playback?.let { PlaybackToggles(it, inline, widths, onSaid) } }
     Column(
         // Big: nothing scrolls, the cover takes what is left; otherwise the column scrolls if it must.
@@ -317,7 +328,8 @@ private fun Controls(
             // One row: back, a small cover with the title, the menu. The lyrics keep their room.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TouchIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up), onBack)
-                val heart = rating.onRate != null && !rating.row
+                // Where the row is short the heart gives way to the playback buttons: the stars stay in ⋮ (owner, 2026-12-09).
+                val heart = rating.onRate != null && !rating.row && (toggles == 0.dp || topRoom >= btn * 3 + toggles + 10.dp + TITLE_MIN)
                 // The small cover gives way to the heart where the title would be left too little room.
                 if (!heart || topRoom >= btn * 4 + 10.dp + 120.dp + toggles) {
                     CoverArt(now.path?.let { java.io.File(it) }, Modifier.size(ui.button), 12.dp, ui.icon, maxPx = 192)
@@ -334,6 +346,9 @@ private fun Controls(
                 togglesRow()
                 if (heart) LoveToggle(rating.stars, rating.onRate!!)
                 menu()
+            }
+            if (narrowRow) playback?.let { p ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { PlaybackToggles(p, topRoom >= widths.words, widths, onSaid) }
             }
             if (rating.row) rating.onRate?.let { r ->
                 StarsLine(rating.stars)

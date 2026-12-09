@@ -145,6 +145,10 @@ class Settings(
     suspend fun setFont(v: Int) = context.store.edit { it[K.font] = v.coerceIn(Prefs.FONT_MIN, Prefs.FONT_MAX) }
     suspend fun setKaraoke(v: Boolean) = context.store.edit { it[K.karaoke] = v }
     suspend fun setAutoPlay(v: Boolean) = context.store.edit { it[K.autoPlay] = v }
+
+    /** The player's buttons (2026-12-09): each tap starts from what is stored, so two quick taps count twice. */
+    suspend fun toggleAutoPlay() = context.store.edit { it[K.autoPlay] = !(it[K.autoPlay] ?: false) }
+    suspend fun nextPlayMode() = context.store.edit { it[K.playMode] = PlayMode.parse(it[K.playMode]).following().name }
     suspend fun setMusicRoot(v: String) = addMusicRoot(v)
     suspend fun addMusicRoot(v: String) = context.store.edit {
         val cur = it[K.roots]?.split("\n")?.filter { r -> r.isNotBlank() } ?: listOfNotNull(it[K.root])

@@ -1535,6 +1535,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setPlayMode(m: ro.cristiancasapu.karaoke.player.PlayMode) = viewModelScope.launch { settings.setPlayMode(m) }
     fun setKaraoke(v: Boolean) = viewModelScope.launch { settings.setKaraoke(v) }
     fun setAutoPlay(v: Boolean) = viewModelScope.launch { settings.setAutoPlay(v) }
+    fun toggleAutoPlay() { viewModelScope.launch { settings.toggleAutoPlay() } }
+    fun nextPlayMode() { viewModelScope.launch { settings.nextPlayMode() } }
     fun setSort(v: Sort) = viewModelScope.launch { settings.setSort(v) }
     /** A folder chosen: Android indexes its songs first, so the ones copied just now show up (bug 2026-12-07). */
     fun setRoot(v: File) = viewModelScope.launch {

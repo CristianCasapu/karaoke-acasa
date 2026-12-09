@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -27,10 +26,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -43,8 +45,10 @@ import ro.cristiancasapu.karaoke.ui.theme.LocalUiSize
 data class PlaybackUi(
     val autoPlay: Boolean,
     val mode: PlayMode,
-    val onAutoPlay: (Boolean) -> Unit,
-    val onMode: (PlayMode) -> Unit,
+    /** Turns "Redare automată" over, from the stored value (two quick taps count twice). */
+    val onAutoPlay: () -> Unit,
+    /** Moves "La finalul piesei" to the next mode, from the stored value. */
+    val onMode: () -> Unit,
 )
 
 private fun PlayMode.icon(): ImageVector = when (this) {
@@ -87,9 +91,11 @@ fun rememberToggleWidths(): ToggleWidths {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val ctx = LocalContext.current
-    return remember(ui, density) {
+    // The style the button's text really has (labelLarge: medium weight, letter spacing), at the app's size.
+    val style = MaterialTheme.typography.labelLarge.copy(fontSize = ui.label)
+    return remember(ui, density, style) {
         fun widest(ids: List<Int>): Dp = with(density) {
-            ids.maxOf { measurer.measure(ctx.getString(it), TextStyle(fontSize = ui.label), maxLines = 1).size.width }.toDp()
+            ids.maxOf { measurer.measure(ctx.getString(it), style, maxLines = 1).size.width }.toDp()
         } + ui.icon + PAD * 2 + GAP + 2.dp
         ToggleWidths(
             widest(listOf(R.string.auto_word_on, R.string.auto_word_off)),
@@ -98,8 +104,8 @@ fun rememberToggleWidths(): ToggleWidths {
     }
 }
 
-/** The two buttons without their words, and the gap after them. */
-internal fun togglesIconsWidth(btn: Dp) = btn * 2 + GAP * 2
+/** The two buttons without their words (a Material button is at least 58 dp wide), and the gap after them. */
+internal fun togglesIconsWidth(btn: Dp) = maxOf(btn, 58.dp) * 2 + GAP * 2
 
 /**
  * [words]: the short word next to each icon (where the row has room); without it the icon alone, and its whole
@@ -112,14 +118,14 @@ fun PlaybackToggles(p: PlaybackUi, words: Boolean, widths: ToggleWidths, onSaid:
     Toggle(
         if (p.autoPlay) Icons.Filled.PlayCircle else Icons.Filled.PauseCircle, stringResource(auto),
         stringResource(R.string.auto_desc, stringResource(auto)), words, widths.auto,
-    ) { p.onAutoPlay(!p.autoPlay); onSaid(autoSaid) }
+    ) { p.onAutoPlay(); onSaid(autoSaid) }
     Spacer(Modifier.width(GAP))
     val next = p.mode.following()
     val modeSaid = stringResource(R.string.mode_said, stringResource(next.title()))
     Toggle(
         p.mode.icon(), stringResource(p.mode.word()),
         stringResource(R.string.mode_said, stringResource(p.mode.title())), words, widths.mode,
-    ) { p.onMode(next); onSaid(modeSaid) }
+    ) { p.onMode(); onSaid(modeSaid) }
     Spacer(Modifier.width(GAP))
 }
 
@@ -140,15 +146,19 @@ private fun Toggle(icon: ImageVector, word: String, whole: String, words: Boolea
     }
 }
 
-/** The sentence after a tap, large and readable, for a few seconds. */
+/**
+ * The sentence after a tap, large and readable, for a few seconds. Drawn, not a Surface: taps go through it to the
+ * buttons under it (review 2026-12-09), and a screen reader reads it out.
+ */
 @Composable
 fun SaidBanner(text: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier.padding(16.dp).widthIn(max = 720.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = colors.inverseSurface, contentColor = colors.inverseOnSurface, shadowElevation = 6.dp,
-    ) {
-        Text(text, fontSize = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp))
-    }
+    val shape = RoundedCornerShape(12.dp)
+    Text(
+        text, fontSize = 20.sp, textAlign = TextAlign.Center, color = colors.inverseOnSurface,
+        modifier = modifier.padding(16.dp).widthIn(max = 720.dp)
+            .shadow(6.dp, shape).background(colors.inverseSurface, shape)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }

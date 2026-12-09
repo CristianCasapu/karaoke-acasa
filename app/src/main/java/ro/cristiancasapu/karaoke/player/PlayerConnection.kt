@@ -46,7 +46,7 @@ class PlayerConnection(context: Context, connect: Boolean = true) {
     private var controller: MediaController? = null
     private var mode = PlayMode.NEXT
 
-    /** Applied at once to the running player; "doar piesa curentă" takes effect from the next song started. */
+    /** Applied at once to the running player ("Doar asta" too: its stop at the end is the playback service's). */
     fun setMode(m: PlayMode) {
         mode = m
         controller?.let(::applyMode)

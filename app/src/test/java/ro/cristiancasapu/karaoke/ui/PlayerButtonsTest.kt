@@ -1,5 +1,10 @@
 package ro.cristiancasapu.karaoke.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,6 +23,10 @@ import ro.cristiancasapu.karaoke.player.NowPlaying
 import ro.cristiancasapu.karaoke.player.PlayMode
 import ro.cristiancasapu.karaoke.player.PlayerConnection
 import ro.cristiancasapu.karaoke.ui.theme.KaraokeTheme
+import ro.cristiancasapu.karaoke.ui.theme.LocalUiSize
+import ro.cristiancasapu.karaoke.ui.theme.UiSize
+import ro.cristiancasapu.karaoke.ui.theme.UiStep
+import androidx.compose.runtime.CompositionLocalProvider
 
 /**
  * Owner, 2026-12-09: "De la început", previous and next always active, and at the top, next to ⋮, "Redare automată"
@@ -26,12 +35,13 @@ import ro.cristiancasapu.karaoke.ui.theme.KaraokeTheme
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "ro-w1280dp-h800dp-land")
 class PlayerButtonsTest {
+    private val STARS = "Stele…"
     @get:Rule val rule = createComposeRule()
     private var autoAsked = 0
     private var modeAsked = 0
 
-    private fun screen(autoPlay: Boolean = false, mode: PlayMode = PlayMode.NEXT) = rule.setContent {
-        KaraokeTheme {
+    private fun screen(autoPlay: Boolean = false, mode: PlayMode = PlayMode.NEXT, step: UiStep = UiStep.SMALL) = rule.setContent {
+        CompositionLocalProvider(LocalUiSize provides UiSize.of(step)) { KaraokeTheme {
             PlayerScreen(
                 // The first and only song of its queue: before, previous and next were both off.
                 NowPlaying("/s/Music/Lumenar - Zefirul.mp3", "Zefirul", "Lumenar", false, 200_000, hasPrevious = false, hasNext = false),
@@ -39,7 +49,7 @@ class PlayerButtonsTest {
                 LyricsUi.Loading, 32, false, onBack = {}, onFontChange = {}, onKaraokeChange = {}, onSearchAgain = {}, onEdit = {},
                 playback = PlaybackUi(autoPlay, mode, onAutoPlay = { autoAsked++ }, onMode = { modeAsked++ }),
             )
-        }
+        } }
     }
 
     @Test
@@ -78,6 +88,14 @@ class PlayerButtonsTest {
         rule.onNodeWithText("Doar asta").assertIsDisplayed()
     }
 
+    /** The button lies whole on the screen and keeps its 56 dp. */
+    private fun wholeOnScreen(desc: String) {
+        val root = rule.onRoot().getUnclippedBoundsInRoot()
+        val b = rule.onNodeWithContentDescription(desc).assertIsDisplayed().getUnclippedBoundsInRoot()
+        org.junit.Assert.assertTrue("$desc: $b in $root", b.left >= root.left && b.right <= root.right && b.top >= root.top && b.bottom <= root.bottom)
+        org.junit.Assert.assertTrue("$desc: $b", (b.right - b.left) >= 56.dp && (b.bottom - b.top) >= 56.dp)
+    }
+
     /** Without a song on screen there is nothing to jump from. */
     @Test
     fun nothingPlayingNothingToJump() {
@@ -113,5 +131,54 @@ class PlayerButtonsTest {
         rule.onNodeWithContentDescription("Redare automată: Cu Play").assertIsDisplayed()
         assertEquals(1, modeAsked)
         rule.onNodeWithContentDescription("De la început").assertIsDisplayed()
+    }
+
+    /**
+     * Review 2026-12-09: the two buttons must never push ⋮ (text size, karaoke, Settings, stop) off the top row; where
+     * the row is short they get a row of their own.
+     */
+    @Test
+    @Config(qualifiers = "ro-w360dp-h780dp-port")
+    fun aPhoneWithLargeButtonsKeepsTheMenu() {
+        screen(step = UiStep.XLARGE)
+        for (d in listOf("Meniu", "Redare automată: Cu Play", "La finalul piesei: Începe următoarea piesă")) wholeOnScreen(d)
+    }
+
+    @Test
+    @Config(qualifiers = "ro-w1006dp-h600dp-land")
+    fun aSmallTabletSidewaysKeepsTheMenu() {
+        screen(step = UiStep.XLARGE)
+        for (d in listOf("Meniu", "Redare automată: Cu Play", "La finalul piesei: Începe următoarea piesă")) wholeOnScreen(d)
+    }
+
+    /** Review 2026-12-09: the sentence after a tap lets taps through to the buttons under it, and is read out. */
+    @Test
+    fun theSentenceDoesNotBlockTheButtonsUnderIt() {
+        var tapped = 0
+        rule.setContent {
+            KaraokeTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    androidx.compose.material3.Button(onClick = { tapped++ }, modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
+                        androidx.compose.material3.Text("Dedesubt")
+                    }
+                    SaidBanner("La finalul piesei: Repetă aceeași piesă", androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.Center))
+                }
+            }
+        }
+        rule.onNodeWithText("Dedesubt").performClick()
+        assertEquals(1, tapped)
+        rule.onNodeWithText("La finalul piesei: Repetă aceeași piesă")
+            .assert(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.LiveRegion))
+    }
+
+    /** Owner, 2026-12-09: on a small phone the heart gives way to the two buttons; the stars stay in ⋮. */
+    @Test
+    @Config(qualifiers = "ro-w360dp-h640dp-port")
+    fun onASmallPhoneTheHeartGoesToTheMenu() {
+        screen()
+        for (d in listOf("Meniu", "Redare automată: Cu Play", "La finalul piesei: Începe următoarea piesă")) wholeOnScreen(d)
+        rule.onNodeWithContentDescription("O iubesc").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Meniu").performClick()
+        rule.onNodeWithText(STARS).assertIsDisplayed()
     }
 }
