@@ -101,6 +101,14 @@ class LyricsApiTest {
         assertEquals(ConnCheck.Offline, LyricsApi("http://127.0.0.1:1", "tok", client).check())
     }
 
+    /** Peer note 2026-12-09: 403 is a real key without the right; a premium key like that is not good, nor saved. */
+    @Test
+    fun aKeyWithoutTheRightIsNotGood() = runTest {
+        server.enqueue(MockResponse().setBody("""{"status":"ok","version":"0.14.0"}"""))
+        server.enqueue(MockResponse().setResponseCode(403))
+        assertEquals(ConnCheck.BadToken, api.check())
+    }
+
     @Test
     fun versionsByTitleAndTheAiReading() = runTest {
         server.enqueue(MockResponse().setBody(

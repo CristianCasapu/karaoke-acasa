@@ -386,7 +386,9 @@ class LyricsApi(
             }
             val probe = Request.Builder().url("$baseUrl/api/v1/jobs/00000000-0000-0000-0000-000000000000")
                 .header("Authorization", "Bearer $token").build()
-            client.newCall(probe).execute().use { r -> if (r.code == 401) ConnCheck.BadToken else ConnCheck.Ok(version) }
+            // /health is public: the key is judged on a route that needs it. 401: wrong or revoked; 403: a real key
+            // without the right to jobs, no good for lyrics or negatives either (peer note, 2026-12-09).
+            client.newCall(probe).execute().use { r -> if (r.code == 401 || r.code == 403) ConnCheck.BadToken else ConnCheck.Ok(version) }
         } catch (e: IOException) {
             ConnCheck.Offline
         } catch (e: SerializationException) {
