@@ -29,7 +29,8 @@ import ro.cristiancasapu.karaoke.ui.TOUCH
 /** "Caut versurile · Lumenar - Zefirul · 37/412": what runs now; a touch opens the activity panel. */
 fun Task.line(): String = buildString {
     append(label)
-    if (done != null && total != null && total > 0) append(" · $done/$total")
+    if (done != null && percent) append(" · $done%")
+    else if (done != null && total != null && total > 0) append(" · $done/$total")
 }
 
 @Composable

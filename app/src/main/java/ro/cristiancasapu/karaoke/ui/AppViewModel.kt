@@ -1181,6 +1181,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // Owner 2026-12-07: every step of the search together ends in under a minute.
                 val budget = SearchBudget()
+                // Lyrics are looked up with the artist and title the metadata found, the file name being the fallback;
+                // the details get a few seconds only, so they never eat the minute. Meanwhile the panel names the step,
+                // without a percent: the search's own bar starts with the search (emulator test, 2026-12-09: started
+                // before the details, it ran to 88% on the usual duration before the server's first answer).
+                if (manual == null) {
+                    val details = ro.cristiancasapu.karaoke.progress.LiveWork(ro.cristiancasapu.karaoke.progress.WorkKind.LYRICS, typicalSec = null)
+                    details.sample(ro.cristiancasapu.karaoke.progress.ServerActivity("meta"))
+                    if (path == lyricsFor) _lyricsWork.value = details
+                    try {
+                        budget.step(SearchBudget.META_MS) { metaFor(path) }
+                    } finally {
+                        _lyricsWork.compareAndSet(details, null)
+                    }
+                }
                 // #58: the panel follows the search; the usual duration on this device sets the pace until the server speaks.
                 val work = ro.cristiancasapu.karaoke.progress.LiveWork(
                     ro.cristiancasapu.karaoke.progress.WorkKind.LYRICS,
@@ -1188,9 +1202,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 if (path == lyricsFor) _lyricsWork.value = work
                 val stepped = ro.cristiancasapu.karaoke.lyrics.LyricsVersions { a, t, d, raw, by -> fetcher.versionsStepped(a, t, d, raw, by) { work.sample(it) } }
-                // Lyrics are looked up with the artist and title the metadata found, the file name being the fallback;
-                // the details get a few seconds only, so they never eat the minute.
-                if (manual == null) budget.step(SearchBudget.META_MS) { metaFor(path) }
                 val duration = trackFor(path)?.durationMs?.takeIf { it > 0 }?.div(1000.0)
                 // Names typed by hand still go with the file name, for the server's own reading of it.
                 val asked = manual?.withRaw(audio.nameWithoutExtension) ?: guess(audio)
@@ -1380,8 +1391,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     followNegative(st)
                     _negative.value = st
                     when (st) {
-                        is NegStage.Downloading -> pr.set(st.percent, 100)
-                        is NegStage.Separating -> pr.set(st.percent, 100)
+                        // The bar's own smooth percent, as on the negative screen.
+                        is NegStage.Downloading, is NegStage.Separating -> pr.percent(_negativeWork.value?.let { (it.fraction() * 100).toInt() } ?: (st as? NegStage.Downloading)?.percent ?: (st as NegStage.Separating).percent)
                         else -> Unit
                     }
                 }

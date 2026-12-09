@@ -14,7 +14,8 @@ enum class TaskKind(val cat: String) {
 }
 
 /** A background operation on screen: "Caut versurile · Lumenar - Zefirul", optionally 37/412 and the current file. */
-data class Task(val id: Long, val kind: TaskKind, val label: String, val done: Int?, val total: Int?, val detail: String?)
+/** [percent]: [done] is a percent of the work (a negative), not a count of items. */
+data class Task(val id: Long, val kind: TaskKind, val label: String, val done: Int?, val total: Int?, val detail: String?, val percent: Boolean = false)
 
 /** What the toast's button does. */
 sealed interface DoneAction {
@@ -27,8 +28,10 @@ data class Done(val kind: TaskKind, val message: String, val ok: Boolean, val ac
 /** What a tracked block returns: its value and the toast's text (null: nothing worth a toast). */
 data class Outcome<T>(val value: T, val message: String?, val ok: Boolean = true, val action: DoneAction? = null)
 
-class Progress internal constructor(private val update: (Int?, Int?, String?) -> Unit) {
-    fun set(done: Int?, total: Int?, detail: String? = null) = update(done, total, detail)
+class Progress internal constructor(private val update: (Int?, Int?, String?, Boolean) -> Unit) {
+    fun set(done: Int?, total: Int?, detail: String? = null) = update(done, total, detail, false)
+    /** How far the work is, 0..100 (a negative): shown as a percent. */
+    fun percent(p: Int) = update(p.coerceIn(0, 100), 100, null, true)
 }
 
 /**
@@ -50,8 +53,8 @@ object ActivityCenter {
         _running.update { it + Task(id, kind, label, null, null, null) }
         val t0 = System.currentTimeMillis()
         AppLog.i(kind.cat, "început", mapOf("label" to label))
-        val progress = Progress { done, total, detail ->
-            _running.update { list -> list.map { if (it.id == id) it.copy(done = done, total = total, detail = detail) else it } }
+        val progress = Progress { done, total, detail, percent ->
+            _running.update { list -> list.map { if (it.id == id) it.copy(done = done, total = total, detail = detail, percent = percent) else it } }
         }
         try {
             val o = block(progress)
