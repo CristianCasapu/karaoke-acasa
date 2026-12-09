@@ -485,4 +485,6 @@
     <string name="lyrics_corrected_saved">Am pus versurile corectate.</string>
     <string name="version_from_user">de la un utilizator</string>
     <string name="version_corrected">corectată</string>
+    <string name="lyrics_busy">Serverul e ocupat acum. Încearcă din nou peste puțin.</string>
+    <string name="lyrics_forbidden">Serverul nu primește cererea cu cheia aceasta. Verifică cheia în Setări.</string>
 </resources>

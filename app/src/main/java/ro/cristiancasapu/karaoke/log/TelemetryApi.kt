@@ -25,7 +25,8 @@ class TelemetryApi(private val baseUrl: String, private val token: String, priva
             val body = json.encodeToString(TelemetryBatch.serializer(), TelemetryBatch(device, events))
                 .toRequestBody("application/json".toMediaType())
             val req = Request.Builder().url("$baseUrl/api/v1/telemetry").header("Authorization", "Bearer $token").post(body).build()
-            client.newCall(req).execute().use { it.code == 204 }
+            // 413: this batch is too big and will be every time; it is given up so the log behind it can go (audit 2026-12-09).
+            client.newCall(req).execute().use { it.code == 204 || it.code == 413 }
         }.getOrDefault(false)
     }
 

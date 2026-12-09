@@ -913,7 +913,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             is SearchResult.Saved -> ro.cristiancasapu.karaoke.lyrics.BulkLyrics.Found.SAVED
                             is SearchResult.Choose -> ro.cristiancasapu.karaoke.lyrics.BulkLyrics.Found.CHOOSE
                             is SearchResult.Failed ->
-                                if (found.problem == ApiResult.Offline || found.problem == ApiResult.Unauthorized) throw ro.cristiancasapu.karaoke.lyrics.BulkLyrics.NoServer()
+                                if (found.problem == ApiResult.Offline || found.problem == ApiResult.Unauthorized || found.problem == ApiResult.Forbidden || found.problem is ApiResult.Busy) throw ro.cristiancasapu.karaoke.lyrics.BulkLyrics.NoServer()
                                 else ro.cristiancasapu.karaoke.lyrics.BulkLyrics.Found.NONE
                             else -> ro.cristiancasapu.karaoke.lyrics.BulkLyrics.Found.NONE
                         }
@@ -1239,6 +1239,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ApiResult.NotFound, null -> str(R.string.lyrics_not_found)
         ApiResult.Offline -> str(R.string.lyrics_offline)
         ApiResult.Unauthorized -> str(R.string.lyrics_unauthorized)
+        ApiResult.Forbidden -> str(R.string.lyrics_forbidden)
+        is ApiResult.Busy -> str(R.string.lyrics_busy)
         is ApiResult.Error -> str(R.string.lyrics_error, p.message)
     }
 

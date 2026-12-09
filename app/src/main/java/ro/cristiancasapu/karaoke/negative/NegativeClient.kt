@@ -94,12 +94,12 @@ class NegativeClient(
 
     private suspend fun run(link: String, dest: File, onStage: (NegStage) -> Unit): NegStage {
         var job = call(post("/api/v1/jobs", json.encodeToString(Create.serializer(), Create(link))))
-        var wait = 2_000L
+        var wait = 1_000L
         while (job.status != "done") {
             if (job.status == "failed") throw Stop(NegStage.Failed(NegError.SERVER, job.error?.message))
             onStage(NegStage.Downloading(job.progress))
             pause(wait)
-            wait = (wait * 3 / 2).coerceAtMost(8_000)
+            wait = (wait * 3 / 2).coerceAtMost(5_000)
             job = call(get("/api/v1/jobs/${job.id}"))
         }
         job = call(post("/api/v1/jobs/${job.id}/instrumental", "{}"))
@@ -121,6 +121,8 @@ class NegativeClient(
         } catch (e: IOException) {
         } catch (e: Stop) {
         }
+        // The files are on the device: the job is given back to the server (it would keep it a day otherwise).
+        runCatching { client.newCall(Request.Builder().url(baseUrl + "/api/v1/jobs/${job.id}").delete().auth().build()).execute().close() }
         return NegStage.Done(file)
     }
 

@@ -136,4 +136,19 @@ class NegativeClientTest {
         client.create(link, tmp.root) {}
         assertEquals(listOf("Lumenar - Zefirul (negativ).mp3|lrclib|9f2c41d07a3b5e68"), told)
     }
+
+    /** Audit 2026-12-09: the files are on the device, so the job is given back to the server. */
+    @Test
+    fun theJobIsDeletedAfterTheFilesAreSaved() = runTest {
+        server.enqueue(job("done").setResponseCode(202))
+        server.enqueue(job("done", ""","instrumental":{"status":"done","progress":100}"""))
+        server.enqueue(MockResponse().setBody("AUDIO"))
+        server.enqueue(MockResponse().setBody("ORIGINAL"))
+        server.enqueue(MockResponse().setResponseCode(204))
+        assertTrue(neg.create(link, tmp.root) {} is NegStage.Done)
+        repeat(4) { server.takeRequest() }
+        val last = server.takeRequest(2, java.util.concurrent.TimeUnit.SECONDS)!!
+        assertEquals("DELETE", last.method)
+        assertEquals("/api/v1/jobs/j1", last.path)
+    }
 }

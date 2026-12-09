@@ -105,12 +105,12 @@ class MetaApi(private val baseUrl: String, private val token: String, private va
             ?.apply { if (durationSec != null && durationSec > 0 && durationSec <= 3600) addQueryParameter("duration", durationSec.toString()) }
             ?.build() ?: return@withContext MetaResult.Error("adresă invalidă")
         try {
-            client.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).execute().use { r ->
-                when (r.code) {
-                    200 -> MetaResult.Found(json.decodeFromString<ApiMeta>(r.body?.string().orEmpty()))
-                    404 -> MetaResult.NotFound
-                    else -> MetaResult.Error("HTTP ${r.code}")
-                }
+            // Cancellable (audit 2026-12-09): cut at its few seconds, the request really stops and the lyrics keep their minute.
+            val r = with(ro.cristiancasapu.karaoke.lyrics.LyricsCalls) { client.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).await() }
+            when (r.first) {
+                200 -> MetaResult.Found(json.decodeFromString<ApiMeta>(r.second))
+                404 -> MetaResult.NotFound
+                else -> MetaResult.Error("HTTP ${r.first}")
             }
         } catch (e: IOException) {
             MetaResult.Offline

@@ -26,8 +26,9 @@ object LogSetup {
 
     /** Starts the log once; later calls do nothing. */
     @Synchronized fun ensure(ctx: Context) {
-        if (AppLog.ready) return
         val app = ctx.applicationContext
+        ro.cristiancasapu.karaoke.lyrics.LyricsHttp.installId = { installId(app) }
+        if (AppLog.ready) return
         val settings = Settings(app)
         AppLog.init(app) { events ->
             val p = settings.current()

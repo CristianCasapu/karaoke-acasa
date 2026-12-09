@@ -52,6 +52,10 @@ sealed interface ApiResult {
     data object NotFound : ApiResult
     data object Unauthorized : ApiResult
     data object Offline : ApiResult
+    /** 429 or 503: the server cannot take the request now; [retryAfterSec] when it said how long to wait. */
+    data class Busy(val retryAfterSec: Long?) : ApiResult
+    /** 403: the key has no right to this, or the install was blocked. */
+    data object Forbidden : ApiResult
     data class Error(val message: String) : ApiResult
 }
 
@@ -123,7 +127,15 @@ sealed interface ConnCheck {
 @Serializable
 private data class Health(val version: String = "?")
 
-internal class Answer(val code: Int, val body: String)
+internal class Answer(val code: Int, val body: String, val retryAfter: String? = null) {
+    /** What a refusal means, the same on every route (audit 2026-12-09). */
+    fun problem(): ApiResult = when (code) {
+        401 -> ApiResult.Unauthorized
+        403 -> ApiResult.Forbidden
+        429, 503 -> ApiResult.Busy(retryAfter?.trim()?.toLongOrNull()?.coerceIn(1, 3600))
+        else -> ApiResult.Error("HTTP $code")
+    }
+}
 
 /**
  * The call, cancelled for real when the coroutine is (final review 2026-12-07 #1): a blocking execute() under
@@ -138,7 +150,7 @@ internal suspend fun okhttp3.Call.answer(): Answer = kotlinx.coroutines.suspendC
 
         override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
             val r = try {
-                response.use { Result.success(Answer(it.code, it.body?.string().orEmpty())) }
+                response.use { Result.success(Answer(it.code, it.body?.string().orEmpty(), it.header("Retry-After"))) }
             } catch (e: IOException) {
                 Result.failure(e)
             }
@@ -147,8 +159,13 @@ internal suspend fun okhttp3.Call.answer(): Answer = kotlinx.coroutines.suspendC
     })
 }
 
+/** The cancellable call, for the other clients of the same server. */
+object LyricsCalls {
+    suspend fun okhttp3.Call.await(): Pair<Int, String> = answer().let { it.code to it.body }
+}
+
 class LyricsApi(private val baseUrl: String, private val token: String, private val client: OkHttpClient) : LyricsVersions {
-    private companion object { const val RAW_MAX = 300; const val LYRICIST_MAX = 200; const val MAX_VERSIONS = 12 }
+    private companion object { const val RAW_MAX = 300; const val LYRICIST_MAX = 200; const val MAX_VERSIONS = 12; const val NAME_MAX = 200; const val DURATION_MAX = 3600.0 }
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun get(path: String, params: Map<String, String?>): Request? {
@@ -164,7 +181,8 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
 
     override suspend fun versions(artist: String?, title: String, durationSec: Double?, rawTitle: String?, lyricist: String?): VersionsResult = withContext(Dispatchers.IO) {
         val req = get("lyrics/versions", mapOf(
-            "title" to title, "artist" to artist, "duration" to durationSec?.takeIf { it > 0 }?.toString(), "raw_title" to rawTitle?.take(RAW_MAX),
+            "title" to title.take(NAME_MAX), "artist" to artist?.take(NAME_MAX),
+            "duration" to durationSec?.takeIf { it > 0 && it <= DURATION_MAX }?.toString(), "raw_title" to rawTitle?.take(RAW_MAX),
             "lyricist" to lyricist?.trim()?.take(LYRICIST_MAX),
         ))
             ?: return@withContext VersionsResult.Failed(ApiResult.Error("adresă invalidă"))
@@ -175,8 +193,7 @@ class LyricsApi(private val baseUrl: String, private val token: String, private 
                     200 -> json.decodeFromString<List<ApiVersion>>(r.body).distinctBy { it.id }.take(MAX_VERSIONS)
                         .let { if (it.isEmpty()) VersionsResult.NotFound else VersionsResult.Found(it) }
                     404 -> VersionsResult.NotFound
-                    401 -> VersionsResult.Failed(ApiResult.Unauthorized)
-                    else -> VersionsResult.Failed(ApiResult.Error("HTTP ${r.code}"))
+                    else -> VersionsResult.Failed(r.problem())
                 }
             }
         } catch (e: IOException) {

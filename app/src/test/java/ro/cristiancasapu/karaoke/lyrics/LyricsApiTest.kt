@@ -242,4 +242,37 @@ class LyricsApiTest {
         assertEquals(null, v[1].lyrics.ref)
         assertEquals(null, v[1].lyrics.revised_at)
     }
+
+    /** Audit 2026-12-09: "X & Y" must reach the server whole; an "&" let through would cut the artist in two. */
+    @Test
+    fun anAmpersandInANameIsEncoded() = runTest {
+        server.enqueue(MockResponse().setResponseCode(404))
+        api.versions("Orizont & Zefir", "Tu & eu", 200.0, "Orizont & Zefir - Tu & eu")
+        assertEquals(
+            "/api/v1/lyrics/versions?title=Tu%20%26%20eu&artist=Orizont%20%26%20Zefir&duration=200.0&raw_title=Orizont%20%26%20Zefir%20-%20Tu%20%26%20eu",
+            server.takeRequest().path,
+        )
+    }
+
+    /** Audit: the server's limits (title and artist 200, duration 3600) are kept, so a long name is not a 422. */
+    @Test
+    fun theServersLimitsAreKept() = runTest {
+        server.enqueue(MockResponse().setResponseCode(404))
+        api.versions("a".repeat(250), "t".repeat(250), 4000.0)
+        val url = server.takeRequest().requestUrl!!
+        assertEquals(200, url.queryParameter("title")!!.length)
+        assertEquals(200, url.queryParameter("artist")!!.length)
+        assertEquals(null, url.queryParameter("duration"))
+    }
+
+    /** Audit: a busy or refusing server is not "nothing found". */
+    @Test
+    fun busyAndForbiddenAreToldApart() = runTest {
+        server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "30"))
+        server.enqueue(MockResponse().setResponseCode(503))
+        server.enqueue(MockResponse().setResponseCode(403))
+        assertEquals(VersionsResult.Failed(ApiResult.Busy(30)), api.versions("A", "T", null))
+        assertEquals(VersionsResult.Failed(ApiResult.Busy(null)), api.versions("A", "T", null))
+        assertEquals(VersionsResult.Failed(ApiResult.Forbidden), api.versions("A", "T", null))
+    }
 }
