@@ -4,6 +4,8 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
 
 ## [Nepublicat]
+
+## [0.12.0] - 2026-12-09
 ### Adăugat
 - Cât se caută versurile sau se face negativul, aplicația arată ce se întâmplă pe server (de pildă „Caut după artist și titlu…”, „Scot vocea…”), cât la sută e gata și cam cât mai durează.
 - În „Alege versurile”, variantele ale căror timpi au fost făcuți pentru altă înregistrare poartă semnul „timpii pot fi decalați” și nu se mai salvează singure.
