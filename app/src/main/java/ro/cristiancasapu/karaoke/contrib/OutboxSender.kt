@@ -4,7 +4,7 @@ import ro.cristiancasapu.karaoke.log.AppLog
 import ro.cristiancasapu.karaoke.lyrics.LyricsOrigins
 
 /** How a run ended: whether something still waits, and how long the server asked to be left alone. */
-data class Outcome(val retry: Boolean, val afterSec: Long?)
+data class Outcome(val retry: Boolean, val afterSec: Long?, val blocked: Boolean = false)
 
 /**
  * Empties the queue (#57). Hand-written lyrics leave as they are on disk now, and only while they are still the
@@ -34,7 +34,7 @@ object OutboxSender {
                     outbox.remove(e); log(e, "trimis")
                 }
                 Sent.Drop -> { outbox.remove(e); log(e, "refuzat") }
-                Sent.Blocked -> { outbox.remove(e); log(e, "blocat"); return Outcome(false, null) }
+                Sent.Blocked -> { outbox.remove(e); log(e, "blocat"); return Outcome(false, null, blocked = true) }
                 is Sent.Later -> { log(e, "amânat"); return Outcome(true, sent.afterSec) }
                 Sent.Garbled -> {
                     if (e.tries + 1 >= MAX_TRIES) outbox.remove(e) else { outbox.bump(e); waiting = true }
@@ -43,6 +43,11 @@ object OutboxSender {
             }
         }
         return Outcome(waiting, null)
+    }
+
+    /** Gives up what has waited too long; for when the sending itself cannot run. */
+    fun expire(outbox: Outbox, now: Long) {
+        for (e in outbox.all()) if (now - e.at > MAX_AGE_MS) { outbox.remove(e); log(e, "expirat") }
     }
 
     /** Never the title, the artist, the text or the install: only what kind of thing it was and how it went. */

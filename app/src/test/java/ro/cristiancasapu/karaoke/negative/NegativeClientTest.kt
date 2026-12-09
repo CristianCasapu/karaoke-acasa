@@ -122,4 +122,18 @@ class NegativeClientTest {
         assertEquals("NEG", r.file.readText())
         assertTrue(!Originals.of(r.file).exists())
     }
+
+    /** Review 2026-12-09 (#57): lyrics that come with a negative are a server version too; their origin is told. */
+    @Test
+    fun theLyricsOfANegativeTellWhereTheyComeFrom() = runTest {
+        val told = mutableListOf<String>()
+        val client = NegativeClient(server.url("/").toString().trimEnd('/'), "tok", OkHttpClient(), pause = {}) { f, source, ref -> told += "${f.name}|$source|$ref" }
+        val l = ""","lyrics":{"source":"lrclib","ref":"9f2c41d07a3b5e68","synced":false,"lines":[],"text":"Unu\nDoi"}"""
+        server.enqueue(job("done", l).setResponseCode(202))
+        server.enqueue(job("done", l + ""","instrumental":{"status":"done","progress":100}"""))
+        server.enqueue(MockResponse().setBody("AUDIO").setHeader("Content-Disposition", "attachment; filename*=UTF-8''Lumenar%20-%20Zefirul%20%28negativ%29.mp3"))
+        server.enqueue(MockResponse().setBody("ORIGINAL"))
+        client.create(link, tmp.root) {}
+        assertEquals(listOf("Lumenar - Zefirul (negativ).mp3|lrclib|9f2c41d07a3b5e68"), told)
+    }
 }

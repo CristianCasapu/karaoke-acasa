@@ -86,7 +86,8 @@ class OutboxSenderTest {
     fun blockedStopsTheRun() = runTest {
         written(a); written(b, at = 1)
         val api = Fake(mutableListOf(Sent.Blocked))
-        assertEquals(Outcome(false, null), run(api))
+        // The caller is told, so nothing more is thrown at the server until the app starts again.
+        assertEquals(Outcome(false, null, blocked = true), run(api))
         assertEquals(1, api.calls.size)
         assertEquals(listOf(b), box.all().map { it.path })
     }
@@ -145,5 +146,13 @@ class OutboxSenderTest {
         assertEquals(Outcome(false, null), run(api))
         assertTrue(api.calls.isEmpty())
         assertTrue(box.all().isEmpty())
+    }
+
+    /** Review 2026-12-09: entries grow old even when the sending itself cannot run. */
+    @Test
+    fun oldEntriesCanBeClearedWithoutSending() = runTest {
+        written(a, at = 0); written(b, at = 10 * day)
+        OutboxSender.expire(box, now = 15 * day)
+        assertEquals(listOf(b), box.all().map { it.path })
     }
 }

@@ -103,4 +103,17 @@ class LyricsOriginsTest {
         assertTrue(s.get(a)!!.owns("Unu\nDoi\nTrei"))
         assertEquals("aaaa", s.get(a)!!.sentRef)
     }
+
+    /** Review 2026-12-09: the file is read once, not at every question; another instance sees what this one wrote. */
+    @Test
+    fun readsDoNotGoToTheDiskEveryTime() {
+        val f = File(tmp.root, "date/origini.json")
+        store().saved(a, "genius", "aaaa")
+        assertEquals("aaaa", store().get(a)!!.ref)
+        // Even with the file gone, what is known stays known, and the next change writes it all back.
+        f.delete()
+        assertEquals("aaaa", store().get(a)!!.ref)
+        store().reported(b)
+        assertTrue(f.readText().contains("aaaa"))
+    }
 }

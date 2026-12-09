@@ -278,7 +278,8 @@ class LyricsSearchTest {
         suspend fun ask(v: ApiVersion, saved: String?) =
             LyricsSearch.find(Fake(found(v)), LyricsRepository(), s, guess, 214.0, null, SearchBudget(), attended = true, savedRef = saved)
         assertTrue(ask(revised("bbbb", "2026-12-09T10:00:00Z"), "aaaa") is SearchResult.Choose)
-        assertTrue(ask(revised("bbbb", "2026-12-09T10:00:00Z"), null) is SearchResult.Choose)
+        // Lyrics saved before the server gave refs: the same words are not offered again at every search.
+        assertEquals(SearchResult.NothingNew, ask(revised("bbbb", "2026-12-09T10:00:00Z"), null))
         assertEquals(SearchResult.NothingNew, ask(revised("bbbb", "2026-12-09T10:00:00Z"), "bbbb"))
         assertEquals(SearchResult.NothingNew, ask(revised("bbbb", null), "aaaa"))
     }

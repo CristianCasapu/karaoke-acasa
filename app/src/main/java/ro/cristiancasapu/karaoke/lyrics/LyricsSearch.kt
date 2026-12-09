@@ -61,7 +61,7 @@ object LyricsSearch {
             // #57: nor is a version the owner corrected, unless it is the very text saved ([savedRef]): a fix of the
             // times alone reads the same.
             val other = usable.filter { (v, l) ->
-                verses(l) != mine || (l.synced && !local.synced) || (v.lyrics.revised_at != null && v.lyrics.ref != null && v.lyrics.ref != savedRef)
+                verses(l) != mine || (l.synced && !local.synced) || (savedRef != null && v.lyrics.revised_at != null && v.lyrics.ref != null && v.lyrics.ref != savedRef)
             }
             return if (other.isEmpty()) SearchResult.NothingNew else SearchResult.Choose(other.map { it.first })
         }

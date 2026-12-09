@@ -32,8 +32,10 @@ class LyricsOrigins(private val file: File) {
     private val json = Json { ignoreUnknownKeys = true }
     private val form = MapSerializer(String.serializer(), Origin.serializer())
 
-    private fun read(): MutableMap<String, Origin> =
+    /** Read once for the process: the questions (one at every change of the lyrics on screen) do not go to the disk. */
+    private fun read(): MutableMap<String, Origin> = CACHE.getOrPut(file.absolutePath) {
         if (!file.exists()) HashMap() else runCatching { HashMap(json.decodeFromString(form, file.readText())) }.getOrDefault(HashMap())
+    }
 
     private fun save(m: Map<String, Origin>) {
         runCatching {
@@ -93,6 +95,7 @@ class LyricsOrigins(private val file: File) {
 
     companion object {
         private val LOCK = Any()
+        private val CACHE = HashMap<String, MutableMap<String, Origin>>()
         fun hash(text: String): String =
             java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
         fun of(filesDir: File) = LyricsOrigins(File(filesDir, "lyrics/origins.json"))

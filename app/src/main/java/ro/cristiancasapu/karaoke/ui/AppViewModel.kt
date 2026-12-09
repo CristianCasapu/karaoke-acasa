@@ -143,10 +143,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val lyricsOrigin: StateFlow<ro.cristiancasapu.karaoke.lyrics.Origin?> = _origin
     private suspend fun refreshOrigin() {
         val p = lyricsFor
-        _origin.value = if (p == null) null else withContext(Dispatchers.IO) {
+        val o = if (p == null) null else withContext(Dispatchers.IO) {
             // His own only while the file holds what he wrote (see [Origin.owns]).
             origins.get(p)?.let { o -> if (o.written && ro.cristiancasapu.karaoke.contrib.Contrib.writtenText(p)?.let(o::owns) != true) o.copy(written = false) else o }
         }
+        // The song may have changed while the disk was read: an answer for the earlier one is not shown on this one.
+        if (p == lyricsFor) _origin.value = o
     }
     private suspend fun savedRef(path: String): String? = withContext(Dispatchers.IO) { origins.get(path)?.ref }
 
@@ -1298,7 +1300,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (p.apiUrl.isBlank() || token.isNullOrBlank()) return@launch
             _negative.value = NegStage.Downloading(0)
             val r = ActivityCenter.track(TaskKind.NEGATIVE, str(R.string.activity_negative)) { pr ->
-                val out = NegativeClient(p.apiUrl, token, http).create(text, dest) { st ->
+                val out = NegativeClient(p.apiUrl, token, http, onLyrics = { f, source, ref -> origins.saved(f.path, source, ref) }).create(text, dest) { st ->
                     _negative.value = st
                     when (st) {
                         is NegStage.Downloading -> pr.set(st.percent, 100)

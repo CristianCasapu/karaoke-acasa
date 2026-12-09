@@ -45,7 +45,13 @@ object Links {
 @Serializable private data class Inst(val status: String, val progress: Int = 0, val error: Err? = null)
 
 @Serializable
-private data class JobLyrics(val synced: Boolean = false, val lines: List<ApiLine> = emptyList(), val text: String? = null)
+private data class JobLyrics(
+    val synced: Boolean = false, val lines: List<ApiLine> = emptyList(), val text: String? = null,
+    val source: kotlinx.serialization.json.JsonElement? = null, val ref: kotlinx.serialization.json.JsonElement? = null,
+)
+
+private fun kotlinx.serialization.json.JsonElement?.text(): String? =
+    (this as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
 
 @Serializable
 private data class Job(
@@ -69,6 +75,8 @@ class NegativeClient(
     private val token: String,
     private val client: OkHttpClient,
     private val pause: suspend (Long) -> Unit = { delay(it) },
+    /** #57: lyrics were saved next to this audio file; they are the server's version [source] / [ref]. */
+    private val onLyrics: (audio: File, source: String?, ref: String?) -> Unit = { _, _, _ -> },
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val JSON = "application/json".toMediaType()
@@ -188,7 +196,8 @@ class NegativeClient(
             val lines = l.lines.map { LrcLine((it.start * 1000).roundToLong(), it.text) }
             AtomicText.write(File(audio.parentFile, "$base.lrc"), Lrc.write(LrcDoc(lines)))
         } else {
-            l.text?.trim('\n')?.takeIf { it.isNotBlank() }?.let { AtomicText.write(File(audio.parentFile, "$base.txt"), it) }
+            l.text?.trim('\n')?.takeIf { it.isNotBlank() }?.let { AtomicText.write(File(audio.parentFile, "$base.txt"), it) } ?: return
         }
+        runCatching { onLyrics(audio, l.source.text(), l.ref.text()) }
     }
 }
