@@ -12,6 +12,7 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 - Setările sunt împărțite pe teme: Biblioteca, Redare, Aspect, Versuri și server, Actualizări. Pe tabletă temele stau în stânga, iar tema aleasă în dreapta. Pe telefon apare întâi lista temelor. Din player, Setările se deschid la Redare.
 - Biblioteca se redeschide în dosarul în care ai rămas, și după repornirea aplicației.
 - Aplicația cere de acum cel puțin Android 12.
+- Adresa serverului de versuri e inclusă în aplicație și nu se mai afișează în Setări. În „Versuri și server” rămân cheia API (pentru o cheie premium) și „Verifică legătura”, care verifică și cheia. O cheie premium se salvează doar dacă serverul o acceptă, iar cheia inclusă rămâne în aplicație.
 
 ## [0.13.0] - 2026-12-09
 ### Adăugat
