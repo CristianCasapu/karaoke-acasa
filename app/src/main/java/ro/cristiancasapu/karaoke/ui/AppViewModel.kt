@@ -440,10 +440,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun scanOnce() { if (_library.value !is Library.Ready) scan() }
 
+    /** The device's own storage, where `Music` is made if missing (owner, 2026-12-09). */
+    @Suppress("DEPRECATION")
+    private fun internalStorage(): File = Environment.getExternalStorageDirectory()
+
+    /** The folders the scan proposes (see [ro.cristiancasapu.karaoke.library.LibraryFolders]). */
+    fun foundFolders(): List<ro.cristiancasapu.karaoke.library.FoundFolder> {
+        val lib = _library.value as? Library.Ready ?: return emptyList()
+        return ro.cristiancasapu.karaoke.library.LibraryFolders.found(lib.tracks, volumeRoots().toList(), internalStorage())
+    }
+
+    /** Makes `Music` on the device's storage when it is missing; never fails the scan (no access, read-only…). */
+    private fun ensureMusicDir() {
+        if (!hasStorageAccess(getApplication())) return
+        runCatching { File(internalStorage(), ro.cristiancasapu.karaoke.library.LibraryFolders.MUSIC).let { if (!it.exists()) it.mkdirs() } }
+            .onFailure { AppLog.w("library", "Music necreat", mapOf("error" to (it.message ?: ""))) }
+    }
+
+    /** The folders ticked on the first start, as a whole. */
+    fun setRoots(dirs: List<File>) = viewModelScope.launch {
+        settings.setMusicRoots(dirs.map { it.path })
+        indexThenScan(dirs)
+    }
+
     fun scan() {
         _library.value = Library.Scanning
         viewModelScope.launch {
             val tracks = withContext(Dispatchers.IO) {
+                ensureMusicDir()
                 val scanner = MusicScanner(getApplication())
                 val migrated = migrateLegacyNegatives(scanner)
                 val first = (scanner.scan() + migrated).distinctBy { it.file.path }.filter { it.file.isFile }

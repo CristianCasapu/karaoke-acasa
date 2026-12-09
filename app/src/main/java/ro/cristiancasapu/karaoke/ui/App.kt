@@ -159,8 +159,9 @@ private fun AppContent(vm: AppViewModel, extraSettings: @Composable () -> Unit, 
     }
     if (roots.isEmpty() || choosingRoot) {
         RootChooser(
-            lib, vm.volumeRoots(), adding = roots.isNotEmpty(),
-            onPick = { vm.setRoot(it); choosingRoot = false }, onRescan = { vm.rescan() },
+            lib, vm.volumeRoots(), adding = roots.isNotEmpty(), found = remember(lib) { vm.foundFolders() },
+            onPick = { vm.setRoot(it); choosingRoot = false }, onPickMany = { vm.setRoots(it); choosingRoot = false },
+            onRescan = { vm.rescan() },
             onCancel = { choosingRoot = false },
             onSettings = { earlySettings = true },
         )
@@ -401,31 +402,25 @@ private fun RootChooser(
     lib: Library.Ready,
     volumes: Set<File>,
     adding: Boolean,
+    found: List<ro.cristiancasapu.karaoke.library.FoundFolder>,
     onPick: (File) -> Unit,
+    onPickMany: (List<File>) -> Unit,
     onRescan: () -> Unit,
     onCancel: () -> Unit,
     onSettings: () -> Unit = {},
 ) {
     var other by remember { mutableStateOf(adding) }
-    val suggested = lib.suggestedRoot
     if (lib.tracks.isEmpty() && !other) {
         EmptyLibrary(onRescan = onRescan, onPickFolder = { other = true }, onSettings = onSettings)
         return
     }
-    if (other || suggested == null) {
+    if (other || found.isEmpty()) {
         val start = volumes.firstOrNull { v -> lib.tracks.any { it.file.path.startsWith(v.path + "/") } } ?: volumes.first()
         Surface(Modifier.fillMaxSize()) {
             FolderPicker(start, 0, onDismiss = { if (adding) onCancel() else other = false }, onPick = onPick, confirmText = false)
         }
         return
     }
-    val count = lib.tracks.count { it.file.path.startsWith(suggested.path + "/") }
-    Centered {
-        Text(stringResource(R.string.welcome_title), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
-        Text(stringResource(R.string.root_found, suggested.path, pluralStringResource(R.plurals.songs, count, count)), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Button(onClick = { onPick(suggested) }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.root_use), style = MaterialTheme.typography.titleLarge) }
-            OutlinedButton(onClick = { other = true }, modifier = Modifier.heightIn(min = TOUCH)) { Text(stringResource(R.string.root_other), style = MaterialTheme.typography.titleLarge) }
-        }
-    }
+    // Owner, 2026-12-09: every folder found, ticked; "Alt dosar…" opens the picker.
+    FirstRunFolders(found, onContinue = onPickMany, onOther = { other = true })
 }
