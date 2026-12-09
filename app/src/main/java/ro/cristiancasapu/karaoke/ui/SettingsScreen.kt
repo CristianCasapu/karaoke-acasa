@@ -257,7 +257,7 @@ fun SettingsScreen(
             val shown = open ?: SettingsSection.LIBRARY
             ScreenColumn(
                 title = stringResource(R.string.settings), onBack = onBack, scroll = false,
-                maxWidth = SETTINGS_LIST_WIDTH + SCREEN_MAX_WIDTH + 24.dp, contentTag = "settings-panes",
+                contentMaxWidth = SETTINGS_LIST_WIDTH + SCREEN_MAX_WIDTH + 24.dp, contentTag = "settings-panes",
             ) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     Column(Modifier.width(SETTINGS_LIST_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState())) {
