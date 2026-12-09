@@ -39,6 +39,10 @@ data class Prefs(
     val musicRoot: String? = null,
     /** All music folders, in the order the owner added them; the first one holds "Negative". */
     val musicRoots: List<String> = emptyList(),
+    /** The folder open in the library, reopened at the next start (owner, 2026-12-09). */
+    val lastDir: String? = null,
+    /** The player's buttons the owner hid (Setări → Redare, 2026-12-09). */
+    val hiddenButtons: Set<ro.cristiancasapu.karaoke.player.PlayerButton> = emptySet(),
     val editedTxt: Set<String> = emptySet(),
     /** #54: songs whose lyrics wait for the owner's choice (see [ChooseMarks]). */
     val chooseLyrics: Set<String> = emptySet(),
@@ -90,6 +94,8 @@ class Settings(
         val autoPlay = booleanPreferencesKey("auto_play")
         val root = stringPreferencesKey("music_root")
         val roots = stringPreferencesKey("music_roots")
+        val lastDir = stringPreferencesKey("last_dir")
+        val hiddenButtons = stringSetPreferencesKey("hidden_buttons")
         val edited = stringSetPreferencesKey("edited_txt")
         val chooseLyrics = stringSetPreferencesKey("choose_lyrics")
         val kinds = stringSetPreferencesKey("kind_marks")
@@ -118,6 +124,8 @@ class Settings(
         autoPlay = p[K.autoPlay] ?: false,
         musicRoot = p[K.root],
         musicRoots = p[K.roots]?.split("\n")?.filter { it.isNotBlank() } ?: listOfNotNull(p[K.root]),
+        lastDir = p[K.lastDir],
+        hiddenButtons = ro.cristiancasapu.karaoke.player.PlayerButton.decode(p[K.hiddenButtons].orEmpty()),
         editedTxt = p[K.edited].orEmpty(),
         chooseLyrics = p[K.chooseLyrics].orEmpty(),
         kindMarks = KindMarks.decode(p[K.kinds].orEmpty()),
@@ -154,6 +162,16 @@ class Settings(
         val cur = it[K.roots]?.split("\n")?.filter { r -> r.isNotBlank() } ?: listOfNotNull(it[K.root])
         it[K.roots] = (cur + v).distinct().joinToString("\n")
     }
+    /** The chosen folders as a whole (the first start's list, 2026-12-09). */
+    suspend fun setMusicRoots(paths: List<String>) = context.store.edit { it[K.roots] = paths.distinct().joinToString("\n") }
+
+    suspend fun setLastDir(path: String?) = context.store.edit { if (path == null) it.remove(K.lastDir) else it[K.lastDir] = path }
+
+    suspend fun setButtonShown(b: ro.cristiancasapu.karaoke.player.PlayerButton, shown: Boolean) = context.store.edit {
+        val cur = it[K.hiddenButtons].orEmpty()
+        it[K.hiddenButtons] = if (shown) cur - b.name else cur + b.name
+    }
+
     suspend fun removeMusicRoot(v: String) = context.store.edit {
         val cur = it[K.roots]?.split("\n")?.filter { r -> r.isNotBlank() } ?: listOfNotNull(it[K.root])
         it[K.roots] = (cur - v).joinToString("\n")
