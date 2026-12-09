@@ -359,8 +359,11 @@ private fun Controls(
                 TouchIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up), onBack)
                 // Where the row is short the heart gives way to the playback buttons: the stars stay in ⋮ (owner, 2026-12-09).
                 val heart = rating.onRate != null && !rating.row && (toggles == 0.dp || topRoom >= btn * 3 + toggles + 10.dp + TITLE_MIN)
-                // The small cover gives way to the heart where the title would be left too little room.
-                if (!heart || topRoom >= btn * 4 + 10.dp + 120.dp + toggles) {
+                // The small cover gives way to the heart, and to the title: it shows only where the title keeps its room
+                // beside it (a phone held sideways left the title four letters, emulator test 2026-12-09).
+                val coverFits = if (heart) topRoom >= btn * 4 + 10.dp + 120.dp + toggles
+                    else topRoom >= btn * 2 + ui.button + 10.dp + toggles + TITLE_MIN
+                if (coverFits) {
                     CoverArt(now.path?.let { java.io.File(it) }, Modifier.size(ui.button), 12.dp, ui.icon, maxPx = 192)
                 }
                 Spacer(Modifier.width(10.dp))
