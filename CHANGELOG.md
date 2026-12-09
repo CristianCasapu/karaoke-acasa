@@ -11,6 +11,7 @@ Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detal
 ### Schimbat
 - Setările sunt împărțite pe teme: Biblioteca, Redare, Aspect, Versuri și server, Actualizări. Pe tabletă temele stau în stânga, iar tema aleasă în dreapta. Pe telefon apare întâi lista temelor. Din player, Setările se deschid la Redare.
 - Biblioteca se redeschide în dosarul în care ai rămas, și după repornirea aplicației.
+- Aplicația cere de acum cel puțin Android 12.
 
 ## [0.13.0] - 2026-12-09
 ### Adăugat
