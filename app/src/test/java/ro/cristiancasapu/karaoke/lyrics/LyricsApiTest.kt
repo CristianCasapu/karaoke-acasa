@@ -109,6 +109,16 @@ class LyricsApiTest {
         assertEquals(ConnCheck.BadToken, api.check())
     }
 
+    /** Peer note 2026-12-09: a limit (429) or a server error says nothing about the key: neither good nor bad. */
+    @Test
+    fun aLimitOrServerErrorJudgesNothing() = runTest {
+        for (code in listOf(429, 500, 503)) {
+            server.enqueue(MockResponse().setBody("""{"status":"ok","version":"0.14.0"}"""))
+            server.enqueue(MockResponse().setResponseCode(code))
+            assertEquals("$code", ConnCheck.Offline, api.check())
+        }
+    }
+
     @Test
     fun versionsByTitleAndTheAiReading() = runTest {
         server.enqueue(MockResponse().setBody(

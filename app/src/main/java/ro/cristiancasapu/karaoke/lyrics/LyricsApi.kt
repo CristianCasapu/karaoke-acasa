@@ -386,9 +386,17 @@ class LyricsApi(
             }
             val probe = Request.Builder().url("$baseUrl/api/v1/jobs/00000000-0000-0000-0000-000000000000")
                 .header("Authorization", "Bearer $token").build()
-            // /health is public: the key is judged on a route that needs it. 401: wrong or revoked; 403: a real key
-            // without the right to jobs, no good for lyrics or negatives either (peer note, 2026-12-09).
-            client.newCall(probe).execute().use { r -> if (r.code == 401 || r.code == 403) ConnCheck.BadToken else ConnCheck.Ok(version) }
+            // /health is public: the key is judged on a route that needs it, where the token and the right are checked
+            // before the job is looked up (peer note, 2026-12-09). 404: a good key with the right to jobs; 401: wrong
+            // or revoked; 403: a real key without the right. A limit (429) or a server error says nothing about the
+            // key: as if the server did not answer, so a key is neither saved nor refused then.
+            client.newCall(probe).execute().use { r ->
+                when {
+                    r.code == 401 || r.code == 403 -> ConnCheck.BadToken
+                    r.code == 404 || r.isSuccessful -> ConnCheck.Ok(version)
+                    else -> ConnCheck.Offline
+                }
+            }
         } catch (e: IOException) {
             ConnCheck.Offline
         } catch (e: SerializationException) {
