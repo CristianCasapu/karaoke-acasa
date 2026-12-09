@@ -487,4 +487,47 @@
     <string name="version_corrected">corectată</string>
     <string name="lyrics_busy">Serverul e ocupat acum. Încearcă din nou peste puțin.</string>
     <string name="lyrics_forbidden">Serverul nu primește cererea cu cheia aceasta. Verifică cheia în Setări.</string>
+    <string name="stage_meta">Caut informațiile piesei…</string>
+    <string name="stage_store">Mă uit în biblioteca de versuri…</string>
+    <string name="stage_artist_title">Caut după artist și titlu…</string>
+    <string name="stage_title_only">Caut doar după titlu…</string>
+    <string name="stage_web">Caut pe internet…</string>
+    <string name="stage_ai">Întreb asistentul AI…</string>
+    <string name="stage_credits">Caut autorii versurilor…</string>
+    <string name="stage_ranking">Aleg cele mai bune variante…</string>
+    <string name="stage_download">Descarc piesa…</string>
+    <string name="stage_find_song">Caut piesa…</string>
+    <string name="stage_convert">Pregătesc sunetul…</string>
+    <string name="stage_analysis">Analizez piesa…</string>
+    <string name="stage_upload">Trimit piesa la separare…</string>
+    <string name="stage_separating">Scot vocea…</string>
+    <string name="stage_fetch">Aduc negativul…</string>
+    <string name="stage_encode">Pregătesc negativul…</string>
+    <string name="stage_sources">Caut piesa cu voce…</string>
+    <string name="stage_model">Pregătesc programul de ascultare…</string>
+    <string name="stage_find_original">Caut piesa originală…</string>
+    <string name="stage_transcribing">Scriu versurile din cântec…</string>
+    <string name="stage_aligning">Potrivesc versurile cu muzica…</string>
+    <string name="stage_working">Lucrez…</string>
+    <string name="stage_queued">La rând…</string>
+    <string name="stage_queued_at">La rând, locul %1$d…</string>
+    <string name="stage_with_found">%1$s (%2$s)</string>
+    <plurals name="stage_found">
+        <item quantity="one">o variantă găsită</item>
+        <item quantity="few">%d variante găsite</item>
+        <item quantity="other">%d de variante găsite</item>
+    </plurals>
+    <string name="eta_soon">încă puțin</string>
+    <plurals name="eta_seconds">
+        <item quantity="one">încă aproximativ o secundă</item>
+        <item quantity="few">încă aproximativ %d secunde</item>
+        <item quantity="other">încă aproximativ %d de secunde</item>
+    </plurals>
+    <plurals name="eta_minutes">
+        <item quantity="one">încă aproximativ un minut</item>
+        <item quantity="few">încă aproximativ %d minute</item>
+        <item quantity="other">încă aproximativ %d de minute</item>
+    </plurals>
+    <string name="live_percent">%1$d%%</string>
+    <string name="live_percent_eta">%1$d%% · %2$s</string>
 </resources>
